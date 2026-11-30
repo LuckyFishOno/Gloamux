@@ -32,7 +32,7 @@ Included in 1.4 (build 9): sessions saved from a pasted `sftp` command, sign-in 
 
 Included in 1.3.2 (build 8): the serial form discovers devices on opening and refreshes while visible, fills a blank new target for one USB adapter, and preserves saved or typed paths. Terminal resets now keep the current grid size after resizing, preventing an out-of-bounds redraw. See the [verification record](VERIFICATION.md).
 
-Latest verification: see the [November 30 checkpoint](VERIFICATION.md). Control-key and XQuartz fixes are local and unreleased. Current verification work is the remaining per-control GUI/CLI comparisons and formal release-candidate validation; longer-term backlog items are separate.
+Latest verification: see the [November 30 checkpoint](VERIFICATION.md). Control-key and XQuartz fixes ship in 1.8.5 (build 24). Remaining workflow verification is the per-control GUI/CLI comparison; release packaging checks are recorded separately in VERIFICATION; longer-term backlog items are separate.
 
 ## First milestones
 

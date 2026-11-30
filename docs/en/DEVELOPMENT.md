@@ -233,7 +233,7 @@ Naming:
 ## X11
 
 - The X11 setting applies only to the SSH shell.
-- `SSHX11Configuration` gets the local display from `DISPLAY` or launchd and reads its MIT-MAGIC-COOKIE-1 authorization with XQuartz's `xauth`. The local unreleased fix first tries that name, then the matching display number for local socket paths, without changing the forwarding endpoint.
+- `SSHX11Configuration` gets the local display from `DISPLAY` or launchd and reads its MIT-MAGIC-COOKIE-1 authorization with XQuartz's `xauth`. Since 1.8.5, the lookup first tries that name, then the matching display number for local socket paths, without changing the forwarding endpoint.
 - Gloamux sends a randomly generated substitute in the SSH request, validates the X11 setup before opening a local connection, and replaces the substitute in memory. Only a local socket or loopback endpoint is allowed.
 - Closing the shell closes its X11 channels. The tests use a loopback SSH server and a fake display, so they run without XQuartz.
 

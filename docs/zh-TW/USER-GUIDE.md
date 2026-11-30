@@ -189,6 +189,8 @@
 2. 在信任的連線設定中打開 **轉發 X11**。
 3. 只要那個 SSH shell 開著，遠端 X11 程式就會在這台 Mac 上開啟。
 
+1.8.5 起支援 XQuartz 預設 launchd socket 路徑的 DISPLAY 授權，不必覆寫 DISPLAY。
+
 ## 4. 密碼、金鑰與密碼庫
 
 ### 只需登入一次

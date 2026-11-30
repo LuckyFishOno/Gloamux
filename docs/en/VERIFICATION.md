@@ -4,9 +4,13 @@
 
 This record lists the checks behind each release, newest first. The original November 24, 2026 architecture and stress-test baseline used the changes on top of `b1e4638` that ship in Gloamux 1.2 (build 3), packaged as `build/Gloamux.app`.
 
+## Gloamux 1.8.5 (build 24): Control keys and XQuartz (November 30, 2026)
+
+Preserves AppKit-encoded Control characters so Ctrl-B in tmux and Ctrl-U reach the terminal. X11 authorization now finds the matching local display cookie when launchd supplies a socket-path DISPLAY, retaining the original forwarding endpoint. Regression and interactive coverage are recorded in the November 30 checkpoint below. The release pipeline runs Swift and Rust suites, packaged self-tests, signature and DMG validation on the committed release source; final counts are recorded in the release notes. No new full stress run.
+
 ## Current checkpoint — November 30, 2026
 
-The published version is **1.8.4 (build 23)**. The Control-key and XQuartz authorization fixes below are local, uncommitted changes, verified in isolated packaged debug copies; they have not been released. Earlier release entries describe coverage at their own dates, not the current pending list.
+At this checkpoint, the published version was **1.8.4 (build 23)**. The Control-key and XQuartz authorization fixes below are local, uncommitted changes, verified in isolated packaged debug copies; they have not been released. Earlier release entries describe coverage at their own dates, not the current pending list.
 
 ### Results and scope
 

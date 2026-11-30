@@ -233,7 +233,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 ## X11
 
 - X11 設定只套用在 SSH shell。
-- `SSHX11Configuration` 從 `DISPLAY` 或 launchd 取得本機顯示，並用 XQuartz 的 `xauth` 讀取其 MIT-MAGIC-COOKIE-1 授權。 本機未發布修正先查原始名稱，再於本機 socket 路徑查不到時查相同顯示編號，不更改轉發端點。
+- `SSHX11Configuration` 從 `DISPLAY` 或 launchd 取得本機顯示，並用 XQuartz 的 `xauth` 讀取其 MIT-MAGIC-COOKIE-1 授權。 1.8.5 起先查原始名稱，再於本機 socket 路徑查不到時查相同顯示編號，不更改轉發端點。
 - Gloamux 在 SSH 請求中送出隨機產生的替代值，在開啟本機連線前驗證 X11 設定，並在記憶體中替換回來。只允許本機 socket 或回送端點。
 - 關閉 shell 會關閉它的 X11 通道。測試使用回送 SSH 伺服器和假的顯示，不需要 XQuartz 也能執行。
 

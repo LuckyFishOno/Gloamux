@@ -6,6 +6,37 @@ import XCTest
 @testable import Ssh
 
 final class X11ForwardingTests: XCTestCase {
+    func testLaunchdSocketUsesMatchingLocalDisplayAuthority() throws {
+        let display = "/var/run/com.apple.launchd.test/org.xquartz:3.1"
+        let cookie = "00112233445566778899aabbccddeeff"
+        var queries: [String] = []
+        let actual = SSHX11Configuration.authorityCookie(display: display) { query in
+            queries.append(query)
+            return query == ":3" ? "test/unix:3 MIT-MAGIC-COOKIE-1 \(cookie)" : ""
+        }
+        XCTAssertEqual(actual, SSHX11Configuration.parseAuthority("test MIT-MAGIC-COOKIE-1 \(cookie)"))
+        XCTAssertEqual(queries, [display, ":3"])
+        XCTAssertEqual(SSHX11Configuration.parseDisplay(display)?.0,
+                       .socket("/var/run/com.apple.launchd.test/org.xquartz:3"))
+        XCTAssertEqual(SSHX11Configuration.parseDisplay(display)?.1, 1)
+    }
+
+    func testAuthorityUsesExactMatchAndDoesNotFallbackForTCP() {
+        var queries: [String] = []
+        let listing = "test MIT-MAGIC-COOKIE-1 00112233445566778899aabbccddeeff"
+        XCTAssertNotNil(SSHX11Configuration.authorityCookie(display: ":2") {
+            queries.append($0)
+            return listing
+        })
+        XCTAssertEqual(queries, [":2"])
+        queries = []
+        XCTAssertNil(SSHX11Configuration.authorityCookie(display: "localhost:2") {
+            queries.append($0)
+            return ""
+        })
+        XCTAssertEqual(queries, ["localhost:2"])
+    }
+
     func testNewShellReplacesTheCookieValidatesBeforeDialingAndClosesWithTheShell() async throws {
         let group = MultiThreadedEventLoopGroup.singleton
         let data = X11FixtureData()

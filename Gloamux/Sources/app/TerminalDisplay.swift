@@ -1050,6 +1050,13 @@ public enum TerminalKeyboard {
     /// add xterm's modifier parameter (2 Shift, 3 Option, 5 Control, and their sums), as in `ESC [1;5D` for Control-←.
     public static func bytes(keyCode: UInt16, characters: String, control: Bool, applicationCursorKeys: Bool = false,
                              shift: Bool = false, option: Bool = false) -> [UInt8]? {
+        // AppKit can already encode Control-letter events as C0 characters.
+        // Keep physical Return, Tab and Escape on their key-code paths below.
+        if control, ![36, 76, 48, 53].contains(keyCode),
+           characters.unicodeScalars.count == 1,
+           let value = characters.unicodeScalars.first?.value, value < 0x20 {
+            return [UInt8(value)]
+        }
         if control, let value = characters.lowercased().unicodeScalars.first?.value, (0x40...0x7f).contains(value) || value == 0x20 { return [UInt8(value & 0x1f)] }
         // Control with a digit or a symbol, as xterm and iTerm2 send them: ⌃2 NUL, ⌃6 RS, ⌃- and ⌃/ US.
         if control, let byte = ["2": 0x00, "6": 0x1e, "-": 0x1f, "/": 0x1f][characters] as UInt8? { return [byte] }

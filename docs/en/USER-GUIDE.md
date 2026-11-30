@@ -189,6 +189,8 @@ Some access gateways allow only `sftp` and give a new session key in place of th
 2. Turn on **Forward X11** in a trusted session's properties.
 3. Remote X11 programs open on this Mac while that SSH shell is open.
 
+Since 1.8.5, XQuartz authorization also works with the default launchd socket-path DISPLAY; no DISPLAY override is needed.
+
 ## 4. Passwords, keys, and the vault
 
 ### Sign in once
@@ -231,6 +233,7 @@ Each window locks on its own. While a window is locked, `gloamux` commands and a
 - vim, tmux, htop, and similar programs get mouse clicks, drags, and the wheel. Hold Option to select text instead.
 - Pasting several lines shows them first, so you can check or edit them.
 - Copy joins lines the terminal wrapped and leaves out the blank space at the end of each line. Double-click selects a whole path or host name, including `/ - + \ ~ _ .`.
+- Control-letter shortcuts such as Ctrl-B (tmux) and Ctrl-U are forwarded even when macOS supplies an already-encoded control character.
 - Keys send what xterm and iTerm2 send: Shift-Tab, F1 to F12, Insert, Home, End, and Page Up/Down, with Shift, Option, and Control on the arrows and function keys (for example `ESC [1;5D` for Control-←), and ⌃2, ⌃6, ⌃-, and ⌃/ as control characters. Bold text in the eight basic colors shows in their bright versions, italic text in the font's italic (or slanted when it has none), and faint text dimmed.
 - Bold text in the eight basic colors shows in their bright versions, as in xterm, and italic and faint text show slanted and dimmed.
 - The bell flashes the terminal or plays a sound, and marks a tab you are not looking at. When Gloamux is in the background it also bounces the Dock icon.

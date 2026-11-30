@@ -33,8 +33,9 @@ public struct SSHX11Configuration: Sendable {
         }
         let tools = ["/opt/X11/bin/xauth", "/usr/X11/bin/xauth"]
         guard let xauth = tools.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
-              let listing = localCommand(xauth, ["-i", "list", display]),
-              let cookie = parseAuthority(listing) else {
+              let cookie = authorityCookie(display: display, lookup: {
+                  localCommand(xauth, ["-i", "list", $0])
+              }) else {
             throw authorizationUnavailable
         }
         return try Self(endpoint: endpoint, screen: screen, cookie: cookie)
@@ -60,6 +61,17 @@ public struct SSHX11Configuration: Sendable {
         case "[::1]", "::1": return (.tcp("::1", 6000 + displayNumber), screen)
         default: return nil
         }
+    }
+
+    /// XQuartz registers its cookie under the local display number even when launchd
+    /// supplies a socket path as DISPLAY. Keep that socket as the connection endpoint.
+    static func authorityCookie(display: String, lookup: (String) -> String?) -> [UInt8]? {
+        if let listing = lookup(display), let cookie = parseAuthority(listing) { return cookie }
+        guard display.hasPrefix("/"), parseDisplay(display) != nil,
+              let suffix = display.split(separator: ":").last,
+              let number = suffix.split(separator: ".").first,
+              let listing = lookup(":\(number)") else { return nil }
+        return parseAuthority(listing)
     }
 
     static func parseAuthority(_ listing: String) -> [UInt8]? {

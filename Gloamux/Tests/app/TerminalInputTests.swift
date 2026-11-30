@@ -4,6 +4,13 @@ import AppKit
 import Terminal
 
 @MainActor final class TerminalInputTests: XCTestCase {
+    func testAlreadyEncodedControlLettersReachTerminal() {
+        XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 11, characters: "\u{02}", control: true), [2])
+        XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 8, characters: "\u{03}", control: true), [3])
+        XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 32, characters: "\u{15}", control: true), [21])
+        XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 48, characters: "\t", control: true, shift: true), Array("\u{1b}[Z".utf8))
+    }
+
     func testSpecialKeysAreRemoteBytes() {
         XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 36, characters: "", control: false), [13])
         XCTAssertEqual(TerminalKeyboard.bytes(keyCode: 48, characters: "", control: false), [9])
