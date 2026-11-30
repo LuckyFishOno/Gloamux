@@ -8,6 +8,8 @@ This record lists the checks behind each release, newest first. The original Nov
 
 Preserves AppKit-encoded Control characters so Ctrl-B in tmux and Ctrl-U reach the terminal. X11 authorization now finds the matching local display cookie when launchd supplies a socket-path DISPLAY, retaining the original forwarding endpoint. Regression and interactive coverage are recorded in the November 30 checkpoint below. The release pipeline runs Swift and Rust suites, packaged self-tests, signature and DMG validation on the committed release source; final counts are recorded in the release notes. No new full stress run.
 
+**Release result:** Swift 623 cases, 615 passed, 8 optional external skips, 0 failures; Rust 18/18; packaged self-test 9/9. Deep signature, arm64 binaries and mounted DMG verification passed. Published from `5eb60a3fd5351c7754ef0cfa39297976d81691fd`; the latest-download DMG matched SHA-256 `bc4e57dd85c6717506495658c274598c48df9e06598e46d0f3f44469b824af84` (19,480,854 bytes), and the update feed offered build 24. This specific update install/relaunch has not been manually retested. Remaining workflow verification is the per-control GUI/CLI comparison. [Release](https://github.com/LuckyFishOno/Gloamux/releases/tag/v1.8.5).
+
 ## Current checkpoint — November 30, 2026
 
 At this checkpoint, the published version was **1.8.4 (build 23)**. The Control-key and XQuartz authorization fixes below are local, uncommitted changes, verified in isolated packaged debug copies; they have not been released. Earlier release entries describe coverage at their own dates, not the current pending list.
@@ -37,7 +39,7 @@ The eight full-suite skips each have a successful external follow-up (SSH 3, Xsh
 
 Temporary target key authorization and the local key copy were removed after SSH testing. X11 testing restored the Mac pasteboard; `python3-tk` remains installed on the dedicated test host. External Xshell samples were not committed: 20 color schemes round-tripped byte-for-byte, plus highlight and keyboard-map samples.
 
-### Remaining verification
+### Remaining verification at that checkpoint
 
 1. Finish the per-control GUI/CLI comparison, including the remaining Settings controls. Remote desktop pointer/keyboard input, agent grants and vault operations intentionally remain app-only.
 2. Build and validate the formal release candidate containing both local fixes, including packaging, signature and self-test. Debug-copy validation does not replace this release step.

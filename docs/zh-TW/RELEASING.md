@@ -75,7 +75,7 @@ gh release list -R LuckyFishOno/Gloamux --limit 5
 
 每次發布都要逐項檢查，兩種語言都要改：
 
-- [ ] `Gloamux/scripts/package-app.sh`：把預設值改成新版號，例如 `version=${GLOAMUX_VERSION:-1.9}` 和 `build_number=${GLOAMUX_BUILD:-24}`，本機建置就會和發布版顯示相同版本。
+- [ ] `Gloamux/scripts/package-app.sh`：把預設值改成新版號，例如 `version=${GLOAMUX_VERSION:-1.9}` 和 `build_number=${GLOAMUX_BUILD:-25}`，本機建置就會和發布版顯示相同版本。
 - [ ] `README.md` 和 `README.zh-TW.md`：`Current release: **Gloamux 版本 (build 號碼)**.` 這一行（中文是 `目前版本：**Gloamux 版本 (build 號碼)**。`）。兩份都寫上新版之前，`release.sh publish` 不會執行。
 - [ ] `docs/*/USER-GUIDE.md`：上次發布以來所有使用者看得到的改變，寫進對應的章節，以及選單、快捷鍵、設定和命令列一覽，名稱要和 App 顯示的完全一致（中文手冊使用 App 的繁體中文名稱）。
 - [ ] `README` 的功能清單和「為什麼用它」表格：有新增或移除主打功能時才改。
