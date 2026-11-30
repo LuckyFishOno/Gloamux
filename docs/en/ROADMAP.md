@@ -6,7 +6,7 @@ The [verification record](VERIFICATION.md) includes the November 25, 2026 local 
 
 The [feature backlog](FEATURE-BACKLOG.md) tracks documented workflows from Xshell 8 and MobaXterm 26.6, including their macOS counterparts. Tabby and Termius inform workspace navigation and appearance.
 
-Current release is **Gloamux 1.8 (build 19)**. The application and CLI ship together, and Sparkle updates are available from 1.1. The remaining CLI gap is remote desktop input.
+Current release is **Gloamux 1.8.4 (build 23)**. The application and CLI ship together, and Sparkle updates are available from 1.1.
 
 Included in 1.8 (build 19): the Recordings window keeps a history of window videos. A video moved or deleted in the Finder stays on the list marked **File not found** until it is removed, **Clear History** empties the list and keeps the files, each video shows a thumbnail, its name, and when it started, and `gloamux videos` gains `forget`, `clear`, and `exists`. See the [verification record](VERIFICATION.md).
 
@@ -32,6 +32,8 @@ Included in 1.4 (build 9): sessions saved from a pasted `sftp` command, sign-in 
 
 Included in 1.3.2 (build 8): the serial form discovers devices on opening and refreshes while visible, fills a blank new target for one USB adapter, and preserves saved or typed paths. Terminal resets now keep the current grid size after resizing, preventing an out-of-bounds redraw. See the [verification record](VERIFICATION.md).
 
+Latest verification: see the [November 30 checkpoint](VERIFICATION.md). Control-key and XQuartz fixes are local and unreleased. Current verification work is the remaining per-control GUI/CLI comparisons and formal release-candidate validation; longer-term backlog items are separate.
+
 ## First milestones
 
 1. Establish the shared application operations and product CLI with saved session listing and connection by profile.
@@ -41,7 +43,8 @@ Included in 1.3.2 (build 8): the serial form discovers devices on opening and re
 
 ## Command line and MCP
 
-- [ ] **CLI parity.** Every GUI operation must have a supported `gloamux` command. Cover session and folder management, import, authentication and host-key review, terminal and tab control, file transfers, forwarding, saved commands, appearance, and workspace preferences. Apply the same requirement to each new connection type. Commands that display a window can ask the running app to open or arrange it. Covered so far: agent access status, history, and revocation (granting stays in the app), sessions, folders, other connections (serial ports, Telnet, Mosh, containers, pods, and SSM) and the serial devices list, every SSH connection option (`sessions options`), remote desktop tunnels and display options, the browser panel (`gloamux web`), host key removal, export, and history clearing, host discovery, recordings, tab recording, shell integration, and the terminal or file transfer view, environment tags, import and export, exporting and importing all settings, host keys and their history, `gloamux ssh`, quick connections, tabs and terminals across windows, splits, per-tab colors and highlights, file transfers, forwarding, quick commands, output triggers, runbooks, settings, layout, themes, and locking. Still GUI-only: remote desktop input. Creating, unlocking, or changing the vault and showing saved passwords stay in the app on purpose.
+- [x] **CLI parity for supported operations.** Provide `gloamux` commands for app operations in scope. Cover session and folder management, import, authentication and host-key review, terminal and tab control, file transfers, forwarding, saved commands, appearance, and workspace preferences. Apply the same requirement to each new connection type. Commands that display a window can ask the running app to open or arrange it. Covered so far: agent access status, history, and revocation (granting stays in the app), sessions, folders, other connections (serial ports, Telnet, Mosh, containers, pods, and SSM) and the serial devices list, every SSH connection option (`sessions options`), remote desktop tunnels and display options, the browser panel (`gloamux web`), host key removal, export, and history clearing, host discovery, recordings, tab recording, shell integration, and the terminal or file transfer view, environment tags, import and export, exporting and importing all settings, host keys and their history, `gloamux ssh`, quick connections, tabs and terminals across windows, splits, per-tab colors and highlights, file transfers, forwarding, quick commands, output triggers, runbooks, settings, layout, themes, and locking. Remote desktop keyboard and pointer interaction takes place in the app and is outside CLI parity. Creating, unlocking, or changing the vault and showing saved passwords stay in the app on purpose.
+- [ ] **GUI and CLI workflow verification.** Run each in-scope workflow through both entry points. Remote desktop keyboard and pointer input, agent access grants, and vault setup, unlock, changes, and saved-password display remain app-only by design.
 - [x] Share application operations, workspace data, and live session identifiers between the GUI and CLI. Start with session listing and connection by saved profile. Provide stable exit codes and structured output for automation where applicable. Verify each feature through both entry points before marking it complete.
 - [x] **Local MCP server.** Expose selected application operations over [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). Allow an agent to list approved sessions, open or locate an approved connection, read a user-shared excerpt of terminal output, and prepare a command for review in Gloamux. Done as `gloamux mcp`, which forwards each tool call to the running app.
 - [x] Provide opt-in MCP access, per-session permissions, a visible activity history, and immediate revocation. Show the full command and destination before execution and require confirmation in Gloamux. Keep credentials inside Gloamux and bind approvals to a specific live session.
@@ -67,7 +70,7 @@ Included in 1.3.2 (build 8): the serial form discovers devices on opening and re
 - [x] Use Touch ID to reopen the password vault during the same app launch. Create, show, and regenerate an app-managed Secure Enclave SSH key without per-connection Touch ID.
 - [x] Save a password or key passphrase on this Mac after it first signs in, so it connects after a restart without unlocking. Optionally ask for Touch ID or the Mac password on every connection.
 - [x] Keyboard-interactive authentication and multi-factor login, including multi-round prompts and public key plus verification code, through RFC 4256 support added to the vendored NIOSSH.
-- [ ] Verify keyboard-interactive sign-in against a real OpenSSH server with PAM and a one-time code.
+- [x] Verify keyboard-interactive sign-in against a real OpenSSH server with PAM and a one-time code. The SSH client and packaged CLI passed password + TOTP authentication, invalid-code refusal, and cancellation coverage; see the verification record.
 - [x] Per-session SSH agent forwarding and Ed25519 key file generation.
 - [x] A per-session **SSH algorithms** choice: Modern (elliptic-curve key exchanges only) or Compatible, which adds `diffie-hellman-group16-sha512` and `diffie-hellman-group14-sha256` for older servers and network devices.
 - [x] Connection recovery: a configurable keepalive, a check after the Mac wakes, and optional automatic reconnect for saved sessions.
@@ -81,7 +84,7 @@ Included in 1.3.2 (build 8): the serial form discovers devices on opening and re
 - [x] Output and disconnect indicators on tabs, besides a finished long command and the bell.
 - [x] Rewrap text when the terminal width changes.
 - [x] Keyboard copy mode, paste history, line timestamps, sixel and iTerm2 inline images, ZMODEM `sz` and `rz` with progress and cancel, and a dropdown window on a global hotkey. Copy on select, middle-click paste, word characters, paste trimming and joining, ligatures, line and character spacing, minimum contrast, and wide ambiguous-width characters.
-- [ ] Expand compatibility testing with Vim, tmux, and Chinese input methods.
+- [x] Verify Vim editing, tmux split/switch/detach shortcuts and the current Zhuyin input method, including candidate placement and arrow-key selection. See the verification record for scope.
 - [x] Session import and export, including MobaXterm and CSV. Support sharing profiles with a team without including credentials. Imports also read PuTTY and KiTTY registry exports and Gloamux sessions files; exports write Gloamux sessions files, CSV, and OpenSSH configuration without passwords.
 
 ## Other connections
@@ -90,11 +93,11 @@ Included in 1.3.2 (build 8): the serial form discovers devices on opening and re
 - [x] RDP resolution changes, full screen, and reconnection. VNC clipboard. RDP and VNC through an SSH tunnel.
 - [x] RDP clipboard text.
 - [x] Verify desktop workflows on a real Windows server.
-- [ ] Verify desktop workflows on a real VNC server, such as macOS Screen Sharing.
+- [x] VNC verified by the project owner. See the verification record for scope.
 - [x] Open built-in or USB serial devices with configurable baud rate, data bits, parity, stop bits, and flow control.
 - [x] Forward X11 from a trusted SSH shell to XQuartz. The loopback test checks authorization replacement, rejected connections, and shell teardown.
 - [x] Open Mosh sessions using the installed client and Telnet sessions with built-in negotiation for terminal type and window size.
-- [ ] Verify X11 rendering and input with XQuartz.
+- [x] Verify X11 rendering and input with XQuartz. Remote rendering and bidirectional clipboard passed; the owner confirmed typing, arrows, Backspace and clicking with the current ABC layout.
 
 ## Utilities and team use
 

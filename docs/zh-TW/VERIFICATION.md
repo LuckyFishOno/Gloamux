@@ -4,9 +4,52 @@
 
 本頁依版本記錄每次發布背後的檢查，最新的在前。原始的 2026 年 11 月 24 日架構與壓力測試基準，使用 `b1e4638` 之上、收錄於 Gloamux 1.2 (build 3) 的修改，測試套件位於 `build/Gloamux.app`。
 
+## 最新狀態 — 2026 年 11 月 30 日
+
+目前發布版本為 **1.8.4 (build 23)**。下列 Ctrl 按鍵與 XQuartz 授權修正仍是本機未提交修改，已在獨立封裝 debug 副本驗證，尚未發布。後面的版本紀錄描述各次發布當時的覆蓋範圍，不代表目前待測清單。
+
+### 結果與範圍
+
+| 檢查 | 最新結果 |
+| --- | --- |
+| 含兩項本機修正的完整 Swift 測試 | 共 623 項：615 通過、8 跳過、0 失敗 |
+| 外部 SSH 補測 | RemoteHostTests 3 項全部通過，包含 Agent、私鑰與真實雙主機跳板 |
+| 外部 Xshell 樣本 | 原先跳過的 5 項全部通過；篩選執行共 16/16、無跳過 |
+| Rust 遠端桌面引擎 | 18/18 通過 |
+| 封裝功能檢查 | 52/52 通過 |
+| 封裝自我檢查與簽章 | 自我檢查 9/9，簽章驗證通過 |
+
+完整測試跳過的 8 項均已有成功補測（SSH 3 項、Xshell 5 項），不等同重新執行一次零跳過的完整測試。這些是功能與回歸驗證，並非新一輪完整壓力測試。
+
+### 本機修正與互動驗證
+
+- **Ctrl 按鍵：** AppKit 有時在 `charactersIgnoringModifiers` 提供已編碼的 C0 字元；現在保留這類輸入，並維持實體 Tab、Return、Escape 原有路徑。TerminalInputTests 18 項全部通過。封裝 GUI 通過 Ctrl-U 與 tmux Ctrl-B 分割、切換窗格、執行指令及 detach。先前歸因於控制工具的判斷已更正。
+- **XQuartz：** 先查原始 DISPLAY 授權，本機 socket 路徑查不到時再查相同顯示編號，轉發端點仍使用原始路徑。5 項測試通過，涵蓋非零顯示／畫面編號、原始查詢優先及 TCP 不套用備援。封裝副本未覆寫 DISPLAY 即可顯示真實 Linux X11 視窗；雙向剪貼簿通過。擁有者確認 ABC 輸入 `aA1![]{};:/?`、方向鍵、Backspace 與點擊正常；其他鍵盤配置不在此次結果內。
+- **OpenSSH／PAM／TOTP：** SSH 用戶端與封裝 CLI 通過真實密碼加驗證碼登入、錯誤碼拒絕與取消。封裝 GUI 從密碼進入安全驗證碼欄位，按 Connect 後登入並收到 `OTP_GUI_OK`；取消會回報登入取消。隔離測試服務已停止、密鑰已刪除，專用靶機保留 PAM 模組。
+- **Vim 與注音：** 實際編輯、存檔讀回通過，包含中文、ABC123 混合及 emoji。影片確認組字與提交；擁有者另確認候選視窗位置及方向鍵選字正常。
+- **Linux VNC：** Gloamux 內建 SSH 通道成功登入並顯示 1024 × 768 畫面。點入桌面窗格後，Linux 收到新的 Mac 剪貼簿測試文字，Mac 也收到不同的回傳文字。依擁有者要求，macOS 螢幕共享專屬剪貼簿／通道補測移出目前範圍，收到問題回報後再處理。
+- **GUI／CLI：** 實際對照通過版面讀回、CLI 建立 SSH 屬性、GUI 修改後以 `sessions show` 讀回、分割成員，以及 Runbook 建立、自動選取與確認執行（exit code 0）。這些補足命令群組測試，但不代表所有控制項已逐一驗證。
+- **錄影與更新：** 沒有錄影時資料夾按鈕仍可用，實際點擊後 Finder 開啟 Downloads 內容。擁有者確認正常手動「檢查更新」可安裝更新。Runbook 選取與空視窗修正已於 1.8.3 發布，資料夾開啟修正已於 1.8.4 發布。
+
+SSH 補測的暫時目標金鑰授權與本機私鑰副本已移除；X11 補測後還原 Mac 剪貼簿，專用靶機保留 `python3-tk`。外部 Xshell 樣本未提交：包含 20 組配色逐位元組往返、醒目提示與鍵盤對應樣本。
+
+### 剩餘驗證
+
+1. 完成 GUI／CLI 控制項逐一對照，包含尚未完成的設定控制項。遠端桌面鍵鼠輸入、代理授權及密碼庫操作刻意保留在 App 內。
+2. 建立包含兩項本機修正的正式發布候選版，驗證封裝、簽章與自我檢查。debug 副本結果不取代正式發布步驟。
+
+CI 擴充、終端相容性自動化／模糊測試及分發改善屬開發待辦，與本輪驗證分開記錄。
+
+### 本機證據
+
+暫存紀錄可能被清除。完整 Swift：`/tmp/gloamux-nov30-fixed-full.log`；Rust：`/tmp/gloamux-nov30-rust.log`；SSH：`/tmp/gloamux-final-jump-tests.log`；Xshell：`/tmp/gloamux-xshell-samples-tests.log`；GUI／CLI：`/tmp/gloamux-parity-final/gui-cli-comparison.md` 與 `report.json`；VNC 焦點：`/tmp/gloamux-vnc-focus-remote.log` 與 `/tmp/gloamux-vnc-focus-local.log`。
+
+
 ## Gloamux 1.8.4 (build 23)：開啟錄影資料夾（2026 年 11 月 27 日）
 
 錄影清單為空時，資料夾按鈕仍可使用。沒有文字錄影時，開啟影片設定的儲存位置（預設為 Downloads）。必要時建立資料夾，並直接開啟其內容，不再於上層選取該資料夾。有選取影片或文字錄影時仍使用各自的儲存位置。Swift debug 編譯通過（SwiftPM 停用建置沙盒並使用暫存模組快取）。未在封裝版重新點擊 Finder 按鈕；依擁有者要求以 `release.sh build --skip-tests` 發布為 1.8.4 (build 23)。
+
+**擁有者初步手測：** 擁有者回報試過的發布驗證流程目前正常。尚未列明這次涵蓋哪些 Finder 與安裝版更新步驟。
 
 ## Gloamux 1.8.3 (build 22)：空白錄影與 Runbook 選取（2026 年 11 月 27 日）
 

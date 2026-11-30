@@ -222,7 +222,7 @@ Gloamux keeps its data on your Mac:
 ~/Library/Application Support/Gloamux
 ```
 
-Saved connections, host keys, quick commands, runbooks, recordings, and logs are stored there. Passwords that sign in are kept with a Secure Enclave key, or in the optional vault sealed under your master password. Exports and configuration backups leave out passwords remembered on this Mac. Gloamux has no account and sends no analytics or telemetry; it connects only to the servers you open, plus the optional reachability check of saved hosts, which you can turn off in **Settings › Safety**, and the daily check for a new version on GitHub, which you can turn off in **Settings › General**. See [Data protection](docs/en/DATA-PROTECTION.md) for the full inventory.
+Saved connections, host keys, quick commands, runbooks, recordings, and logs are stored there. Passwords that sign in are kept with a Secure Enclave key, or in the optional vault sealed under your master password. Exports and configuration backups leave out passwords remembered on this Mac. Gloamux has no account and sends no analytics or telemetry; network requests include the servers you open, browser pages, searches and downloads you request, plus the optional reachability check of saved hosts, which you can turn off in **Settings › Safety**, and the daily check for a new version on GitHub, which you can turn off in **Settings › General**. See [Data protection](docs/en/DATA-PROTECTION.md) for the full inventory.
 
 Gloamux was called Termac, and MShell before that. The first launch moves data and settings from the newest earlier name, and older exports still import.
 

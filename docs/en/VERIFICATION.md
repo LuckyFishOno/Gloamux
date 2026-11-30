@@ -4,9 +4,52 @@
 
 This record lists the checks behind each release, newest first. The original November 24, 2026 architecture and stress-test baseline used the changes on top of `b1e4638` that ship in Gloamux 1.2 (build 3), packaged as `build/Gloamux.app`.
 
+## Current checkpoint — November 30, 2026
+
+The published version is **1.8.4 (build 23)**. The Control-key and XQuartz authorization fixes below are local, uncommitted changes, verified in isolated packaged debug copies; they have not been released. Earlier release entries describe coverage at their own dates, not the current pending list.
+
+### Results and scope
+
+| Check | Latest result |
+| --- | --- |
+| Full Swift suite with both local fixes | 623 cases: 615 passed, 8 skipped, 0 failed |
+| External SSH follow-up | All 3 RemoteHostTests passed, including agent keys, private keys and a real two-host jump |
+| External Xshell samples | All 5 previously skipped sample checks passed; filtered run 16/16, no skips |
+| Rust desktop engine | 18/18 passed |
+| Packaged feature checks | 52/52 passed |
+| Packaged self-test and signature | 9/9 self-tests and signature verification passed |
+
+The eight full-suite skips each have a successful external follow-up (SSH 3, Xshell 5). This is not a new full-suite run with zero skips. These are functional and regression results, not a new full stress run.
+
+### Local fixes and interactive verification
+
+- **Control keys:** AppKit can supply already-encoded C0 characters in `charactersIgnoringModifiers`. Preserve them while retaining the physical Tab, Return and Escape routes. All 18 TerminalInputTests passed. Packaged GUI checks passed Ctrl-U and tmux Ctrl-B split, pane switch, command execution and detach. The earlier attribution to the control tool was incorrect.
+- **XQuartz:** query authorization for the original DISPLAY first, then the matching display number for local socket paths, retaining the original forwarding endpoint. Five focused tests passed, including nonzero display/screen, exact-match precedence and no TCP fallback. A packaged copy mapped a real Linux X11 window without a DISPLAY override. Bidirectional clipboard passed; the owner confirmed typing `aA1![]{};:/?`, arrows, Backspace and clicking with ABC input. Other keyboard layouts are outside this result.
+- **OpenSSH/PAM/TOTP:** real password plus verification-code authentication passed through the SSH client and packaged CLI. Invalid-code refusal and cancellation passed. The packaged GUI advanced from password to a secure verification-code field, accepted Connect and produced `OTP_GUI_OK`; Cancel reported sign-in cancellation. The isolated service was stopped and its secret removed. The PAM module remains installed on the dedicated test host.
+- **Vim and Zhuyin:** actual Vim editing and saved-file readback passed, including Chinese, mixed ABC123 and emoji. The supplied video shows composition and commit; the owner separately confirmed candidate placement and arrow-key selection.
+- **Linux VNC:** Gloamux's built-in SSH gateway authenticated and rendered 1024 × 768. Clicking the desktop pane shared a fresh Mac clipboard marker to Linux, and a distinct return marker reached the Mac. macOS Screen Sharing-specific clipboard/tunnel checks were removed from active scope at the owner's request; revisit on a user report.
+- **GUI/CLI:** direct comparisons passed layout readback, CLI-created SSH properties, GUI edits read through `sessions show`, split membership, and Runbook creation, automatic selection and confirmed execution with exit code 0. These supplement command-group checks; they do not establish every control individually.
+- **Recordings and updates:** with no recordings, the enabled folder button opened the contents of Downloads in Finder. The owner confirms normal manual Check for Updates successfully installs updates. Runbook selection and empty-window fixes shipped in 1.8.3; folder opening shipped in 1.8.4.
+
+Temporary target key authorization and the local key copy were removed after SSH testing. X11 testing restored the Mac pasteboard; `python3-tk` remains installed on the dedicated test host. External Xshell samples were not committed: 20 color schemes round-tripped byte-for-byte, plus highlight and keyboard-map samples.
+
+### Remaining verification
+
+1. Finish the per-control GUI/CLI comparison, including the remaining Settings controls. Remote desktop pointer/keyboard input, agent grants and vault operations intentionally remain app-only.
+2. Build and validate the formal release candidate containing both local fixes, including packaging, signature and self-test. Debug-copy validation does not replace this release step.
+
+CI expansion, automated terminal compatibility/fuzz coverage and distribution improvements remain development backlog items, separate from this verification pass.
+
+### Local evidence
+
+Temporary logs can expire. Full Swift: `/tmp/gloamux-nov30-fixed-full.log`; Rust: `/tmp/gloamux-nov30-rust.log`; SSH: `/tmp/gloamux-final-jump-tests.log`; Xshell: `/tmp/gloamux-xshell-samples-tests.log`; GUI/CLI: `/tmp/gloamux-parity-final/gui-cli-comparison.md` and `report.json`; VNC focus: `/tmp/gloamux-vnc-focus-remote.log` and `/tmp/gloamux-vnc-focus-local.log`.
+
+
 ## Gloamux 1.8.4 (build 23): open the recordings folder (November 27, 2026)
 
 The Recordings folder button stays enabled with an empty history. Without text recordings it opens the configured video destination (Downloads by default). It creates the destination if needed and opens the directory itself in Finder, rather than selecting it in its parent. Selected videos and text recordings retain their respective folder destinations. Swift debug build passed (sandbox-disabled SwiftPM with a temporary module cache). Finder clicking was not retested in the packaged UI; released as 1.8.4 (build 23) at the owner's request with `release.sh build --skip-tests`.
+
+**Owner smoke check:** The owner reported that the release checks they tried worked. The individual Finder and installed-app update steps covered were not specified.
 
 ## Gloamux 1.8.3 (build 22): empty recordings and Runbook selection (November 27, 2026)
 

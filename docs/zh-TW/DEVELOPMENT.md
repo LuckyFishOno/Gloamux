@@ -233,7 +233,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 ## X11
 
 - X11 設定只套用在 SSH shell。
-- `SSHX11Configuration` 從 `DISPLAY` 或 launchd 取得本機顯示，並用 XQuartz 的 `xauth` 讀取其 MIT-MAGIC-COOKIE-1 授權。
+- `SSHX11Configuration` 從 `DISPLAY` 或 launchd 取得本機顯示，並用 XQuartz 的 `xauth` 讀取其 MIT-MAGIC-COOKIE-1 授權。 本機未發布修正先查原始名稱，再於本機 socket 路徑查不到時查相同顯示編號，不更改轉發端點。
 - Gloamux 在 SSH 請求中送出隨機產生的替代值，在開啟本機連線前驗證 X11 設定，並在記憶體中替換回來。只允許本機 socket 或回送端點。
 - 關閉 shell 會關閉它的 X11 通道。測試使用回送 SSH 伺服器和假的顯示，不需要 XQuartz 也能執行。
 
@@ -372,6 +372,8 @@ cargo test --offline --manifest-path Gloamux/RDP/Cargo.toml
 - **遠端 SSH 主機。** 把 `GLOAMUX_REMOTE_HOSTS` 設為以逗號分隔的 `user@host[:port]` 清單，`GLOAMUX_REMOTE_KEYS` 設為放有測試私鑰和含已驗證伺服器金鑰之 `known_hosts` 檔的資料夾，再執行 `swift test --package-path Gloamux --filter RemoteHostTests`。第二個目標也會以第一個作為跳板來測試。`GLOAMUX_REMOTE_LOGIN_ONLY` 列出受限 shell 只能檢查是否成功登入的主機。
 
 沒有這些輸入時，相關測試會略過。
+
+11 月 30 日已提供兩組外部輸入，3 項遠端主機與 5 項 Xshell 樣本檢查均通過；樣本包含 20 組配色、醒目提示及鍵盤對應。一般本機執行仍可省略這些外部輸入。最新測試數量與剩餘驗證請見[驗證紀錄](VERIFICATION.md)；下方 11 月 24 日數量是歷史基準。
 
 2026 年 11 月 24 日依未提交的架構修改驗證，Swift 469 項中 461 通過、8 跳過、0 失敗，Rust 18 項通過，封裝 App 自檢 9/9，完整壓力測試 14/14，分批功能腳本 81/81。範圍與待辦見[驗證紀錄](VERIFICATION.md)。
 

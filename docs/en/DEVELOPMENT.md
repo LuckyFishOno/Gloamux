@@ -233,7 +233,7 @@ Naming:
 ## X11
 
 - The X11 setting applies only to the SSH shell.
-- `SSHX11Configuration` gets the local display from `DISPLAY` or launchd and reads its MIT-MAGIC-COOKIE-1 authorization with XQuartz's `xauth`.
+- `SSHX11Configuration` gets the local display from `DISPLAY` or launchd and reads its MIT-MAGIC-COOKIE-1 authorization with XQuartz's `xauth`. The local unreleased fix first tries that name, then the matching display number for local socket paths, without changing the forwarding endpoint.
 - Gloamux sends a randomly generated substitute in the SSH request, validates the X11 setup before opening a local connection, and replaces the substitute in memory. Only a local socket or loopback endpoint is allowed.
 - Closing the shell closes its X11 channels. The tests use a loopback SSH server and a fake display, so they run without XQuartz.
 
@@ -372,6 +372,8 @@ Optional inputs:
 - **Remote SSH hosts.** Set `GLOAMUX_REMOTE_HOSTS` to a comma-separated list of `user@host[:port]` targets, and `GLOAMUX_REMOTE_KEYS` to a folder with test private keys and a `known_hosts` file with the verified server keys. Run `swift test --package-path Gloamux --filter RemoteHostTests`. The second target is also tested through the first as a jump host. `GLOAMUX_REMOTE_LOGIN_ONLY` lists hosts whose restricted shells can only be checked for a successful login.
 
 Without these inputs the related tests are skipped.
+
+The November 30 follow-up supplied both inputs: three remote-host checks and five Xshell sample checks passed. The latter covered 20 color schemes, a highlight sample and a keyboard map. These external checks remain optional for ordinary local runs. See the current [verification checkpoint](VERIFICATION.md) for the latest suite counts and remaining verification; the November 24 figures below are historical.
 
 Verification on November 24, 2026 of the uncommitted architecture changes passed 461 of 469 Swift cases with 8 skips and 0 failures, all 18 Rust tests, 9/9 package self-checks, 14/14 full stress phases, and 81/81 packaged batch checks. See the [verification record](VERIFICATION.md) for coverage and remaining checks.
 

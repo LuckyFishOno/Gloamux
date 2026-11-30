@@ -12,7 +12,7 @@ The 1.4 (build 9) changes were checked against this inventory on November 25, 20
 
 ## Protection classes
 
-These are protection targets. The current-storage table records what the implementation provides and the gaps still open in 1.4.3 (build 12).
+These are protection targets. The current-storage table records what the implementation provides and the recorded protection gaps. Later additions and their review dates are identified above; the November 30 functional checks are not a new complete security audit.
 
 | Class | Meaning | Required protection |
 |---|---|---|

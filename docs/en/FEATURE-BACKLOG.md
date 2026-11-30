@@ -45,7 +45,7 @@ Baseline reviewed on November 20, 2026. The backlog covers documented product fe
 - [x] Choose the terminal font and size, zoom with ⌘+ and ⌘− and reset with ⌘0, pick a block, underline, or bar cursor that can blink (programs can change it with DECSCUSR), and lower the background's opacity over a blurred desktop.
 - [x] Choose a session's encoding (UTF-8, Big5, GB18030, Shift JIS, EUC-JP, EUC-KR, ISO Latin 1), set the scrollback length, compose with input methods over the cursor, and report mouse clicks, drags, motion, the wheel (X10 and SGR), and focus to programs. Option-drag still selects text.
 - [x] Rewrap the main screen and scrollback when the width changes, keeping the cursor and shell integration marks with their text.
-- [ ] Add repeatable compatibility checks with tmux, Vim, and full-screen console apps.
+- [ ] Expand automated compatibility checks with tmux, Vim, and full-screen console apps. Manual Vim/tmux and current Zhuyin workflows passed on November 30; this item tracks repeatable automation.
 - [x] Double-click a word or triple-click a line to select it. Search the terminal and its scrollback with ⌘F, as text or a regular expression, with or without case, with every match highlighted and ⌘G and ⇧⌘G to step through them.
 - [x] Preview and edit a multiline paste before it is sent, and let programs write the clipboard with OSC 52 when the user turns it on. Clipboard reads are never answered.
 - [x] Copy on select, middle-click paste, word characters for double-click, and trimming or joining pasted lines. Copy joins lines the terminal wrapped. **Terminal › Paste from history** lists recent copied and pasted text, without text that holds a recognized secret.
@@ -70,7 +70,7 @@ Baseline reviewed on November 20, 2026. The backlog covers documented product fe
 - [x] Send a line from the Classic layout's compose bar to the current session or to every open session.
 - [x] Type a saved session's startup commands into each new shell.
 - [x] Add output triggers with literal or regex patterns that notify, play a sound, or mark the tab. Settings › Triggers lists, edits, and disables rules, and each rule fires at most once every 10 seconds per terminal.
-- [ ] Release a supported CLI with operation parity across the GUI. Use the same application operations and workspace, stable session IDs, terminal mode, machine-readable output, cancellation, exit codes, and shell completion. Document installation and test both entry points for each GUI feature.
+- [ ] Verify each in-scope workflow through both the GUI and the shipped CLI. Implementation coverage is complete for the defined scope. Record verification results and any discrepancies.
 - [x] Ship the `gloamux` executable product with file commands across SFTP, SCP, FTP, and FTPS, session and folder management, import and export, SSH trust review, tab control across windows, saved and live forwarding, quick commands, themes, JSON, exit codes, and Bash and Zsh completion.
 - [x] Ship a local MCP server for approved sessions. Provide short shared terminal excerpts, proposed commands, visible activity, per-session permissions, review before a command runs, and revocation. File transfer actions for agents are not built. Leave credential material under Gloamux control.
 
@@ -101,9 +101,9 @@ Baseline reviewed on November 20, 2026. The backlog covers documented product fe
 - [x] **Embedded VNC** · Open saved profiles in Gloamux tabs with classic password or Mac account sign-in, ZRLE, CopyRect, and raw frame updates, server resolution changes, and keyboard and pointer input.
 - [x] **VNC clipboard and SSH tunnel** · Text is shared both ways when **Share clipboard** is on. RDP and VNC profiles can connect **Through SSH** with a saved SSH session.
 - [x] **Checked on Windows** · RDP sign-in, resizing, full screen, clipboard, reconnection, and the SSH tunnel work against a real Windows server.
-- [ ] Check VNC sign-in, clipboard, and the SSH tunnel against a real macOS Screen Sharing server.
+- [x] Linux TigerVNC verified with the built-in SSH tunnel, rendering, bidirectional ASCII clipboard and GUI click-to-share. macOS Screen Sharing-specific checks are out of current scope at the owner’s request; revisit on a user report.
 - [x] **X11** · Forward from an enabled SSH shell to the local XQuartz display. Test the connection and authorization with a simulated display.
-- [ ] **X11 display verification** · Verify app rendering, input, clipboard, and keyboard layouts with XQuartz.
+- [x] **X11 display verification** · Rendering, input, clipboard and the current ABC keyboard layout verified with XQuartz. See the verification record for coverage.
 - [x] **Serial** · Select macOS serial and USB devices and configure baud rate, data bits, stop bits, parity, and flow control. Since 1.3.2 (build 8), Gloamux discovers ports when the form opens, refreshes every second, and fills a blank new device field only for a single USB adapter.
 - [x] **Mosh and Telnet** · Open saved or ad hoc Mosh sessions through the installed client and Telnet sessions through Gloamux's connection handler.
 
