@@ -35,7 +35,7 @@ Gloamux needs macOS 14 or later on an Apple silicon Mac (M1 or newer). Intel Mac
 
 ### Is Gloamux free?
 
-Yes. Gloamux.dmg is a free download from GitHub Releases, the source code is on GitHub, and there is no account to create.
+Yes. Gloamux.dmg is a free download from GitHub Releases, the source code is on GitHub, and there is no account to create. Gloamux 1.9 is the final feature release of the free version; it stays free and keeps receiving 1.9.x fixes.
 
 ### Can Gloamux transfer files over SFTP?
 
@@ -63,4 +63,4 @@ Yes, through gloamux mcp, a local Model Context Protocol server. You turn it on 
 
 ### Where do I report a problem?
 
-Open an issue on GitHub with your macOS version, Mac model, and the steps that reproduce it. Versions after 1.8.5 also have Help › Report Problem in the app.
+Open an issue on GitHub with your macOS version, Mac model, and the steps that reproduce it. From 1.9, Help › Report Problem in the app works too.

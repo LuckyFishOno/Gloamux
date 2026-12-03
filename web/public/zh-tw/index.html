@@ -175,7 +175,7 @@
      "name": "Gloamux 是免費的嗎？",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。"
+      "text": "是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。Gloamux 1.9 是免費版的最後一個功能版本，之後維持免費，並持續推出 1.9.x 修正版。"
      }
     },
     {
@@ -231,7 +231,7 @@
      "name": "遇到問題要到哪裡回報？",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。1.8.5 之後的版本也能在 App 裡用「說明 › 回報問題」回報。"
+      "text": "請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。1.9 起也能在 App 裡用「說明 › 回報問題」回報。"
      }
     }
    ]
@@ -354,7 +354,7 @@ Windows build box</span>
 <section id="faq" aria-labelledby="faq-title">
 <div class="wrap">
 <div class="section-head center" data-reveal><span class="eyebrow">常見問題</span><h2 id="faq-title">Gloamux 常見問題</h2></div>
-<div class="faq"><details open><summary>Gloamux 是什麼？</summary><div class="answer"><p>Gloamux 是免費的原生 macOS SSH、SFTP 與遠端桌面工具。它把連線收在資料夾、讓終端機並排、把伺服器檔案放在 shell 旁邊，並在分頁中以 RDP 或 VNC 開啟 Windows 或 Mac 桌面。支援 macOS 14 以上的 Apple silicon Mac。</p></div></details><details><summary>Gloamux 可以當 Mac 版的 Xshell 或 MobaXterm 嗎？</summary><div class="answer"><p>在 SSH、檔案傳輸與遠端桌面這些工作上可以。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App，並可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV 連線。它沒有照搬 Windows 專屬功能，請先確認你常用的功能在清單上。</p></div></details><details><summary>Gloamux 支援哪些 Mac？</summary><div class="answer"><p>需要 macOS 14 以上，以及 Apple silicon Mac（M1 或更新）。目前不支援 Intel Mac。</p></div></details><details><summary>Gloamux 是免費的嗎？</summary><div class="answer"><p>是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。</p></div></details><details><summary>Gloamux 可以用 SFTP 傳檔嗎？</summary><div class="answer"><p>可以。檔案側欄會跟著目前的終端機，雙欄傳輸介面有可續傳的佇列。支援 SFTP、SCP、FTP 與 FTPS，也能快速查看，或用 Mac App 編輯遠端檔案。</p></div></details><details><summary>可以從 Mac 用 Gloamux 連 Windows 遠端桌面嗎？</summary><div class="answer"><p>可以。Gloamux 支援具 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，都開在分頁裡。遠端桌面可以走 SSH 通道，也能共用剪貼簿。</p></div></details><details><summary>Gloamux 會收集我的資料或密碼嗎？</summary><div class="answer"><p>不會。Gloamux 不需要帳號，也不傳送分析或遙測資料。連線設定存在你的 Mac，儲存的密碼以 Secure Enclave 金鑰或選用的主密碼保管庫保護。除了你開啟的連線，它只會檢查已存主機能否連線，以及每天檢查一次更新，兩者都能在設定中關閉。</p></div></details><details><summary>如何安裝和更新 Gloamux？</summary><div class="answer"><p>下載 Gloamux.dmg，打開後把 Gloamux.app 拖到「應用程式」。App 是 ad hoc 簽署、尚未經 Apple 公證，第一次打開時可能要到「系統設定 › 隱私權與安全性」按「強制打開」。Gloamux 1.1 以後可用「Gloamux › 檢查更新」更新。</p></div></details><details><summary>Gloamux 有命令列嗎？</summary><div class="answer"><p>有。gloamux 命令列涵蓋連線、檔案、分頁、轉送、執行手冊與設定。</p></div></details><details><summary>Claude Code 等 AI 代理可以使用 Gloamux 嗎？</summary><div class="answer"><p>可以，透過本機的 Model Context Protocol 伺服器 gloamux mcp。在「設定 › AI 代理」開啟，並選擇代理可以使用的連線。代理的指令會等你在 Gloamux 裡審核；你允許的連線可以讓單純的唯讀指令自動執行（正式環境除外），每個請求都會留在活動紀錄裡。代理拿不到密碼或金鑰。</p></div></details><details><summary>遇到問題要到哪裡回報？</summary><div class="answer"><p>請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。1.8.5 之後的版本也能在 App 裡用「說明 › 回報問題」回報。</p></div></details></div>
+<div class="faq"><details open><summary>Gloamux 是什麼？</summary><div class="answer"><p>Gloamux 是免費的原生 macOS SSH、SFTP 與遠端桌面工具。它把連線收在資料夾、讓終端機並排、把伺服器檔案放在 shell 旁邊，並在分頁中以 RDP 或 VNC 開啟 Windows 或 Mac 桌面。支援 macOS 14 以上的 Apple silicon Mac。</p></div></details><details><summary>Gloamux 可以當 Mac 版的 Xshell 或 MobaXterm 嗎？</summary><div class="answer"><p>在 SSH、檔案傳輸與遠端桌面這些工作上可以。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App，並可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV 連線。它沒有照搬 Windows 專屬功能，請先確認你常用的功能在清單上。</p></div></details><details><summary>Gloamux 支援哪些 Mac？</summary><div class="answer"><p>需要 macOS 14 以上，以及 Apple silicon Mac（M1 或更新）。目前不支援 Intel Mac。</p></div></details><details><summary>Gloamux 是免費的嗎？</summary><div class="answer"><p>是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。Gloamux 1.9 是免費版的最後一個功能版本，之後維持免費，並持續推出 1.9.x 修正版。</p></div></details><details><summary>Gloamux 可以用 SFTP 傳檔嗎？</summary><div class="answer"><p>可以。檔案側欄會跟著目前的終端機，雙欄傳輸介面有可續傳的佇列。支援 SFTP、SCP、FTP 與 FTPS，也能快速查看，或用 Mac App 編輯遠端檔案。</p></div></details><details><summary>可以從 Mac 用 Gloamux 連 Windows 遠端桌面嗎？</summary><div class="answer"><p>可以。Gloamux 支援具 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，都開在分頁裡。遠端桌面可以走 SSH 通道，也能共用剪貼簿。</p></div></details><details><summary>Gloamux 會收集我的資料或密碼嗎？</summary><div class="answer"><p>不會。Gloamux 不需要帳號，也不傳送分析或遙測資料。連線設定存在你的 Mac，儲存的密碼以 Secure Enclave 金鑰或選用的主密碼保管庫保護。除了你開啟的連線，它只會檢查已存主機能否連線，以及每天檢查一次更新，兩者都能在設定中關閉。</p></div></details><details><summary>如何安裝和更新 Gloamux？</summary><div class="answer"><p>下載 Gloamux.dmg，打開後把 Gloamux.app 拖到「應用程式」。App 是 ad hoc 簽署、尚未經 Apple 公證，第一次打開時可能要到「系統設定 › 隱私權與安全性」按「強制打開」。Gloamux 1.1 以後可用「Gloamux › 檢查更新」更新。</p></div></details><details><summary>Gloamux 有命令列嗎？</summary><div class="answer"><p>有。gloamux 命令列涵蓋連線、檔案、分頁、轉送、執行手冊與設定。</p></div></details><details><summary>Claude Code 等 AI 代理可以使用 Gloamux 嗎？</summary><div class="answer"><p>可以，透過本機的 Model Context Protocol 伺服器 gloamux mcp。在「設定 › AI 代理」開啟，並選擇代理可以使用的連線。代理的指令會等你在 Gloamux 裡審核；你允許的連線可以讓單純的唯讀指令自動執行（正式環境除外），每個請求都會留在活動紀錄裡。代理拿不到密碼或金鑰。</p></div></details><details><summary>遇到問題要到哪裡回報？</summary><div class="answer"><p>請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。1.9 起也能在 App 裡用「說明 › 回報問題」回報。</p></div></details></div>
 </div>
 </section>
 

@@ -6,6 +6,12 @@ This record lists the checks behind each release, newest first. The original Nov
 
 
 
+## Gloamux 1.9 (build 25): final free feature release (December 3, 2026)
+
+Gloamux 1.9 is the final feature release of the free version; later fixes ship as 1.9.x releases. It contains every change recorded below as included in 1.9.
+
+**Release result:** Swift 687 cases, 679 passed, 8 optional external skips, 0 failures; Rust 18/18; packaged self-test 9/9. Deep signature, arm64 binaries and mounted DMG verification passed. Published from `78bc6bc81f4439e97cf18d4b18286e6280ecfe05`; the latest-download DMG matched SHA-256 `cbb363587e3b4a1b06653dfacfad3eec959b91632f4626fb536bd8d240252862`, and the latest `appcast.xml` offers 1.9 (build 25). Updating an installed copy through **Check for Updates** was not run for this release.
+
 ## Test scripts, review sheet, and feedback mail (included in 1.9; December 3, 2026)
 
 - **Full run before these changes:** full Swift run **687 tests, 0 failures** (external checks skipped as before).
