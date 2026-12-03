@@ -1414,8 +1414,7 @@
 "Too long: %ld of %ld characters." = "太长了：%ld／%ld 个字符。";
 "Email Instead" = "改用电子邮件";
 "Sending" = "发送中";
-"Thanks. Your report was sent." = "谢谢，已收到你的反馈。";
-"Report ID %@" = "反馈编号 %@";
+"Thanks for your feedback." = "谢谢你的反馈。";
 "Too many reports from this network. Try again in a minute." = "这个网络发送的反馈太多了，请一分钟后再试。";
 "Could not reach the feedback service. Nothing was sent. Check the network and try again." = "无法连接到反馈服务，没有发送任何内容。请检查网络后再试一次。";
 "Could not confirm that the report arrived. It may have been saved, so send it again only if needed." = "无法确认反馈是否送达，它可能已经保存，必要时再重新发送。";

@@ -1414,8 +1414,7 @@
 "Too long: %ld of %ld characters." = "太長了：%ld／%ld 個字元。";
 "Email Instead" = "改用 Email";
 "Sending" = "傳送中";
-"Thanks. Your report was sent." = "謝謝，已收到你的回報。";
-"Report ID %@" = "回報編號 %@";
+"Thanks for your feedback." = "謝謝你的意見。";
 "Too many reports from this network. Try again in a minute." = "這個網路送出的回報太多了，請一分鐘後再試。";
 "Could not reach the feedback service. Nothing was sent. Check the network and try again." = "無法連到意見回饋服務，沒有送出任何內容。請檢查網路後再試一次。";
 "Could not confirm that the report arrived. It may have been saved, so send it again only if needed." = "無法確認回報是否送達，它可能已經儲存，必要時再重新送出。";

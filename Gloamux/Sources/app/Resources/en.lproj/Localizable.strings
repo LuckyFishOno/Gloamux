@@ -1414,8 +1414,7 @@
 "Too long: %ld of %ld characters." = "Too long: %ld of %ld characters.";
 "Email Instead" = "Email Instead";
 "Sending" = "Sending";
-"Thanks. Your report was sent." = "Thanks. Your report was sent.";
-"Report ID %@" = "Report ID %@";
+"Thanks for your feedback." = "Thanks for your feedback.";
 "Too many reports from this network. Try again in a minute." = "Too many reports from this network. Try again in a minute.";
 "Could not reach the feedback service. Nothing was sent. Check the network and try again." = "Could not reach the feedback service. Nothing was sent. Check the network and try again.";
 "Could not confirm that the report arrived. It may have been saved, so send it again only if needed." = "Could not confirm that the report arrived. It may have been saved, so send it again only if needed.";

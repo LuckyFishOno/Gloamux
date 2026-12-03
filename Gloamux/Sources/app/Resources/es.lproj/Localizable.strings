@@ -1414,8 +1414,7 @@
 "Too long: %ld of %ld characters." = "Demasiado largo: %ld de %ld caracteres.";
 "Email Instead" = "Enviar por correo";
 "Sending" = "Enviando";
-"Thanks. Your report was sent." = "Gracias. Se ha enviado tu informe.";
-"Report ID %@" = "ID del informe %@";
+"Thanks for your feedback." = "Gracias por tus comentarios.";
 "Too many reports from this network. Try again in a minute." = "Demasiados informes desde esta red. Vuelve a intentarlo en un minuto.";
 "Could not reach the feedback service. Nothing was sent. Check the network and try again." = "No se pudo conectar con el servicio de comentarios. No se envió nada. Comprueba la red y vuelve a intentarlo.";
 "Could not confirm that the report arrived. It may have been saved, so send it again only if needed." = "No se pudo confirmar que el informe llegara. Puede que ya se haya guardado; vuelve a enviarlo solo si es necesario.";

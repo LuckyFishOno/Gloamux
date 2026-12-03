@@ -247,7 +247,7 @@ final class FeedbackTests: XCTestCase {
         feedback.email = "not an address"
         XCTAssertFalse(feedback.emailInvalid)
         await feedback.send()
-        XCTAssertEqual(feedback.state, .sent("1234567"))
+        XCTAssertEqual(feedback.state, .sent)
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(sent.body)) as? [String: Any])
         XCTAssertEqual(object["category"] as? String, "feedback")
         XCTAssertEqual(object["rating"] as? Int, 4)
@@ -279,7 +279,7 @@ final class FeedbackTests: XCTestCase {
 
         sent.fail = false
         await problem.send()
-        XCTAssertEqual(problem.state, .sent("1234567"))
+        XCTAssertEqual(problem.state, .sent)
         object = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(sent.body)) as? [String: Any])
         XCTAssertEqual(object["category"] as? String, "bug")
         XCTAssertEqual(object["area"] as? String, "terminal")

@@ -31,7 +31,7 @@ public final class FeedbackDraft: ObservableObject {
     enum State: Equatable {
         case editing
         case sending
-        case sent(String)
+        case sent
         case failed(String)
     }
 
@@ -112,10 +112,10 @@ public final class FeedbackDraft: ObservableObject {
         guard state != .sending, let submission else { return }
         state = .sending
         do {
-            let receipt = try await client.submit(submission)
+            _ = try await client.submit(submission)
             reminder.sent()
             clearFields()
-            state = .sent(receipt.id)
+            state = .sent
         } catch is CancellationError {
             state = .editing
         } catch {
@@ -422,8 +422,8 @@ struct FeedbackForm: View {
 
     var body: some View {
         Group {
-            if case let .sent(id) = draft.state {
-                sent(id)
+            if draft.state == .sent {
+                sent
             } else {
                 form
             }
@@ -542,24 +542,13 @@ struct FeedbackForm: View {
         return nil
     }
 
-    private func sent(_ id: String) -> some View {
+    private var sent: some View {
         VStack(spacing: 10) {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 34, weight: .light))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text(T("Thanks. Your report was sent.")).font(.headline)
-            HStack(spacing: 6) {
-                Text(String(format: T("Report ID %@"), id))
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("feedbackReportID")
-                Button(T("Copy")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(id, forType: .string)
-                }
-                .buttonStyle(.link)
-            }
-            .foregroundStyle(.secondary)
+            Text(T("Thanks for your feedback.")).font(.headline)
             Button(T("Done")) {
                 draft.reset()
                 dismissWindow(id: FeedbackWindow.id(for: draft.kind))
