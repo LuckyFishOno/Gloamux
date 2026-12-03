@@ -6,6 +6,11 @@ This record lists the checks behind each release, newest first. The original Nov
 
 
 
+## Gloamux 1.9.1 (build 26): feedback confirmation (December 3, 2026)
+
+- **Changed:** after Help › **Send Feedback** or **Report Problem** sends, the window says "Thanks for your feedback." instead of showing the report ID with a Copy button; the string is in all five languages and the user guide says so. `FeedbackTests` 14 passed and format lint is clean. The sent window itself was not captured, because reaching it sends a report to the live service.
+- **Release result:** Swift 687 cases, 678 passed, 9 skipped (8 optional external checks and `SessionTreeInteractionTests.testClicksToggleFoldersSelectAndOpenSessions`, which skipped because another app kept focus and passed when run again alone), 0 failures; Rust 18/18; packaged self-test 9/9. Deep signature, arm64 binaries and mounted DMG verification passed. Published from `bc6fe8d9046812b013df32fadff692051d29ce36`; DMG SHA-256 `074e62662af22191b2e67d5f2ca7d0601d351f92527456c2c2b8c68352cb023c`, 19,625,339 bytes. `releases/latest/download/appcast.xml` offers 1.9.1 (26), matches the local feed byte for byte, and its EdDSA signature verifies against the DMG with the update key. Updating an installed 1.9 through Check for Updates was not run.
+
 ## Gloamux 1.9 (build 25): final free feature release (December 3, 2026)
 
 Gloamux 1.9 is the final feature release of the free version; later fixes ship as 1.9.x releases. It contains every change recorded below as included in 1.9.
