@@ -1103,6 +1103,7 @@
 "Command declined" = "已拒绝命令";
 "Command not sent" = "命令未发送";
 "the session changed" = "会话已更改";
+"not reviewed within 15 minutes" = "15 分钟内未检查";
 "Command run after review" = "审核后已运行命令";
 "Listed sessions" = "已列出会话";
 "Found open session" = "找到已打开的会话";

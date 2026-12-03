@@ -259,6 +259,9 @@ struct AgentSettings: View {
                                         .foregroundStyle(.secondary)
                                     Text(event.client).bold()
                                     Text(T(event.action))
+                                    if let repeats = event.repeats {
+                                        Text("×\(repeats)").foregroundStyle(.secondary)
+                                    }
                                     if let session = event.session {
                                         Text("· " + session).foregroundStyle(.secondary)
                                     }

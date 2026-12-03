@@ -1103,6 +1103,7 @@
 "Command declined" = "コマンドを拒否しました";
 "Command not sent" = "コマンドは送信されませんでした";
 "the session changed" = "セッションが変わりました";
+"not reviewed within 15 minutes" = "15 分以内に確認されませんでした";
 "Command run after review" = "確認後にコマンドを実行しました";
 "Listed sessions" = "セッションを一覧表示しました";
 "Found open session" = "開いているセッションが見つかりました";

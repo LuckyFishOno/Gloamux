@@ -1103,6 +1103,7 @@
 "Command declined" = "Comando rechazado";
 "Command not sent" = "Comando no enviado";
 "the session changed" = "la sesión cambió";
+"not reviewed within 15 minutes" = "no se revisó en 15 minutos";
 "Command run after review" = "Comando ejecutado tras la revisión";
 "Listed sessions" = "Sesiones listadas";
 "Found open session" = "Sesión abierta encontrada";

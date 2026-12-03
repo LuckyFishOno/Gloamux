@@ -1103,6 +1103,7 @@
 "Command declined" = "Command declined";
 "Command not sent" = "Command not sent";
 "the session changed" = "the session changed";
+"not reviewed within 15 minutes" = "not reviewed within 15 minutes";
 "Command run after review" = "Command run after review";
 "Listed sessions" = "Listed sessions";
 "Found open session" = "Found open session";

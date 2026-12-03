@@ -60,13 +60,20 @@ enum AgentCommandPolicy {
         case "date": return arguments.allSatisfy { $0.hasPrefix("+") || ["-u", "--utc", "-R", "--rfc-email"].contains($0) }
         case "hostname": return arguments.allSatisfy { ["-f", "--fqdn", "-s", "--short", "-d", "--domain"].contains($0) }
         case "systemctl":
-            // -H and -M reach another host or container.
-            guard
-                !arguments.contains(where: { ["-H", "-M"].contains($0) || $0.hasPrefix("--host") || $0.hasPrefix("--machine") })
-            else { return false }
+            // -H and -M reach another host or container, also with the value attached (-Hhost) or in a cluster (-qH).
+            guard !arguments.contains(where: Self.reachesElsewhere) else { return false }
             return arguments.first { !$0.hasPrefix("-") }.map(systemctlReports.contains) ?? false
         default: return false
         }
+    }
+
+    /// Whether a `systemctl` argument names another host or machine: `--host`, `--machine`, or a short option cluster
+    /// with `H` or `M`. A cluster can end in an option's value, so one such as `-pMainPID` is also held for review.
+    private static func reachesElsewhere(_ argument: String) -> Bool {
+        if argument.hasPrefix("--") {
+            return argument.hasPrefix("--host") || argument.hasPrefix("--machine")
+        }
+        return argument.hasPrefix("-") && argument.dropFirst().contains { $0 == "H" || $0 == "M" }
     }
 
     /// The words of a command as a POSIX shell would split them, or nil when it has anything else: unquoted shell

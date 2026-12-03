@@ -187,17 +187,39 @@ struct DialogActions<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
-        HStack(spacing: 8) {
-            extra()
-            Spacer(minLength: 12)
-            Button(action: cancel) { Text(cancelTitle).frame(minWidth: 64) }
-                .buttonStyle(.app).keyboardShortcut(.cancelAction)
-            Button(action: confirm) { Text(title).frame(minWidth: 64) }
-                .buttonStyle(.appProminent).tint(warns ? .red : nil)
-                .keyboardShortcut(returnConfirms ? .defaultAction : nil)
-                .disabled(!enabled)
-                .accessibilityIdentifier(identifier ?? "")
+        // Side by side when the buttons fit whole; in a narrow place, such as the web panel, stacked at full width
+        // with the main action on top, so a title is never cut and the dialog never grows wider than its place.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                extra()
+                Spacer(minLength: 12)
+                cancelButton(Text(cancelTitle).lineLimit(1).fixedSize().frame(minWidth: 64))
+                confirmButton(Text(title).lineLimit(1).fixedSize().frame(minWidth: 64))
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                extra()
+                confirmButton(stacked(title))
+                cancelButton(stacked(cancelTitle))
+            }
         }
+    }
+
+    private func stacked(_ title: String) -> some View {
+        Text(title).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func cancelButton(_ label: some View) -> some View {
+        Button(action: cancel) { label }
+            .buttonStyle(.app).keyboardShortcut(.cancelAction)
+    }
+
+    private func confirmButton(_ label: some View) -> some View {
+        Button(action: confirm) { label }
+            .buttonStyle(.appProminent).tint(warns ? .red : nil)
+            .keyboardShortcut(returnConfirms ? .defaultAction : nil)
+            .disabled(!enabled)
+            .accessibilityIdentifier(identifier ?? "")
     }
 }
 

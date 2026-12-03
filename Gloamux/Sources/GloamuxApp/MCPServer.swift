@@ -107,43 +107,67 @@ enum MCPServer {
         guard args.operands.isEmpty else { throw CLIUsageError("Usage: gloamux mcp [--workspace PATH]") }
         let workspace = args.workspace ?? WorkspaceModel.defaultStorage
         var client = "Agent"
-        while let line = readLine(strippingNewline: true) {
-            guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-            guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else {
-                write(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]])
-                continue
+        // Each tool call is answered in its own task, so a command waiting for review does not hold up the agent's
+        // other calls. Standard input is read without blocking the main actor those tasks run on.
+        await withDiscardingTaskGroup { calls in
+            func handle(_ line: String) {
+                guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else {
+                    write(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]])
+                    return
+                }
+                // A message without a method is a response to us; none are expected. Notifications, such as
+                // notifications/initialized, need no answer.
+                guard let method = message["method"] as? String, let id = message["id"] else { return }
+                let params = message["params"] as? [String: Any] ?? [:]
+                switch method {
+                case "initialize":
+                    if let info = params["clientInfo"] as? [String: Any], let name = info["name"] as? String, !name.isEmpty {
+                        client = String(name.prefix(80))
+                    }
+                    let requested = params["protocolVersion"] as? String ?? versions[0]
+                    reply(id, [
+                        "protocolVersion": versions.contains(requested) ? requested : versions[0],
+                        "capabilities": ["tools": ["listChanged": false]],
+                        "serverInfo": ["name": "gloamux", "title": "Gloamux", "version": "1"],
+                        "instructions": instructions,
+                    ])
+                case "ping": reply(id, [:])
+                case "tools/list": reply(id, ["tools": tools])
+                case "tools/call":
+                    guard let name = params["name"] as? String, tools.contains(where: { $0["name"] as? String == name }) else {
+                        write(["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": "Unknown tool"]])
+                        return
+                    }
+                    let request = ToolCall(
+                        id: id,
+                        name: name,
+                        input: params["arguments"] as? [String: Any] ?? [:],
+                        client: client
+                    )
+                    calls.addTask { @MainActor in
+                        reply(request.id, await call(request.name, request.input, client: request.client, workspace: workspace))
+                    }
+                default:
+                    write(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": "Method not found"]])
+                }
             }
-            let id = message["id"]
-            guard let method = message["method"] as? String else { continue } // A response to us; none are expected.
-            let params = message["params"] as? [String: Any] ?? [:]
-            if id == nil {
-                continue
-            } // Notifications, such as notifications/initialized, need no answer.
-            switch method {
-            case "initialize":
-                if let info = params["clientInfo"] as? [String: Any], let name = info["name"] as? String, !name.isEmpty {
-                    client = String(name.prefix(80))
+            do {
+                for try await line in FileHandle.standardInput.bytes.lines {
+                    handle(line)
                 }
-                let requested = params["protocolVersion"] as? String ?? versions[0]
-                reply(id, [
-                    "protocolVersion": versions.contains(requested) ? requested : versions[0],
-                    "capabilities": ["tools": ["listChanged": false]],
-                    "serverInfo": ["name": "gloamux", "title": "Gloamux", "version": "1"],
-                    "instructions": instructions,
-                ])
-            case "ping": reply(id, [:])
-            case "tools/list": reply(id, ["tools": tools])
-            case "tools/call":
-                guard let name = params["name"] as? String, tools.contains(where: { $0["name"] as? String == name }) else {
-                    write(["jsonrpc": "2.0", "id": id ?? NSNull(), "error": ["code": -32602, "message": "Unknown tool"]])
-                    continue
-                }
-                let input = params["arguments"] as? [String: Any] ?? [:]
-                reply(id, await call(name, input, client: client, workspace: workspace))
-            default:
-                write(["jsonrpc": "2.0", "id": id ?? NSNull(), "error": ["code": -32601, "message": "Method not found"]])
+            } catch {
+                // Reading failed, as at the end of input: the calls already started still get their answers.
             }
         }
+    }
+
+    /// One tool call from the agent. JSON values are immutable once parsed, so the call can be answered in its own task.
+    private struct ToolCall: @unchecked Sendable {
+        let id: Any
+        let name: String
+        let input: [String: Any]
+        let client: String
     }
 
     /// Sends one tool call to the running app and turns its answer into a tool result.

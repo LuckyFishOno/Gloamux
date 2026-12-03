@@ -70,6 +70,20 @@ class Check:
         return passed == len(self.results)
 
 
+def frontmost_pid(make_finder_frontmost=False):
+    """The process ID of the frontmost app, after bringing Finder forward if asked; None when System Events cannot
+    be asked, such as without Automation permission."""
+    script = 'tell application "System Events"\n'
+    if make_finder_frontmost:
+        script += 'set frontmost of process "Finder" to true\ndelay 1\n'
+    script += "unix id of first process whose frontmost is true\nend tell"
+    try:
+        result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return int(result.stdout) if result.returncode == 0 and result.stdout.strip().isdigit() else None
+
+
 def expect(condition, message):
     if not condition:
         raise RuntimeError(message)
@@ -688,12 +702,32 @@ class FeatureCheck:
                 proposal = client.tool("propose_command", {"session": "Fixture", "command": "uptime", "reason": "feature check"})
                 expect(client.tool("get_proposal", {"proposal": proposal["proposal"]})["status"] == "waiting", "ran without review")
                 # Shell syntax is never read-only: run_command waits for review (25 seconds), then answers waiting.
+                # Meanwhile the agent's other calls are answered, and Gloamux in the background does not take focus.
                 marker = self.scratch / "agent-wrote-this"
-                held = client.tool("run_command", {"session": "Fixture", "command": f"uname -s; touch {marker}"})
+                in_back = frontmost_pid(make_finder_frontmost=True)
+                in_back = in_back is not None and in_back != self.app.pid
+                for request_id, name, arguments in [
+                    ("held", "run_command", {"session": "Fixture", "command": f"uname -s; touch {marker}"}),
+                    ("listed", "list_sessions", {}),
+                ]:
+                    client.process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                                                           "params": {"name": name, "arguments": arguments}}) + "\n")
+                client.process.stdin.flush()
+                sent = time.monotonic()
+                first = json.loads(client.process.stdout.readline())
+                answered = time.monotonic() - sent
+                expect(first["id"] == "listed" and answered < 10,
+                       f"list_sessions waited for the held command ({answered:.1f} s, {first['id']} first)")
+                time.sleep(3)  # The review has reached Gloamux by now.
+                focus = frontmost_pid() if in_back else None
+                held = json.loads(json.loads(client.process.stdout.readline())["result"]["content"][0]["text"])
                 expect(held["status"] == "waiting" and held["reviewed"] is True and "output" not in held,
                        f"a command with shell syntax ran without review: {held}")
                 expect(not marker.exists(), "the held command wrote its file")
-                return f"{len(tools)} tools; shell syntax waits for review"
+                if in_back:
+                    expect(focus != self.app.pid, "Gloamux in the background took focus for an agent's review")
+                return (f"{len(tools)} tools; shell syntax waits for review; other calls answered in {answered:.1f} s; "
+                        + ("focus stayed in Finder" if in_back else "focus not checked"))
             finally:
                 client.close()
         c("mcp: tools, allowed sessions, read-only run_command, proposals wait", mcp)

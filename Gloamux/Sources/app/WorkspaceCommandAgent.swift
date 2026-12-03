@@ -14,6 +14,8 @@ extension WorkspaceCommand {
     /// proposal ID to check with get_proposal. Short enough for agents that give up on a tool call after a minute.
     nonisolated(unsafe) static var agentReviewWait: TimeInterval = 25
     nonisolated(unsafe) static var agentRunWait: TimeInterval = 25
+    static let tooManyWaiting =
+        "Too many commands are waiting for review in Gloamux. Check them with get_proposal, and wait for the user."
 
     @MainActor
     static func agent(_ args: [String], _ model: WorkspaceModel, _ windows: [WorkspaceModel]) async throws -> Any {
@@ -72,7 +74,10 @@ extension WorkspaceCommand {
                 command.count <= 4096,
                 !command.unicodeScalars.contains(where: { $0.value < 0x20 && $0 != "\n" && $0 != "\t" || $0.value == 0x7F })
             else {
-                throw refuse("Give a command of up to 4096 characters without control characters.", session: node.name)
+                throw refuse(
+                    "Give a command of up to 4096 characters without control characters other than line breaks and tabs.",
+                    session: node.name
+                )
             }
             return command
         }
@@ -80,6 +85,13 @@ extension WorkspaceCommand {
         func terminal(of node: SessionTreeNode, command: String) throws -> (WorkspaceModel, SessionTab) {
             let requested = (input["tab"] as? String).flatMap(UUID.init(uuidString:))
             let candidates = liveTabs(of: node).filter { $0.1.connected && $0.1.terminalReady && $0.1.desktop == nil }
+            if let requested, !candidates.isEmpty, !candidates.contains(where: { $0.1.id == requested }) {
+                throw refuse(
+                    "That tab is not a connected tab of this session. Use a tab ID that list_sessions gives for it.",
+                    session: node.name,
+                    detail: command
+                )
+            }
             guard let found = candidates.first(where: { requested == nil || $0.1.id == requested }) else {
                 if lockedOnly(node) {
                     throw refuse(
@@ -160,6 +172,7 @@ extension WorkspaceCommand {
             let command = try command(for: node)
             let (owner, tab) = try terminal(of: node, command: command)
             guard !tab.readOnly else { throw refuse("That terminal is read-only.", session: node.name, detail: command) }
+            guard access.acceptsReview else { throw refuse(Self.tooManyWaiting, session: node.name, detail: command) }
             let proposal = AgentAccess.Proposal(
                 id: UUID(),
                 date: Date(),
@@ -174,8 +187,7 @@ extension WorkspaceCommand {
                 status: .waiting
             )
             access.propose(proposal)
-            owner.reveal(tab: tab.id)
-            owner.notifyAgentReview(proposal)
+            owner.presentAgentReview(proposal)
             access.record(
                 client: client,
                 action: "Proposed a command",
@@ -212,6 +224,9 @@ extension WorkspaceCommand {
                     detail: command
                 )
             }
+            guard automatic || access.acceptsReview else {
+                throw refuse(Self.tooManyWaiting, session: node.name, detail: command)
+            }
             var proposal = AgentAccess.Proposal(
                 id: UUID(),
                 date: Date(),
@@ -232,8 +247,7 @@ extension WorkspaceCommand {
             if automatic {
                 owner.startAgentRun(proposal, in: tab)
             } else {
-                owner.reveal(tab: tab.id)
-                owner.notifyAgentReview(proposal)
+                owner.presentAgentReview(proposal)
                 access.record(
                     client: client,
                     action: "Asked to run a command",
@@ -246,6 +260,7 @@ extension WorkspaceCommand {
             try await settle(proposal.id, access, from: [.running], within: agentRunWait)
             return proposalInfo(access.proposal(proposal.id) ?? proposal)
         case "get_proposal":
+            access.expireUnreviewed()
             guard
                 let id = (input["proposal"] as? String).flatMap(UUID.init(uuidString:)), let proposal = access.proposal(id),
                 proposal.client == client
@@ -319,6 +334,7 @@ extension WorkspaceCommand {
         switch action {
         case "status":
             try count(args, 0...0)
+            access.expireUnreviewed()
             return [
                 "enabled": access.enabled,
                 "sessions": access.allowedSessions.map { [
@@ -347,6 +363,9 @@ extension WorkspaceCommand {
                 }
                 if let detail = event.detail {
                     info["detail"] = detail
+                }
+                if let repeats = event.repeats {
+                    info["repeats"] = repeats
                 }
                 return info
             }

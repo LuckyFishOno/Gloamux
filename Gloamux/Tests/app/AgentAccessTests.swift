@@ -140,6 +140,77 @@ final class AgentAccessTests: XCTestCase {
         await model.closeAll()
     }
 
+    func testWaitingCommandsAreBoundedAndExpireAndPollingAddsOneLine() async throws {
+        let model = try workspace()
+        let id = try model.sessionTree.add(
+            name: "Shell",
+            parent: nil,
+            connection: SavedConnection(host: "shell.test", username: "carol")
+        )
+        model.agents.setEnabled(true)
+        model.agents.allow(id, name: "Shell")
+        let tab = model.addLocalTab()
+        tab.savedSessionID = id
+
+        // A flood is refused once 20 wait, and none of those waiting is pushed out.
+        var first = ""
+        for index in 0..<AgentAccess.waitingLimit {
+            let reply = try await info("propose_command", ["session": "Shell", "command": "echo \(index)"], model)
+            if index == 0 {
+                first = try XCTUnwrap(reply["proposal"] as? String)
+            }
+        }
+        do { _ = try await call("propose_command", ["session": "Shell", "command": "echo more"], model)
+            XCTFail("a 21st command waited")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Too many commands are waiting"), "\(error)")
+        }
+        let waiting = try await info("get_proposal", ["proposal": first], model)
+        XCTAssertEqual(waiting["status"] as? String, "waiting")
+
+        // Once they waited longer than the review lifetime, they expire and cannot run.
+        model.agents.expireUnreviewed(now: Date().addingTimeInterval(AgentAccess.reviewLifetime + 1))
+        XCTAssertNil(model.agents.waiting(in: tab.id))
+        let expired = try await info("get_proposal", ["proposal": first], model)
+        XCTAssertEqual(expired["status"] as? String, "expired")
+        XCTAssertEqual(model.agents.history.last?.outcome, "not reviewed within 15 minutes")
+        XCTAssertEqual(
+            model.agents.history.filter { $0.outcome == "not reviewed within 15 minutes" }.count,
+            AgentAccess.waitingLimit
+        )
+
+        // A tab of another session is named as such.
+        do { _ = try await call("propose_command", ["session": "Shell", "command": "id", "tab": UUID().uuidString], model)
+            XCTFail("a wrong tab")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("not a connected tab of this session"), "\(error)")
+        }
+
+        // Polling adds one line, and a full history drops such lines before refusals.
+        model.agents.clearHistory()
+        _ = try? await call("propose_command", ["session": "Nowhere", "command": "id"], model)
+        for _ in 0..<(AgentAccess.historyLimit + 10) {
+            _ = try await call("read_shared_output", model)
+        }
+        XCTAssertEqual(model.agents.history.count, 2)
+        XCTAssertEqual(model.agents.history.last?.repeats, AgentAccess.historyLimit + 10)
+        for index in 0..<AgentAccess.historyLimit {
+            _ = try await call(index.isMultiple(of: 2) ? "list_sessions" : "read_shared_output", model)
+        }
+        XCTAssertEqual(model.agents.history.count, AgentAccess.historyLimit)
+        XCTAssertTrue(model.agents.history.first?.outcome.hasPrefix("refused") == true, "the refusal was pushed out")
+        await model.closeAll()
+    }
+
+    func testRunOutputReachesAgentsWithoutTerminalControl() {
+        let raw = "\u{1B}[31mred\u{1B}[0m bell\u{07} \u{1B}]0;title\u{07}done\r\n\u{1B}]8;;https://x.test\u{1B}\\link"
+            + "\u{1B}]8;;\u{1B}\\ \u{1B}Pq#0\u{1B}\\tab\there\u{1B}7\u{1B}(B\u{08}\u{9B}2J\n"
+        XCTAssertEqual(WorkspaceModel.plainText(Data(raw.utf8)), "red bell done\nlink tab\there2J\n")
+        // A token split by an escape sequence is redacted once the sequence is gone.
+        let split = WorkspaceModel.plainText(Data("token=ghp_ABCDEFGHIJKLMN\u{1B}[0mOPQRSTUVWXYZabcdef123456".utf8))
+        XCTAssertFalse(SecretRedaction.redact(split).contains("ghp_"))
+    }
+
     func testOnlyPlainReadOnlyCommandsCanRunWithoutReview() {
         for command in [
             "uptime",
@@ -172,6 +243,11 @@ final class AgentAccessTests: XCTestCase {
             "hostname evil",
             "systemctl restart nginx",
             "systemctl -H other status",
+            "systemctl -Hroot@other status sshd",
+            "systemctl -qH other status",
+            "systemctl -Mcontainer status",
+            "systemctl --host=other status",
+            "systemctl --machine=container status",
             "/bin/ls",
             "ls\nid",
             "cat 'unclosed",

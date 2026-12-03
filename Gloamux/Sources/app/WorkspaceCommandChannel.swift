@@ -251,7 +251,18 @@ public final class WorkspaceCommandChannel {
 
     private static func answer(_ arguments: [String], _ model: WorkspaceModel, _ windows: [WorkspaceModel]) async -> Reply {
         do {
-            guard !model.workspaceLocked else { throw WorkspaceError.invalid("Unlock this workspace in Gloamux first.") }
+            guard !model.workspaceLocked else {
+                let refusal = "Unlock this workspace in Gloamux first."
+                // An agent's request is kept in the activity history even while the workspace is locked.
+                if arguments.count == 4, arguments[0] == "agent" {
+                    model.agents.record(
+                        client: arguments[3].isEmpty ? "Agent" : String(arguments[3].prefix(80)),
+                        action: arguments[1],
+                        outcome: "refused: " + refusal
+                    )
+                }
+                throw WorkspaceError.invalid(refusal)
+            }
             let data = try await WorkspaceCommand.run(arguments, model: model, live: true, windows: windows)
             return Reply(code: 0, text: String(decoding: data, as: UTF8.self))
         } catch let error as WorkspaceCommand.Usage {

@@ -27,12 +27,14 @@ public final class AgentAccess: ObservableObject {
     /// One thing an agent asked for, and what happened.
     public struct Event: Codable, Identifiable, Equatable {
         public var id = UUID()
-        public let date: Date
+        public var date: Date
         public let client: String
         public let action: String
         public var session: String?
         public var detail: String?
         public let outcome: String
+        /// How many times in a row the same request had the same outcome; nil for once. The date is the latest.
+        public var repeats: Int?
     }
 
     /// Terminal text the user chose to show agents.
@@ -85,6 +87,13 @@ public final class AgentAccess: ObservableObject {
     static let outputLimit = 65536
     static let excerptLimit = 20
     static let proposalLimit = 50
+    /// Commands waiting for review at once, from every agent. More are refused, so a flood never pushes one out.
+    static let waitingLimit = 20
+    /// How long a command waits for review before it expires unread.
+    nonisolated(unsafe) static var reviewLifetime: TimeInterval = 15 * 60
+    /// Requests that only read what agents may see. When the history is full, these go first, so a flood of them
+    /// cannot push out refusals or commands.
+    static let routineActions: Set<String> = ["Listed sessions", "Read shared output", "Found open session"]
 
     @Published private(set) var settings = Settings()
     @Published public private(set) var history: [Event] = []
@@ -233,10 +242,37 @@ public final class AgentAccess: ObservableObject {
         excerpts = []
     }
 
+    /// Whether another command may wait for review.
+    var acceptsReview: Bool {
+        expireUnreviewed()
+        return proposals.filter { $0.status == .waiting }.count < Self.waitingLimit
+    }
+
     func propose(_ proposal: Proposal) {
+        expireUnreviewed()
         proposals.append(proposal)
-        if proposals.count > Self.proposalLimit {
-            proposals.removeFirst(proposals.count - Self.proposalLimit)
+        // Only answered commands are forgotten; waiting and running ones stay until they end.
+        while
+            proposals.count > Self.proposalLimit,
+            let index = proposals.firstIndex(where: { ![.waiting, .running].contains($0.status) })
+        {
+            proposals.remove(at: index)
+        }
+    }
+
+    /// Ends commands that waited for review longer than `reviewLifetime`, so one found much later cannot run.
+    func expireUnreviewed(now: Date = Date()) {
+        for index in proposals.indices
+            where proposals[index].status == .waiting && now.timeIntervalSince(proposals[index].date) > Self.reviewLifetime
+        {
+            proposals[index].status = .expired
+            record(
+                client: proposals[index].client,
+                action: "Command not run",
+                session: proposals[index].session,
+                detail: proposals[index].command,
+                outcome: "not reviewed within 15 minutes"
+            )
         }
     }
 
@@ -271,9 +307,21 @@ public final class AgentAccess: ObservableObject {
     // MARK: History
 
     func record(client: String, action: String, session: String? = nil, detail: String? = nil, outcome: String) {
-        history.append(Event(date: Date(), client: client, action: action, session: session, detail: detail, outcome: outcome))
-        if history.count > Self.historyLimit {
-            history.removeFirst(history.count - Self.historyLimit)
+        let event = Event(date: Date(), client: client, action: action, session: session, detail: detail, outcome: outcome)
+        if
+            var last = history.last, last.client == client, last.action == action, last.session == session,
+            last.detail == detail, last.outcome == outcome
+        {
+            // An agent that polls adds one line, not one per call.
+            last.date = event.date
+            last.repeats = (last.repeats ?? 1) + 1
+            history[history.count - 1] = last
+        } else {
+            history.append(event)
+        }
+        while history.count > Self.historyLimit {
+            let index = history.firstIndex { Self.routineActions.contains($0.action) } ?? 0
+            history.remove(at: index)
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -351,6 +399,7 @@ extension WorkspaceModel {
 
     /// Runs or declines the command an agent proposed in this tab, after the user has read it.
     func answerAgentProposal(_ tab: SessionTab, run: Bool) {
+        agents.expireUnreviewed()
         guard let proposal = agents.waiting(in: tab.id) else { return }
         guard run else {
             agents.setStatus(proposal.id, .declined)
@@ -426,8 +475,8 @@ extension WorkspaceModel {
                 let output = try await Self.agentRunner.run(tab, proposal.command, proposal.timeout)
                 agents.finish(proposal.id, result: AgentAccess.Proposal.Result(
                     status: output.status,
-                    output: SecretRedaction.redact(String(decoding: output.output, as: UTF8.self)),
-                    errors: SecretRedaction.redact(String(decoding: output.errors, as: UTF8.self)),
+                    output: SecretRedaction.redact(Self.plainText(output.output)),
+                    errors: SecretRedaction.redact(Self.plainText(output.errors)),
                     truncated: output.truncated,
                     timedOut: output.timedOut
                 ))
@@ -454,10 +503,38 @@ extension WorkspaceModel {
         }
     }
 
-    /// Tells the user that an agent waits for review while Gloamux is in the background. The notification names the
-    /// agent and the session but not the command, since it can appear on the lock screen.
-    func notifyAgentReview(_ proposal: AgentAccess.Proposal) {
-        guard NSApp?.isActive != true else { return }
+    /// Output for an agent without terminal control: escape sequences and other control characters are removed, so
+    /// they cannot hide or rewrite text where the agent shows it, or split a secret that redaction would recognize.
+    /// Line breaks and tabs stay; CR LF becomes LF.
+    nonisolated static func plainText(_ data: Data) -> String {
+        var text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n")
+        let sequences = [
+            "\u{1B}\\[[0-?]*[ -/]*[@-~]", // CSI, such as colours and cursor movement
+            "\u{1B}\\][^\u{07}\u{1B}]*(\u{07}|\u{1B}\\\\)?", // OSC, such as window titles and links
+            "\u{1B}[P^_X][^\u{1B}]*(\u{1B}\\\\)?", // DCS, PM, APC and SOS strings
+            "\u{1B}[ -/]*[0-~]?", // other escapes
+        ]
+        for pattern in sequences {
+            text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        text.unicodeScalars.removeAll { scalar in
+            scalar != "\n" && scalar != "\t" && (scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value))
+        }
+        return text
+    }
+
+    /// Shows a command waiting for review. In front, Gloamux brings its tab forward. In the background, it selects
+    /// the tab without taking focus from the app the user is in, and a notification names the agent and the session
+    /// but not the command, since it can appear on the lock screen. Choosing the notification brings the tab forward.
+    func presentAgentReview(_ proposal: AgentAccess.Proposal) {
+        guard NSApp?.isActive != true else {
+            reveal(tab: proposal.tabID)
+            return
+        }
+        if sessionWindows[proposal.tabID] == nil, tabs.contains(where: { $0.id == proposal.tabID }) {
+            selectTab(proposal.tabID)
+            showTerminal()
+        }
         CommandNotifier.shared.model = self
         CommandNotifier.shared.notify(
             title: T("An AI agent is waiting for your review"),

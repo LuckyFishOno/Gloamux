@@ -1103,6 +1103,7 @@
 "Command declined" = "已拒絕指令";
 "Command not sent" = "指令未送出";
 "the session changed" = "連線已變更";
+"not reviewed within 15 minutes" = "15 分鐘內未檢查";
 "Command run after review" = "檢查後已執行指令";
 "Listed sessions" = "列出連線";
 "Found open session" = "找到已開啟的連線";
