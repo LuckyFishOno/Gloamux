@@ -9,7 +9,7 @@
 ## Gloamux 1.9.1 (build 26)：回饋送出畫面（2026 年 12 月 3 日）
 
 - **變更：** 說明 › **傳送意見**或**回報問題**送出後，視窗改為顯示「謝謝你的意見。」，不再顯示回報編號與「複製」按鈕；五種語言都已加入，使用手冊也已更新。`FeedbackTests` 14 項通過，格式檢查通過。送出後的畫面未截圖，因為要看到它必須實際送一筆回報到線上服務。
-- **發布結果：** Swift 687 項，678 項通過、9 項略過（8 項需要外部環境的選用檢查，以及 `SessionTreeInteractionTests.testClicksToggleFoldersSelectAndOpenSessions`：因其他 App 佔住焦點而略過，單獨重跑後通過），0 項失敗；Rust 18/18；打包後自我測試 9/9。深度簽章、arm64 執行檔與掛載 DMG 檢查都通過。發布自 `bc6fe8d9046812b013df32fadff692051d29ce36`；DMG SHA-256 `074e62662af22191b2e67d5f2ca7d0601d351f92527456c2c2b8c68352cb023c`，19,625,339 bytes。`releases/latest/download/appcast.xml` 提供 1.9.1 (26)，與本機 feed 逐位元組相同，其 EdDSA 簽章以更新金鑰驗證 DMG 通過。尚未實際從已安裝的 1.9 透過「檢查更新」升級。
+- **發布結果：** Swift 687 項，678 項通過、9 項略過（8 項需要外部環境的選用檢查，以及 `SessionTreeInteractionTests.testClicksToggleFoldersSelectAndOpenSessions`：因其他 App 佔住焦點而略過，單獨重跑後通過），0 項失敗；Rust 18/18；打包後自我測試 9/9。深度簽章、arm64 執行檔與掛載 DMG 檢查都通過。發布自 `bc6fe8d9046812b013df32fadff692051d29ce36`；DMG SHA-256 `074e62662af22191b2e67d5f2ca7d0601d351f92527456c2c2b8c68352cb023c`，19,625,339 bytes。`releases/latest/download/appcast.xml` 提供 1.9.1 (26)，與本機 feed 逐位元組相同，其 EdDSA 簽章以更新金鑰驗證 DMG 通過。擁有者以 **Gloamux › 檢查更新** 升級已安裝的 1.9；之後 /Applications/Gloamux.app 顯示 1.9.1 (build 26)，深度嚴格簽章驗證通過、為 arm64，且安裝後已重新開啟。
 
 ## Gloamux 1.9 (build 25)：免費版最後一個功能版本（2026 年 12 月 3 日）
 
