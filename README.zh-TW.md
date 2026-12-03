@@ -1,6 +1,6 @@
 # Gloamux
 
-[English](README.md) · [繁體中文](README.zh-TW.md)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [官方網站](https://gloamux.gloamkit.net/zh-tw/)
 
 **macOS 原生的 SSH、檔案傳輸與遠端桌面工作區。**
 
@@ -25,7 +25,7 @@ Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可
 <p align="center">
   <a href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><strong>下載 Gloamux</strong></a>
   ·
-  <a href="https://gloamux.gloamkit.net">官方網站</a>
+  <a href="https://gloamux.gloamkit.net/zh-tw/">官方網站</a>
   ·
   <a href="docs/zh-TW/USER-GUIDE.md">使用手冊</a>
   ·
