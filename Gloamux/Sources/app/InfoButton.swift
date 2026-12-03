@@ -1,6 +1,6 @@
-import SwiftUI
 import AppKit
 import QuartzCore
+import SwiftUI
 
 /// A small ⓘ-style "!" button that shows an explanation in a popover, in place of a paragraph of fine print.
 ///
@@ -8,7 +8,9 @@ import QuartzCore
 struct InfoButton: View {
     let text: String
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String) {
+        self.text = text
+    }
 
     var body: some View {
         // The AppKit button is the accessibility element itself, so VoiceOver's press opens the popover.
@@ -19,9 +21,17 @@ struct InfoButton: View {
 
 private struct InfoPopoverButton: NSViewRepresentable {
     let text: String
-    func makeNSView(context: Context) -> InfoButtonView { InfoButtonView(text: text) }
-    func updateNSView(_ view: InfoButtonView, context: Context) { view.text = text }
-    static func dismantleNSView(_ view: InfoButtonView, coordinator: ()) { view.resetPopover() }
+    func makeNSView(context: Context) -> InfoButtonView {
+        InfoButtonView(text: text)
+    }
+
+    func updateNSView(_ view: InfoButtonView, context: Context) {
+        view.text = text
+    }
+
+    static func dismantleNSView(_ view: InfoButtonView, coordinator: ()) {
+        view.resetPopover()
+    }
 }
 
 final class InfoButtonView: NSButton, NSPopoverDelegate {
@@ -41,6 +51,7 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
             setAccessibilityHelp(text)
         }
     }
+
     private var popover: NSPopover?
     private var fade: Fade?
 
@@ -48,7 +59,8 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
         self.text = text
         super.init(frame: NSRect(x: 0, y: 0, width: 16, height: 16))
         let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        image = NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        image = NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration)
         imagePosition = .imageOnly
         isBordered = false
         contentTintColor = .secondaryLabelColor
@@ -59,21 +71,31 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
         action = #selector(toggle)
     }
 
-    required init?(coder: NSCoder) { fatalError("InfoButtonView is created in code.") }
+    required init?(coder: NSCoder) {
+        fatalError("InfoButtonView is created in code.")
+    }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 16, height: 16) }
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 16, height: 16)
+    }
 
-    @objc private func toggle() {
+    @objc
+    private func toggle() {
         guard window != nil else { return }
-        if let popover, popover.isShown { popover.performClose(nil); return }
+        if let popover, popover.isShown {
+            popover.performClose(nil)
+            return
+        }
         let popover = self.popover ?? makePopover()
         self.popover = popover
         popover.show(relativeTo: bounds, of: self, preferredEdge: isFlipped ? .maxY : .minY)
     }
 
     func popoverDidShow(_ notification: Notification) {
-        guard let popover = notification.object as? NSPopover,
-              let window = popover.contentViewController?.view.window else { return }
+        guard
+            let popover = notification.object as? NSPopover,
+            let window = popover.contentViewController?.view.window
+        else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             window.alphaValue = 1
             return
@@ -83,24 +105,38 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
     }
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
-        guard let window = popover.contentViewController?.view.window,
-              window.alphaValue > 0,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return true }
-        if fade?.to != 0 { beginFade(window, to: 0, duration: 0.12) }
+        guard
+            let window = popover.contentViewController?.view.window,
+            window.alphaValue > 0,
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        else { return true }
+        if fade?.to != 0 {
+            beginFade(window, to: 0, duration: 0.12)
+        }
         return false
     }
 
-    func popoverDidClose(_ notification: Notification) { stopFade() }
+    func popoverDidClose(_ notification: Notification) {
+        stopFade()
+    }
 
     private func beginFade(_ window: NSWindow, to opacity: CGFloat, duration: CFTimeInterval) {
         stopFade()
         let refreshRate = window.screen?.maximumFramesPerSecond ?? 60
         let timer = Timer(timeInterval: 1.0 / Double(max(1, refreshRate)), repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
+            guard let self else { timer.invalidate()
+                return
+            }
             MainActor.assumeIsolated { self.advanceFade() }
         }
-        fade = Fade(window: window, timer: timer, start: CACurrentMediaTime(), duration: duration,
-                    from: window.alphaValue, to: opacity)
+        fade = Fade(
+            window: window,
+            timer: timer,
+            start: CACurrentMediaTime(),
+            duration: duration,
+            from: window.alphaValue,
+            to: opacity
+        )
         RunLoop.main.add(timer, forMode: .common)
     }
 
@@ -119,7 +155,9 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
         guard let fade else { return }
         stopFade()
         fade.window.alphaValue = fade.to
-        if fade.to == 0 { popover?.close() }
+        if fade.to == 0 {
+            popover?.close()
+        }
     }
 
     private func stopFade() {
@@ -159,5 +197,7 @@ final class InfoButtonView: NSButton, NSPopoverDelegate {
 extension View {
     /// Gives a borderless icon button at least the 20 pt hit area macOS asks for, without changing how it looks.
     /// Small glyphs (an arrow, a close mark) otherwise only answer clicks on their few visible pixels.
-    func iconHitArea() -> some View { frame(minWidth: 20, minHeight: 20).contentShape(Rectangle()) }
+    func iconHitArea() -> some View {
+        frame(minWidth: 20, minHeight: 20).contentShape(Rectangle())
+    }
 }

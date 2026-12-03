@@ -1,9 +1,10 @@
 import AppKit
-import SwiftUI
 import FileTransfer
+import SwiftUI
 
 /// The folders of one session's remote file tree: which are open and what each one holds.
-@MainActor final class RemoteTreeState: ObservableObject {
+@MainActor
+final class RemoteTreeState: ObservableObject {
     @Published var root: String?
     @Published var children: [String: [RemoteEntry]] = [:]
     @Published var expanded: Set<String> = []
@@ -20,25 +21,43 @@ import FileTransfer
     private var requestCount = 0
 
     func reset() {
-        generation += 1; requests = [:]
-        root = nil; children = [:]; expanded = []; loading = []; selection = nil; picked = []; error = nil
+        generation += 1
+        requests = [:]
+        root = nil
+        children = [:]
+        expanded = []
+        loading = []
+        selection = nil
+        picked = []
+        error = nil
     }
 
     /// Selects one row, or adds to the selection as Finder does: ⌘ toggles a row, ⇧ selects the rows in between.
     func pick(_ path: String, in rows: [String], modifiers: NSEvent.ModifierFlags) {
         if modifiers.contains(.command) {
-            if picked.isEmpty, let selection { picked = [selection] }
-            if picked.contains(path) { picked.remove(path) } else { picked.insert(path) }
+            if picked.isEmpty, let selection {
+                picked = [selection]
+            }
+            if picked.contains(path) {
+                picked.remove(path)
+            } else {
+                picked.insert(path)
+            }
             selection = path
-        } else if modifiers.contains(.shift), let anchor = selection, let from = rows.firstIndex(of: anchor),
-                  let to = rows.firstIndex(of: path) {
+        } else if
+            modifiers.contains(.shift), let anchor = selection, let from = rows.firstIndex(of: anchor),
+            let to = rows.firstIndex(of: path)
+        {
             picked = Set(rows[min(from, to)...max(from, to)])
         } else {
-            selection = path; picked = [path]
+            selection = path
+            picked = [path]
         }
     }
 
-    func isPicked(_ path: String) -> Bool { picked.isEmpty ? selection == path : picked.contains(path) }
+    func isPicked(_ path: String) -> Bool {
+        picked.isEmpty ? selection == path : picked.contains(path)
+    }
 
     static func child(_ folder: String, _ name: String) -> String {
         folder == "/" ? "/" + name : (folder as NSString).appendingPathComponent(name)
@@ -53,7 +72,14 @@ import FileTransfer
             let epoch = tab.epoch
             let resolved = try await transfer.resolve(path ?? ".")
             guard generation == mine, tab.epoch == epoch else { return }
-            root = resolved; expanded = []; children = [:]; requests = [:]; loading = []; selection = nil; picked = []; error = nil
+            root = resolved
+            expanded = []
+            children = [:]
+            requests = [:]
+            loading = []
+            selection = nil
+            picked = []
+            error = nil
             await load(resolved, model: model, tab: tab)
         } catch {
             guard generation == mine else { return }
@@ -68,9 +94,16 @@ import FileTransfer
         requestCount += 1
         let mine = requestCount
         requests[folder] = mine
-        func current() -> Bool { generation == tree && requests[folder] == mine }
+        func current() -> Bool {
+            generation == tree && requests[folder] == mine
+        }
         loading.insert(folder)
-        defer { if current() { loading.remove(folder); requests[folder] = nil } }
+        defer {
+            if current() {
+                loading.remove(folder)
+                requests[folder] = nil
+            }
+        }
         do {
             let transfer = try await model.sftp(for: tab)
             let epoch = tab.epoch
@@ -87,9 +120,14 @@ import FileTransfer
     }
 
     func toggle(_ folder: String, model: WorkspaceModel, tab: SessionTab) async {
-        if expanded.contains(folder) { expanded.remove(folder); return }
+        if expanded.contains(folder) {
+            expanded.remove(folder)
+            return
+        }
         expanded.insert(folder)
-        if children[folder] == nil { await load(folder, model: model, tab: tab) }
+        if children[folder] == nil {
+            await load(folder, model: model, tab: tab)
+        }
     }
 
     /// Where the Upload button sends files: the selected folder, the folder of the selected file, or the top folder.
@@ -112,7 +150,8 @@ import FileTransfer
 }
 
 /// Removes remote files and folders, emptying folders first.
-@MainActor public enum RemoteDelete {
+@MainActor
+public enum RemoteDelete {
     public static func remove(_ path: String, isDirectory: Bool, with transfer: any RemoteFileSystem) async throws {
         if isDirectory {
             for entry in try await transfer.listDirectory(path) {
@@ -157,12 +196,21 @@ struct RemoteFileSidebar: View {
                 if tab.isLocal {
                     LocalTreePanel(model: model, tab: tab, tree: model.localTree, queue: model.transfers)
                 } else {
-                    RemoteTreePanel(model: model, tab: tab, tree: tab.remoteTree, queue: model.transfers, uploadRequest: uploadRequest)
-                        .id(tab.id)
+                    RemoteTreePanel(
+                        model: model,
+                        tab: tab,
+                        tree: tab.remoteTree,
+                        queue: model.transfers,
+                        uploadRequest: uploadRequest
+                    )
+                    .id(tab.id)
                 }
             } else {
-                SidebarMessage(title: T("No remote session"), symbol: "network",
-                               detail: T("Select a pane connected over SSH to browse its files."))
+                SidebarMessage(
+                    title: T("No remote session"),
+                    symbol: "network",
+                    detail: T("Select a pane connected over SSH to browse its files.")
+                )
             }
         }
         .padding(13)
@@ -170,7 +218,9 @@ struct RemoteFileSidebar: View {
         .background(model.theme.sidebar.color)
     }
 
-    private var focusedTab: SessionTab? { model.selected }
+    private var focusedTab: SessionTab? {
+        model.selected
+    }
 }
 
 /// "Follow terminal folder" as a button in the sidebar's path bar. While it is on, the tree moves to the folder the
@@ -187,31 +237,59 @@ private struct FollowFolderButton: View {
                 .foregroundStyle(tab.followsFolder ? Color.accentColor : Color.primary)
         }
         .help(T(tab.followsFolder ? "Stop following the terminal folder" : "Follow terminal folder") + "\n"
-              + T("The file tree moves to the folder the shell is in after each command. Remote shells need shell integration, which Gloamux turns on for this terminal when you check this."))
+            +
+            T(
+                "The file tree moves to the folder the shell is in after each command. Remote shells need shell integration, which Gloamux turns on for this terminal when you check this."
+            ))
         .accessibilityLabel(T("Follow terminal folder"))
         .accessibilityAddTraits(tab.followsFolder ? .isSelected : [])
         .accessibilityIdentifier("followTerminalFolderButton")
-        .onChange(of: tab.followsFolder) { _, on in if on { hook(); follow(force: true) } }
-        .onChange(of: tab.terminalReady) { _, ready in if ready && tab.followsFolder { hook() } }
+        .onChange(of: tab.followsFolder) {
+            _, on in if on {
+                hook()
+                follow(force: true)
+            }
+        }
+        .onChange(of: tab.terminalReady) {
+            _, ready in if ready && tab.followsFolder {
+                hook()
+            }
+        }
         .onReceive(tab.output.$revision.dropFirst()) { _ in follow(force: false) }
-        .onAppear { if tab.followsFolder { hook(); follow(force: false) } }
+        .onAppear {
+            if tab.followsFolder {
+                hook()
+                follow(force: false)
+            }
+        }
     }
 
     private func hook() {
-        guard !tab.isLocal, tab.terminalReady, tab.screen.workingDirectory == nil,
-              TerminalFolder.fromTitle(tab.screen.title) == nil else { return }
+        guard
+            !tab.isLocal, tab.terminalReady, tab.screen.workingDirectory == nil,
+            TerminalFolder.fromTitle(tab.screen.title) == nil
+        else { return }
         model.installShellIntegration(tab)
     }
 
     /// Moves the tree when the shell has changed folder since the last move. `force` goes there even if it has not,
     /// after the user browsed somewhere else.
     private func follow(force: Bool) {
-        guard tab.followsFolder, tab.connected, !tab.busy,
-              let folder = TerminalFolder.current(screenDirectory: tab.screen.workingDirectory, title: tab.isLocal ? "" : tab.screen.title),
-              force || folder != followed else { return }
+        guard
+            tab.followsFolder, tab.connected, !tab.busy,
+            let folder = TerminalFolder.current(
+                screenDirectory: tab.screen.workingDirectory,
+                title: tab.isLocal
+                    ? ""
+                    : tab.screen.title
+            ),
+            force || folder != followed
+        else { return }
         followed = folder
         if tab.isLocal {
-            if model.localTree.root != folder { model.localTree.open(folder) }
+            if model.localTree.root != folder {
+                model.localTree.open(folder)
+            }
         } else if tab.remoteTree.root != folder {
             Task { await tab.remoteTree.open(folder, model: model, tab: tab) }
         }
@@ -270,7 +348,9 @@ private struct RemoteTreePanel: View {
             }
         }
         .task(id: tab.connected) {
-            if tab.connected, !tab.isLocal, tree.root == nil { await tree.open(nil, model: model, tab: tab) }
+            if tab.connected, !tab.isLocal, tree.root == nil {
+                await tree.open(nil, model: model, tab: tab)
+            }
         }
         .onChange(of: tree.root) { _, root in pathDraft = root ?? "" }
         .onAppear { pathDraft = tree.root ?? "" }
@@ -279,16 +359,36 @@ private struct RemoteTreePanel: View {
             guard let folder = tree.uploadFolder else { return }
             DispatchQueue.main.async { chooseUpload(to: folder) }
         }
-        .alert(T("Replace existing files?"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-            Button(T("Replace"), role: .destructive) { pending?.start(.replace); pending = nil }
-            Button(T("Skip existing")) { pending?.start(.skip); pending = nil }
+        .alert(T("Replace existing files?"), isPresented: Binding(get: { pending != nil }, set: {
+            if !$0 {
+                pending = nil
+            }
+        })) {
+            Button(T("Replace"), role: .destructive) { pending?.start(.replace)
+                pending = nil
+            }
+            Button(T("Skip existing")) { pending?.start(.skip)
+                pending = nil
+            }
             Button(T("Cancel"), role: .cancel) { pending = nil }
         } message: { Text(pending.map { $0.conflicts.joined(separator: "\n") } ?? "") }
-        .alert(T("Delete from the server?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .alert(T("Delete from the server?"), isPresented: Binding(get: { deleting != nil }, set: {
+            if !$0 {
+                deleting = nil
+            }
+        })) {
             Button(T("Cancel"), role: .cancel) { deleting = nil }
-            Button(T("Delete"), role: .destructive) { if let row = deleting { delete(row) }; deleting = nil }
+            Button(T("Delete"), role: .destructive) {
+                if let row = deleting {
+                    delete(row)
+                }
+                deleting = nil
+            }
         } message: {
-            Text(deleting.map { $0.entry.isDirectory ? String(format: T("%@ and everything in it will be deleted."), $0.path) : $0.path } ?? "")
+            Text(deleting.map { $0.entry.isDirectory
+                    ? String(format: T("%@ and everything in it will be deleted."), $0.path)
+                    : $0.path
+            } ?? "")
         }
         .sheet(item: $permissions) { request in
             PermissionsSheet(request: request) { bits in
@@ -303,7 +403,9 @@ private struct RemoteTreePanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(request.title).appFont(.headline)
                 TextField(T("Name"), text: $nameDraft).onSubmit { finish(request) }
-                DialogActions(cancel: { naming = nil }, title: request.confirm, enabled: Self.validName(nameDraft)) { finish(request) }
+                DialogActions(cancel: { naming = nil }, title: request.confirm, enabled: Self.validName(nameDraft)) {
+                    finish(request)
+                }
             }.padding(22).frame(width: 340)
         }
     }
@@ -317,8 +419,10 @@ private struct RemoteTreePanel: View {
                 Button { open(nil) } label: { Image(systemName: "house").iconHitArea() }.help(T("Home folder"))
                 TextField(T("Remote directory"), text: $pathDraft).textFieldStyle(.roundedBorder).appFont(.system(size: 11))
                     .onSubmit { open(pathDraft) }
-                Button { Task { await tree.refresh(model: model, tab: tab) } } label: { Image(systemName: "arrow.clockwise").iconHitArea() }
-                    .help(T("Refresh"))
+                Button { Task { await tree.refresh(model: model, tab: tab) } } label: {
+                    Image(systemName: "arrow.clockwise").iconHitArea()
+                }
+                .help(T("Refresh"))
                 FollowFolderButton(model: model, tab: tab)
             }
             .buttonStyle(.borderless).controlSize(.small)
@@ -328,14 +432,18 @@ private struct RemoteTreePanel: View {
         }
     }
 
-    private var visibleRows: [RemoteRow] { tree.root.map { rows(in: $0, depth: 0) } ?? [] }
+    private var visibleRows: [RemoteRow] {
+        tree.root.map { rows(in: $0, depth: 0) } ?? []
+    }
 
     private var treeList: some View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
                     if let root = tree.root {
-                        if root != "/" { TreeParentRow { openParent() } }
+                        if root != "/" {
+                            TreeParentRow { openParent() }
+                        }
                         ForEach(visibleRows) { row in rowView(row) }
                         if tree.children[root]?.isEmpty == true {
                             Text(T("This folder is empty")).appFont(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -345,23 +453,34 @@ private struct RemoteTreePanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 20)
             }
-            .onChange(of: tree.selection) { _, path in if let path { scroller.scrollTo(path) } }
+            .onChange(of: tree.selection) {
+                _, path in if let path {
+                    scroller.scrollTo(path)
+                }
+            }
         }
         .frame(maxHeight: .infinity)
         .focusable().focusEffectDisabled().focused($listFocused)
         .onKeyPress(keys: TreeKeys.keys) { press in
-            let keys = TreeKeys(rows: visibleRows.map { ($0.path, $0.entry.isDirectory) }, selection: tree.selection,
-                                isExpanded: { tree.expanded.contains($0) })
+            let keys = TreeKeys(
+                rows: visibleRows.map { ($0.path, $0.entry.isDirectory) },
+                selection: tree.selection,
+                isExpanded: { tree.expanded.contains($0) }
+            )
             guard let action = keys.action(for: press) else { return .ignored }
             perform(action)
             return .handled
         }
         // Only while files are dragged over the list; with no folder open yet both are nil, which tinted it all.
-        .background(dropTarget != nil && dropTarget == tree.root ? Color.accentColor.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(
+            dropTarget != nil && dropTarget == tree.root ? Color.accentColor.opacity(0.08) : .clear,
+            in: RoundedRectangle(cornerRadius: 6)
+        )
         // Files dropped from Finder on empty space go to the top folder.
         .dropDestination(for: URL.self) { urls, _ in
             guard let root = tree.root else { return false }
-            upload(urls, to: root); return true
+            upload(urls, to: root)
+            return true
         } isTargeted: { dropTarget = $0 ? tree.root : (dropTarget == tree.root ? nil : dropTarget) }
     }
 
@@ -378,15 +497,18 @@ private struct RemoteTreePanel: View {
     private func rowView(_ row: RemoteRow) -> some View {
         HStack(spacing: 4) {
             TreeDisclosure(isDirectory: row.entry.isDirectory, expanded: tree.expanded.contains(row.path)) {
-                tree.selection = row.path; tree.picked = [row.path]; listFocused = true
+                tree.selection = row.path
+                tree.picked = [row.path]
+                listFocused = true
                 Task { await tree.toggle(row.path, model: model, tab: tab) }
             }
             Image(systemName: row.entry.isDirectory ? "folder.fill" : "doc").appFont(.system(size: 11))
                 .foregroundStyle(row.entry.isDirectory ? Color.accentColor : .secondary)
             Text(row.entry.name).appFont(.system(size: 12)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 4)
-            if tree.loading.contains(row.path) { ProgressView().controlSize(.mini) }
-            else if !row.entry.isDirectory, let size = row.entry.size {
+            if tree.loading.contains(row.path) {
+                ProgressView().controlSize(.mini)
+            } else if !row.entry.isDirectory, let size = row.entry.size {
                 Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: size), countStyle: .file))
                     .appFont(.system(size: 10)).foregroundStyle(.secondary)
             }
@@ -397,23 +519,35 @@ private struct RemoteTreePanel: View {
         // As in Finder's list view: a click selects, a double-click opens, and the arrow expands in place.
         .onTapGesture(count: 2) { activate(row) }
         .simultaneousGesture(TapGesture().onEnded {
-            tree.pick(row.path, in: visibleRows.map(\.path), modifiers: NSEvent.modifierFlags); listFocused = true
+            tree.pick(row.path, in: visibleRows.map(\.path), modifiers: NSEvent.modifierFlags)
+            listFocused = true
         })
         .contextMenu { menu(for: row) }
         .onDrag {
-            RemoteFileDrag.provider(path: row.path, isDirectory: row.entry.isDirectory,
-                                    payload: RemoteFileDrag.prefix + (row.entry.isDirectory ? "d:" : "f:") + row.path, tab: tab, model: model)
+            RemoteFileDrag.provider(
+                path: row.path,
+                isDirectory: row.entry.isDirectory,
+                payload: RemoteFileDrag.prefix + (row.entry.isDirectory ? "d:" : "f:") + row.path,
+                tab: tab,
+                model: model
+            )
         }
-        .modifier(FolderDrop(enabled: row.entry.isDirectory, path: row.path, target: $dropTarget) { urls in upload(urls, to: row.path) })
+        .modifier(FolderDrop(enabled: row.entry.isDirectory, path: row.path, target: $dropTarget) { urls in upload(
+            urls,
+            to: row.path
+        ) })
         .help(row.path)
     }
 
     private func background(for row: RemoteRow) -> Color {
-        if dropTarget == row.path { return Color.accentColor.opacity(0.22) }
+        if dropTarget == row.path {
+            return Color.accentColor.opacity(0.22)
+        }
         return tree.isPicked(row.path) ? Color.accentColor.opacity(0.14) : .clear
     }
 
-    @ViewBuilder private func menu(for row: RemoteRow) -> some View {
+    @ViewBuilder
+    private func menu(for row: RemoteRow) -> some View {
         let folder = row.entry.isDirectory ? row.path : (row.path as NSString).deletingLastPathComponent
         if row.entry.isDirectory {
             Button(T("Open")) { open(row.path) }
@@ -423,28 +557,51 @@ private struct RemoteTreePanel: View {
             Button(T("Upload files here…")) { chooseUpload(to: row.path) }
         }
         if !row.entry.isDirectory {
-            Button(T("Quick Look")) { Task { await QuickLookPreview.shared.show(remote: row.path, size: row.entry.size, in: tab, model: model) } }
-            Button(T("Edit on this Mac")) { Task { await RemoteEditor.shared.open(row.path, size: row.entry.size, in: tab, model: model) } }
+            Button(T("Quick Look")) { Task { await QuickLookPreview.shared.show(
+                remote: row.path,
+                size: row.entry.size,
+                in: tab,
+                model: model
+            ) } }
+            Button(T("Edit on this Mac")) { Task { await RemoteEditor.shared.open(
+                row.path,
+                size: row.entry.size,
+                in: tab,
+                model: model
+            ) } }
         }
         // A right-click on one of several selected rows acts on all of them, as in Finder.
-        let group = tree.picked.count > 1 && tree.picked.contains(row.path) ? visibleRows.filter { tree.picked.contains($0.path) } : [row]
+        let group = tree.picked.count > 1 && tree.picked.contains(row.path)
+            ? visibleRows.filter { tree.picked.contains($0.path) }
+            : [row]
         Button(group.count > 1 ? String(format: T("Download %d items…"), group.count) : T("Download…")) { chooseDownload(group) }
         Divider()
-        Button(T("New folder…")) { nameDraft = ""; naming = NamingRequest(kind: .folder(in: folder)) }
-        Button(T("Rename…")) { nameDraft = row.entry.name; naming = NamingRequest(kind: .rename(row.path)) }
+        Button(T("New folder…")) { nameDraft = ""
+            naming = NamingRequest(kind: .folder(in: folder))
+        }
+        Button(T("Rename…")) { nameDraft = row.entry.name
+            naming = NamingRequest(kind: .rename(row.path))
+        }
         Button(T("Change permissions…")) {
             permissions = PermissionsRequest(paths: group.map(\.path), mode: row.entry.permissions ?? 0o644)
             permissionTargets = group.map { ($0.path, $0.entry.permissions) }
         }
         Button(T("Copy path")) {
-            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(row.path, forType: .string)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(row.path, forType: .string)
         }
         Divider()
         Button(T("Delete…"), role: .destructive) { deleting = row }
     }
 
     private func activate(_ row: RemoteRow) {
-        if row.entry.isDirectory { open(row.path) } else { tree.selection = row.path; tree.picked = [row.path]; chooseDownload([row]) }
+        if row.entry.isDirectory {
+            open(row.path)
+        } else {
+            tree.selection = row.path
+            tree.picked = [row.path]
+            chooseDownload([row])
+        }
     }
 
     private func open(_ path: String?) {
@@ -463,11 +620,14 @@ private struct RemoteTreePanel: View {
     private func perform(_ action: TreeKeys.Action) {
         let rows = visibleRows
         switch action {
-        case .select(let path): tree.selection = path; tree.picked = [path]
+        case .select(let path): tree.selection = path
+            tree.picked = [path]
         case .toggle(let path): Task { await tree.toggle(path, model: model, tab: tab) }
         case .parent: openParent()
         case .open(let path):
-            if let row = rows.first(where: { $0.path == path }) { activate(row) }
+            if let row = rows.first(where: { $0.path == path }) {
+                activate(row)
+            }
         case .preview(let path):
             if let row = rows.first(where: { $0.path == path }), !row.entry.isDirectory {
                 Task { await QuickLookPreview.shared.show(remote: row.path, size: row.entry.size, in: tab, model: model) }
@@ -478,22 +638,31 @@ private struct RemoteTreePanel: View {
     /// Asks which Mac files and folders to send; several can be chosen at once.
     private func chooseUpload(to folder: String) {
         let panel = NSOpenPanel()
-        panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
         panel.resolvesAliases = true
         panel.prompt = T("Upload")
         panel.message = String(format: T("Upload to %@"), folder)
         let finish: (NSApplication.ModalResponse) -> Void = { response in
-            if response == .OK { upload(panel.urls, to: folder) }
+            if response == .OK {
+                upload(panel.urls, to: folder)
+            }
         }
-        if let window = NSApp.keyWindow ?? NSApp.mainWindow { panel.beginSheetModal(for: window, completionHandler: finish) }
-        else { panel.begin(completionHandler: finish) }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            panel.begin(completionHandler: finish)
+        }
     }
 
     /// Asks for a Mac folder, then queues every chosen file and folder into it.
     private func chooseDownload(_ rows: [RemoteRow]) {
         guard !rows.isEmpty else { return }
         let panel = NSOpenPanel()
-        panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.canCreateDirectories = true
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.prompt = T("Download here")
         let finish: (NSApplication.ModalResponse) -> Void = { response in
@@ -504,10 +673,17 @@ private struct RemoteTreePanel: View {
             let start: (TransferConflictPolicy) -> Void = { policy in
                 queue.download(rows.map { ($0.path, $0.entry.isDirectory) }, to: folder, via: tab, policy: policy, sizes: sizes)
             }
-            if conflicts.isEmpty { start(.replace) } else { pending = PendingTransfer(conflicts: conflicts, start: start) }
+            if conflicts.isEmpty {
+                start(.replace)
+            } else {
+                pending = PendingTransfer(conflicts: conflicts, start: start)
+            }
         }
-        if let window = NSApp.keyWindow ?? NSApp.mainWindow { panel.beginSheetModal(for: window, completionHandler: finish) }
-        else { panel.begin(completionHandler: finish) }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            panel.begin(completionHandler: finish)
+        }
     }
 
     private func upload(_ urls: [URL], to folder: String) {
@@ -516,8 +692,14 @@ private struct RemoteTreePanel: View {
         Task {
             let conflicts = await queue.remoteConflicts(files.map(\.lastPathComponent), in: folder, via: tab)
             let start: (TransferConflictPolicy) -> Void = { policy in queue.upload(files, to: folder, via: tab, policy: policy) }
-            if conflicts.isEmpty { start(.replace) } else { pending = PendingTransfer(conflicts: conflicts, start: start) }
-            if !tree.expanded.contains(folder), folder != tree.root { tree.expanded.insert(folder) }
+            if conflicts.isEmpty {
+                start(.replace)
+            } else {
+                pending = PendingTransfer(conflicts: conflicts, start: start)
+            }
+            if !tree.expanded.contains(folder), folder != tree.root {
+                tree.expanded.insert(folder)
+            }
         }
     }
 
@@ -526,7 +708,9 @@ private struct RemoteTreePanel: View {
             do {
                 try await RemoteDelete.remove(row.path, isDirectory: row.entry.isDirectory, with: model.sftp(for: tab))
                 model.noteHistory(tab, .deleted, detail: row.path)
-                if tree.selection == row.path { tree.selection = nil }
+                if tree.selection == row.path {
+                    tree.selection = nil
+                }
                 tree.expanded.remove(row.path)
             } catch { tree.error = message(for: error) }
             await tree.refresh(model: model, tab: tab)
@@ -544,11 +728,16 @@ private struct RemoteTreePanel: View {
                 case .folder(let parent):
                     try await transfer.makeDirectory(RemoteTreeState.child(parent, name))
                     model.noteHistory(tab, .folderCreated, detail: RemoteTreeState.child(parent, name))
-                    if parent != tree.root { tree.expanded.insert(parent) }
+                    if parent != tree.root {
+                        tree.expanded.insert(parent)
+                    }
                 case .rename(let path):
-                    guard let chosen = FileNameCheck.confirm(original: (path as NSString).lastPathComponent, chosen: name) else { return }
+                    guard let chosen = FileNameCheck.confirm(original: (path as NSString).lastPathComponent, chosen: name)
+                    else { return }
                     let destination = RemoteTreeState.child((path as NSString).deletingLastPathComponent, chosen)
-                    if try await transfer.entry(at: destination) != nil { throw WorkspaceError.alreadyExists(chosen) }
+                    if try await transfer.entry(at: destination) != nil {
+                        throw WorkspaceError.alreadyExists(chosen)
+                    }
                     try await transfer.rename(from: path, to: destination)
                     model.noteHistory(tab, .renamed, detail: path + " → " + destination)
                 }
@@ -567,7 +756,9 @@ private struct RemoteRow: Identifiable {
     let path: String
     let entry: RemoteEntry
     let depth: Int
-    var id: String { path }
+    var id: String {
+        path
+    }
 }
 
 private struct NamingRequest: Identifiable {
@@ -575,10 +766,13 @@ private struct NamingRequest: Identifiable {
     let id = UUID()
     let kind: Kind
     var title: String {
-        switch kind { case .folder: return T("New remote folder"); case .rename: return T("Rename remote item") }
+        switch kind { case .folder: return T("New remote folder")
+        case .rename: return T("Rename remote item") }
     }
+
     var confirm: String {
-        switch kind { case .folder: return T("Create"); case .rename: return T("Rename") }
+        switch kind { case .folder: return T("Create")
+        case .rename: return T("Rename") }
     }
 }
 
@@ -591,8 +785,14 @@ private struct FolderDrop: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.dropDestination(for: URL.self) { urls, _ in drop(urls); return true } isTargeted: { hovering in
-                if hovering { target = path } else if target == path { target = nil }
+            content.dropDestination(for: URL.self) { urls, _ in drop(urls)
+                return true
+            } isTargeted: { hovering in
+                if hovering {
+                    target = path
+                } else if target == path {
+                    target = nil
+                }
             }
         } else { content }
     }
@@ -615,8 +815,10 @@ struct TransferStatusStrip: View {
             VStack(spacing: 6) {
                 ForEach(shown) { item in
                     TransferRow(item: item, now: context.date, openQueue: openQueue)
-                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity),
-                                                removal: .move(edge: .bottom).combined(with: .opacity)))
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .top).combined(with: .opacity),
+                            removal: .move(edge: .bottom).combined(with: .opacity)
+                        ))
                 }
             }
             // Not clipped: a row leaving slides down out of the list instead of being cut off as the list shrinks.
@@ -691,8 +893,12 @@ private struct TransferRow: View {
         switch item.state {
         case .waiting: return T("Waiting")
         case .running:
-            return TransferFigures.line(done: item.bytes, total: item.size ?? item.bytes,
-                                        elapsed: now.timeIntervalSince(item.started ?? now), unknown: item.size == nil)
+            return TransferFigures.line(
+                done: item.bytes,
+                total: item.size ?? item.bytes,
+                elapsed: now.timeIntervalSince(item.started ?? now),
+                unknown: item.size == nil
+            )
         case .done: return TransferFigures.finished
         case .failed(let reason): return T(reason)
         case .retrying(let seconds): return String(format: T("Connection lost. Trying again in %d s"), seconds)
@@ -722,23 +928,35 @@ enum TransferFigures {
 
     static func duration(_ seconds: Double) -> String {
         let value = max(0, Int(seconds.rounded(.up)))
-        if value < 60 { return String(format: T("%d s"), value) }
-        if value < 3600 { return String(format: T("%d min %d s"), value / 60, value % 60) }
+        if value < 60 {
+            return String(format: T("%d s"), value)
+        }
+        if value < 3600 {
+            return String(format: T("%d min %d s"), value / 60, value % 60)
+        }
         return String(format: T("%d h %d min"), value / 3600, value % 3600 / 60)
     }
 
-    static func bytes(_ count: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .file) }
+    static func bytes(_ count: UInt64) -> String {
+        ByteCountFormatter.string(
+            fromByteCount: Int64(clamping: count),
+            countStyle: .file
+        )
+    }
 }
 
 /// This Mac's files for the sidebar, opened at the home folder like a server opens at its login folder.
-@MainActor final class LocalTreeState: ObservableObject {
+@MainActor
+final class LocalTreeState: ObservableObject {
     @Published var root = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
     @Published var children: [String: [LocalItem]] = [:]
     @Published var expanded: Set<String> = []
     @Published var selection: String?
     @Published var error: String?
 
-    static var home: String { FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path }
+    static var home: String {
+        FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+    }
 
     static func child(_ folder: String, _ name: String) -> String {
         folder == "/" ? "/" + name : (folder as NSString).appendingPathComponent(name)
@@ -748,36 +966,67 @@ enum TransferFigures {
         let target = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: target, isDirectory: &isDirectory), isDirectory.boolValue else {
-            error = String(format: T("%@ is not a folder."), target); return
+            error = String(format: T("%@ is not a folder."), target)
+            return
         }
-        root = target; children = [:]; expanded = []; selection = nil
+        root = target
+        children = [:]
+        expanded = []
+        selection = nil
         load(target)
     }
 
     func load(_ folder: String) {
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+        let keys: [URLResourceKey] = [
+            .isDirectoryKey,
+            .isPackageKey,
+            .isSymbolicLinkKey,
+            .fileSizeKey,
+            .contentModificationDateKey,
+        ]
         do {
-            let urls = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: keys,
-                                                                    options: [.skipsHiddenFiles])
+            let urls = try FileManager.default.contentsOfDirectory(
+                at: URL(fileURLWithPath: folder),
+                includingPropertiesForKeys: keys,
+                options: [.skipsHiddenFiles]
+            )
             children[folder] = urls.compactMap { url -> LocalItem? in
                 guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
                 // Apps and other packages open like files; a link to a folder opens like the folder.
                 var isFolder = values.isDirectory == true && values.isPackage != true
-                if values.isSymbolicLink == true, let target = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) {
+                if
+                    values.isSymbolicLink == true, let target = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [
+                        .isDirectoryKey,
+                        .isPackageKey,
+                    ])
+                {
                     isFolder = target.isDirectory == true && target.isPackage != true
                 }
-                return LocalItem(url: url, name: url.lastPathComponent, isDirectory: isFolder,
-                                 size: UInt64(values.fileSize ?? 0), modified: values.contentModificationDate ?? .distantPast,
-                                 isPackage: values.isPackage == true)
-            }.sorted { $0.isDirectory != $1.isDirectory ? $0.isDirectory : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                return LocalItem(
+                    url: url,
+                    name: url.lastPathComponent,
+                    isDirectory: isFolder,
+                    size: UInt64(values.fileSize ?? 0),
+                    modified: values.contentModificationDate ?? .distantPast,
+                    isPackage: values.isPackage == true
+                )
+            }.sorted { $0.isDirectory != $1.isDirectory
+                ? $0.isDirectory
+                : $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
             error = nil
         } catch { self.error = error.localizedDescription }
     }
 
     func toggle(_ folder: String) {
-        if expanded.contains(folder) { expanded.remove(folder); return }
+        if expanded.contains(folder) {
+            expanded.remove(folder)
+            return
+        }
         expanded.insert(folder)
-        if children[folder] == nil { load(folder) }
+        if children[folder] == nil {
+            load(folder)
+        }
     }
 
     func refresh() {
@@ -801,7 +1050,9 @@ private struct LocalTreePanel: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1) {
-                        if tree.root != "/" { TreeParentRow { openParent() } }
+                        if tree.root != "/" {
+                            TreeParentRow { openParent() }
+                        }
                         ForEach(visibleRows) { row in rowView(row) }
                         if tree.children[tree.root]?.isEmpty == true {
                             Text(T("This folder is empty")).appFont(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -810,13 +1061,20 @@ private struct LocalTreePanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 20)
                 }
-                .onChange(of: tree.selection) { _, path in if let path { scroller.scrollTo(path) } }
+                .onChange(of: tree.selection) {
+                    _, path in if let path {
+                        scroller.scrollTo(path)
+                    }
+                }
             }
             .frame(maxHeight: .infinity)
             .focusable().focusEffectDisabled().focused($listFocused)
             .onKeyPress(keys: TreeKeys.keys) { press in
-                let keys = TreeKeys(rows: visibleRows.map { ($0.path, $0.item.isDirectory) }, selection: tree.selection,
-                                    isExpanded: { tree.expanded.contains($0) })
+                let keys = TreeKeys(
+                    rows: visibleRows.map { ($0.path, $0.item.isDirectory) },
+                    selection: tree.selection,
+                    isExpanded: { tree.expanded.contains($0) }
+                )
                 guard let action = keys.action(for: press) else { return .ignored }
                 perform(action)
                 return .handled
@@ -824,7 +1082,9 @@ private struct LocalTreePanel: View {
             TransferStatusStrip(queue: queue) { model.openFileTransfer(for: nil) }
         }
         .onAppear {
-            if tree.children[tree.root] == nil { tree.load(tree.root) }
+            if tree.children[tree.root] == nil {
+                tree.load(tree.root)
+            }
             pathDraft = Self.display(tree.root)
         }
         .onChange(of: tree.root) { _, root in pathDraft = Self.display(root) }
@@ -832,14 +1092,17 @@ private struct LocalTreePanel: View {
         .onChange(of: queue.revision) { _, _ in tree.refresh() }
     }
 
-    private static func display(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+    private static func display(_ path: String) -> String {
+        (path as NSString).abbreviatingWithTildeInPath
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Button { openParent() } label: { Image(systemName: "arrow.up").iconHitArea() }
                     .help(T("Parent folder")).disabled(tree.root == "/")
-                Button { tree.open(LocalTreeState.home) } label: { Image(systemName: "house").iconHitArea() }.help(T("Home folder"))
+                Button { tree.open(LocalTreeState.home) } label: { Image(systemName: "house").iconHitArea() }
+                    .help(T("Home folder"))
                 TextField(T("Local folder"), text: $pathDraft).textFieldStyle(.roundedBorder).appFont(.system(size: 11))
                     .onSubmit { tree.open(pathDraft.isEmpty ? LocalTreeState.home : pathDraft) }
                 Button { tree.refresh() } label: { Image(systemName: "arrow.clockwise").iconHitArea() }.help(T("Refresh"))
@@ -852,7 +1115,9 @@ private struct LocalTreePanel: View {
         }
     }
 
-    private var visibleRows: [LocalRow] { rows(in: tree.root, depth: 0) }
+    private var visibleRows: [LocalRow] {
+        rows(in: tree.root, depth: 0)
+    }
 
     /// Goes up a level with the folder just left selected, so the way back is one double-click.
     private func openParent() {
@@ -863,7 +1128,11 @@ private struct LocalTreePanel: View {
     }
 
     private func activate(_ row: LocalRow) {
-        if row.item.isDirectory { tree.open(row.path) } else { NSWorkspace.shared.open(URL(fileURLWithPath: row.path)) }
+        if row.item.isDirectory {
+            tree.open(row.path)
+        } else {
+            NSWorkspace.shared.open(URL(fileURLWithPath: row.path))
+        }
     }
 
     private func perform(_ action: TreeKeys.Action) {
@@ -872,7 +1141,9 @@ private struct LocalTreePanel: View {
         case .toggle(let path): tree.toggle(path)
         case .parent: openParent()
         case .open(let path):
-            if let row = visibleRows.first(where: { $0.path == path }) { activate(row) }
+            if let row = visibleRows.first(where: { $0.path == path }) {
+                activate(row)
+            }
         case .preview(let path):
             if visibleRows.first(where: { $0.path == path })?.item.isDirectory == false {
                 QuickLookPreview.shared.show([URL(fileURLWithPath: path)])
@@ -891,7 +1162,8 @@ private struct LocalTreePanel: View {
     private func rowView(_ row: LocalRow) -> some View {
         HStack(spacing: 4) {
             TreeDisclosure(isDirectory: row.item.isDirectory, expanded: tree.expanded.contains(row.path)) {
-                tree.selection = row.path; listFocused = true
+                tree.selection = row.path
+                listFocused = true
                 tree.toggle(row.path)
             }
             let isPackage = !row.item.isDirectory && row.item.isPackage
@@ -915,7 +1187,9 @@ private struct LocalTreePanel: View {
         .background(tree.selection == row.path ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 4))
         // As in Finder's list view: a click selects, a double-click opens, and the arrow expands in place.
         .onTapGesture(count: 2) { activate(row) }
-        .simultaneousGesture(TapGesture().onEnded { tree.selection = row.path; listFocused = true })
+        .simultaneousGesture(TapGesture().onEnded { tree.selection = row.path
+            listFocused = true
+        })
         // Dragging a file out hands Finder, other apps, or a terminal pane the file itself.
         .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: row.path)) ?? NSItemProvider() }
         .contextMenu {
@@ -928,7 +1202,8 @@ private struct LocalTreePanel: View {
             }
             Button(T("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: row.path)]) }
             Button(T("Copy path")) {
-                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(row.path, forType: .string)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(row.path, forType: .string)
             }
         }
         .help(row.path)
@@ -939,7 +1214,9 @@ private struct LocalRow: Identifiable {
     let path: String
     let item: LocalItem
     let depth: Int
-    var id: String { path }
+    var id: String {
+        path
+    }
 }
 
 /// A folder's expand arrow, clicked on its own so the rest of the row can select and open.
@@ -972,14 +1249,17 @@ struct TreeKeys {
     let selection: String?
     let isExpanded: (String) -> Bool
 
-    func action(for press: KeyPress) -> Action? { action(for: press.key, command: press.modifiers.contains(.command)) }
+    func action(for press: KeyPress) -> Action? {
+        action(for: press.key, command: press.modifiers.contains(.command))
+    }
 
     func action(for key: KeyEquivalent, command: Bool) -> Action? {
         let index = rows.firstIndex { $0.path == selection }
         let current = index.map { rows[$0] }
         switch key {
         case .upArrow where command: return .parent
-        case .downArrow where command, .return: return current.map { .open($0.path) }
+        case .downArrow where command,
+             .return: return current.map { .open($0.path) }
         case .upArrow:
             guard !rows.isEmpty else { return nil }
             return .select(rows[max((index ?? rows.count) - 1, 0)].path)
@@ -988,12 +1268,16 @@ struct TreeKeys {
             return .select(rows[index.map { min($0 + 1, rows.count - 1) } ?? 0].path)
         case .rightArrow:
             guard let current, let index, current.isDirectory else { return nil }
-            if !isExpanded(current.path) { return .toggle(current.path) }
+            if !isExpanded(current.path) {
+                return .toggle(current.path)
+            }
             let next = index + 1
             return next < rows.count && rows[next].path.hasPrefix(current.path + "/") ? .select(rows[next].path) : nil
         case .leftArrow:
             guard let current else { return nil }
-            if current.isDirectory, isExpanded(current.path) { return .toggle(current.path) }
+            if current.isDirectory, isExpanded(current.path) {
+                return .toggle(current.path)
+            }
             let parent = (current.path as NSString).deletingLastPathComponent
             return rows.contains { $0.path == parent } ? .select(parent) : nil
         case .space: return current.flatMap { $0.isDirectory ? nil : .preview($0.path) }

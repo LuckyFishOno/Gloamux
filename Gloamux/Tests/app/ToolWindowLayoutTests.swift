@@ -1,12 +1,13 @@
+@testable import App
 import AppKit
 import SwiftUI
 import XCTest
-@testable import App
 
 /// The Recordings and Runbooks windows put a list beside a detail pane in a split view. With nothing to list, the left
 /// column held only its header and an empty message, and the whole split view shrank to that height and sat at the
 /// bottom of the window.
-@MainActor final class ToolWindowLayoutTests: XCTestCase {
+@MainActor
+final class ToolWindowLayoutTests: XCTestCase {
     private func workspace() throws -> WorkspaceModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-test-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
@@ -14,8 +15,12 @@ import XCTest
     }
 
     private func host(_ view: some View, kind: ToolWindowKind) async throws -> NSView {
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: kind.size), styleMask: [.borderless],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: kind.size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         window.contentView = NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).appTextSize())
         window.orderBack(nil)
         addTeardownBlock { window.orderOut(nil) }
@@ -26,8 +31,14 @@ import XCTest
     }
 
     private func find<V: NSView>(_ type: V.Type, in view: NSView) -> V? {
-        if let match = view as? V { return match }
-        for child in view.subviews { if let match = find(type, in: child) { return match } }
+        if let match = view as? V {
+            return match
+        }
+        for child in view.subviews {
+            if let match = find(type, in: child) {
+                return match
+            }
+        }
         return nil
     }
 
@@ -35,7 +46,14 @@ import XCTest
     private func assertFills(_ content: NSView, file: StaticString = #filePath, line: UInt = #line) throws {
         let split = try XCTUnwrap(find(NSSplitView.self, in: content), file: file, line: line)
         let frame = split.convert(split.bounds, to: content)
-        XCTAssertEqual(frame.height, content.bounds.height, accuracy: 1, "The split view fills the window", file: file, line: line)
+        XCTAssertEqual(
+            frame.height,
+            content.bounds.height,
+            accuracy: 1,
+            "The split view fills the window",
+            file: file,
+            line: line
+        )
         let info = try XCTUnwrap(find(InfoButtonView.self, in: content), file: file, line: line)
         let button = info.convert(info.bounds, to: nil)
         let height = try XCTUnwrap(content.window).contentLayoutRect.height
@@ -45,7 +63,10 @@ import XCTest
     func testAnEmptyRecordingsWindowFillsItsWindow() async throws {
         let model = try workspace()
         XCTAssertTrue(model.recordings.saved.isEmpty && model.videos.saved.isEmpty)
-        let content = try await host(RecordingsView(model: model, store: model.recordings, videos: model.videos), kind: .recordings)
+        let content = try await host(
+            RecordingsView(model: model, store: model.recordings, videos: model.videos),
+            kind: .recordings
+        )
         try assertFills(content)
     }
 
@@ -63,6 +84,7 @@ import XCTest
         XCTAssertFalse(model.runbooks.files.isEmpty)
         try assertFills(content)
     }
+
     func testCreatingRunbooksKeepsTheNewRowSelectedAcrossEmptyTransitions() async throws {
         let model = try workspace()
         let content = try await host(RunbooksView(model: model, library: model.runbooks), kind: .runbooks)
@@ -71,7 +93,10 @@ import XCTest
             model.runbooks.selected = url
             for _ in 0..<30 { try await Task.sleep(for: .milliseconds(10)) }
             XCTAssertEqual(model.runbooks.selected, url)
-            XCTAssertTrue(model.runbooks.files.contains(url), "created=\(url.absoluteString), listed=\(model.runbooks.files.map(\.absoluteString))")
+            XCTAssertTrue(
+                model.runbooks.files.contains(url),
+                "created=\(url.absoluteString), listed=\(model.runbooks.files.map(\.absoluteString))"
+            )
             try assertFills(content)
             try model.runbooks.delete(url)
             model.runbooks.selected = nil
@@ -81,8 +106,11 @@ import XCTest
 
     func testEmptyRecordingsThroughTheRealToolWindow() async throws {
         let model = try workspace()
-        let controller = ToolWindow(model: model, kind: .recordings,
-                                    content: AnyView(RecordingsView(model: model, store: model.recordings, videos: model.videos)))
+        let controller = ToolWindow(
+            model: model,
+            kind: .recordings,
+            content: AnyView(RecordingsView(model: model, store: model.recordings, videos: model.videos))
+        )
         let window = try XCTUnwrap(controller.window)
         window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
         window.orderBack(nil)
@@ -92,5 +120,4 @@ import XCTest
         content.layoutSubtreeIfNeeded()
         try assertFills(content)
     }
-
 }

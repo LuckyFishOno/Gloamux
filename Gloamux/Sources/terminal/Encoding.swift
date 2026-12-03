@@ -4,7 +4,13 @@ import Foundation
 /// before it is parsed and typed text is converted before it is sent. Escape sequences are ASCII in every encoding
 /// here and pass through unchanged.
 public enum TerminalEncoding: String, CaseIterable, Codable, Sendable {
-    case utf8, big5, gb18030, shiftJIS, eucJP, eucKR, latin1
+    case utf8
+    case big5
+    case gb18030
+    case shiftJIS
+    case eucJP
+    case eucKR
+    case latin1
 
     public var title: String {
         switch self {
@@ -46,7 +52,8 @@ public enum TerminalEncoding: String, CaseIterable, Codable, Sendable {
         guard lead >= 0x80 else { return 1 }
         let needed: Int
         switch self {
-        case .utf8, .latin1: return 1
+        case .utf8,
+             .latin1: return 1
         case .big5: needed = (0x81...0xFE).contains(lead) ? 2 : 1
         case .eucKR: needed = (0xA1...0xFE).contains(lead) ? 2 : 1
         case .gb18030:
@@ -65,7 +72,9 @@ public struct TerminalDecoder: Sendable {
     public let encoding: TerminalEncoding
     private var pending: [UInt8] = []
 
-    public init(encoding: TerminalEncoding) { self.encoding = encoding }
+    public init(encoding: TerminalEncoding) {
+        self.encoding = encoding
+    }
 
     public mutating func decode(_ bytes: [UInt8]) -> [UInt8] {
         guard encoding != .utf8 else { return bytes }
@@ -75,21 +84,31 @@ public struct TerminalDecoder: Sendable {
         while end < input.count, let length = encoding.characterLength(slice, at: end) { end += length }
         pending = Array(input[end...])
         // A partial character longer than any real one is not going to complete.
-        if pending.count > 3 { end = input.count; pending = [] }
+        if pending.count > 3 {
+            end = input.count
+            pending = []
+        }
         return convert(input[..<end])
     }
 
     private func convert(_ bytes: ArraySlice<UInt8>) -> [UInt8] {
-        if bytes.isEmpty { return [] }
-        if let text = String(data: Data(bytes), encoding: encoding.stringEncoding) { return Array(text.utf8) }
+        if bytes.isEmpty {
+            return []
+        }
+        if let text = String(data: Data(bytes), encoding: encoding.stringEncoding) {
+            return Array(text.utf8)
+        }
         // Something in the chunk is not valid: convert character by character and mark the bad ones.
         var output: [UInt8] = []
         var index = bytes.startIndex
         while index < bytes.endIndex {
             let length = encoding.characterLength(bytes, at: index) ?? (bytes.endIndex - index)
             let unit = bytes[index..<(index + length)]
-            if let text = String(data: Data(unit), encoding: encoding.stringEncoding) { output += Array(text.utf8) }
-            else { output += Array("\u{FFFD}".utf8) }
+            if let text = String(data: Data(unit), encoding: encoding.stringEncoding) {
+                output += Array(text.utf8)
+            } else {
+                output += Array("\u{FFFD}".utf8)
+            }
             index += length
         }
         return output

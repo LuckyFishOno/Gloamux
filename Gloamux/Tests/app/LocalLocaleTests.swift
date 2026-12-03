@@ -1,11 +1,14 @@
+@testable import App
 import AppKit
 import XCTest
-@testable import App
 
 /// Local shells get a UTF-8 locale as they do in Terminal, so non-ASCII names show in `ls` and in prompts with any
 /// zsh theme, not only with themes that set the locale themselves.
-@MainActor final class LocalLocaleTests: XCTestCase {
-    override func setUp() async throws { _ = NSApplication.shared }
+@MainActor
+final class LocalLocaleTests: XCTestCase {
+    override func setUp() async throws {
+        _ = NSApplication.shared
+    }
 
     func testALocaleFollowsTheMacAndKeepsOneAlreadySet() {
         XCTAssertEqual(LocalLaunch.localeEnvironment([:], locale: Locale(identifier: "zh_TW")), ["LANG": "zh_TW.UTF-8"])
@@ -20,10 +23,19 @@ import XCTest
     }
 
     func testSSHSessionsSendTheAppsOwnLocaleOrTheMacs() {
-        XCTAssertEqual(LocalLaunch.sshEnvironment(["LANG": "de_DE.UTF-8", "LC_CTYPE": "UTF-8", "LC_EMPTY": "", "HOME": "/x"], locale: Locale(identifier: "zh_TW")),
-                       ["LANG": "de_DE.UTF-8", "LC_CTYPE": "UTF-8"], "Variables the app was started with go as they are.")
-        XCTAssertEqual(LocalLaunch.sshEnvironment(["HOME": "/x"], locale: Locale(identifier: "zh_TW")), ["LANG": "zh_TW.UTF-8"],
-                       "Started from Finder, the Mac's language and region.")
+        XCTAssertEqual(
+            LocalLaunch.sshEnvironment(
+                ["LANG": "de_DE.UTF-8", "LC_CTYPE": "UTF-8", "LC_EMPTY": "", "HOME": "/x"],
+                locale: Locale(identifier: "zh_TW")
+            ),
+            ["LANG": "de_DE.UTF-8", "LC_CTYPE": "UTF-8"],
+            "Variables the app was started with go as they are."
+        )
+        XCTAssertEqual(
+            LocalLaunch.sshEnvironment(["HOME": "/x"], locale: Locale(identifier: "zh_TW")),
+            ["LANG": "zh_TW.UTF-8"],
+            "Started from Finder, the Mac's language and region."
+        )
     }
 
     func testNonASCIINamesShowInALocalTerminal() async throws {
@@ -36,7 +48,13 @@ import XCTest
         let ended = expectation(description: "the output ended")
         let launch = LocalLaunch(executable: "/bin/ls", arguments: ["ls"], directory: folder.path)
         let shell = try LocalShell(rows: 24, columns: 80, launch: launch) { data in
-            Task { @MainActor in if data.isEmpty { ended.fulfill() } else { received.append(data) } }
+            Task {
+                @MainActor in if data.isEmpty {
+                    ended.fulfill()
+                } else {
+                    received.append(data)
+                }
+            }
         }
         await fulfillment(of: [ended], timeout: 10)
         shell.close()

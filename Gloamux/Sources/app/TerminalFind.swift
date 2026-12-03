@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// What the terminal's find bar searches for. `move` changes for each Find Next or Find Previous.
 struct TerminalSearch: Equatable {
@@ -23,21 +23,27 @@ extension WorkspaceModel {
     /// ⌘F: shows the find bar for the focused terminal, or focuses it again.
     func showFind(_ tab: SessionTab? = nil) {
         guard let tab = tab ?? selected else { return }
-        if tab.search == nil { tab.search = TerminalSearch(query: tab.lastSearchQuery) }
+        if tab.search == nil {
+            tab.search = TerminalSearch(query: tab.lastSearchQuery)
+        }
         tab.findFocusRequest += 1
     }
 
     /// ⌘G and ⇧⌘G. With the bar closed, they open it.
     func findAgain(backwards: Bool, in tab: SessionTab? = nil) {
         guard let tab = tab ?? selected else { return }
-        guard var search = tab.search else { showFind(tab); return }
+        guard var search = tab.search else { showFind(tab)
+            return
+        }
         search.backwards = backwards
         search.move += 1
         tab.search = search
     }
 
     func closeFind(_ tab: SessionTab) {
-        if let query = tab.search?.query, !query.isEmpty { tab.lastSearchQuery = query }
+        if let query = tab.search?.query, !query.isEmpty {
+            tab.lastSearchQuery = query
+        }
         tab.search = nil
         tab.searchStatus = TerminalSearchStatus()
         tab.terminalFocusRequest += 1
@@ -60,18 +66,22 @@ struct TerminalFindBar: View {
                     current.query = value
                     tab.search = current
                 }))
-                    .textFieldStyle(.plain)
-                    .appFont(.system(size: 12, design: search.regex ? .monospaced : .default))
-                    .frame(minWidth: 120, idealWidth: 180, maxWidth: 220)
-                    .focused($focused)
-                    .onSubmit { model.findAgain(backwards: !NSEvent.modifierFlags.contains(.shift), in: tab) }
-                    .onKeyPress(.escape) { model.closeFind(tab); return .handled }
-                    .accessibilityIdentifier("terminalFindField")
+                .textFieldStyle(.plain)
+                .appFont(.system(size: 12, design: search.regex ? .monospaced : .default))
+                .frame(minWidth: 120, idealWidth: 180, maxWidth: 220)
+                .focused($focused)
+                .onSubmit { model.findAgain(backwards: !NSEvent.modifierFlags.contains(.shift), in: tab) }
+                .onKeyPress(.escape) { model.closeFind(tab)
+                    return .handled
+                }
+                .accessibilityIdentifier("terminalFindField")
                 Text(statusText)
                     .appFont(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(tab.searchStatus.invalid || (tab.searchStatus.total == 0 && !search.query.isEmpty) ? Color.red : .secondary)
-                    .lineLimit(1)
-                    .fixedSize()
+                    .foregroundStyle(tab.searchStatus.invalid || (tab.searchStatus.total == 0 && !search.query.isEmpty)
+                        ? Color.red
+                        : .secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 toggle("Aa", on: search.caseSensitive, help: T("Match case")) { $0.caseSensitive.toggle() }
                 toggle(".*", on: search.regex, help: T("Regular expression")) { $0.regex.toggle() }
                 Divider().frame(height: 14)
@@ -91,13 +101,22 @@ struct TerminalFindBar: View {
 
     private var statusText: String {
         let status = tab.searchStatus
-        if status.invalid { return T("Invalid pattern") }
+        if status.invalid {
+            return T("Invalid pattern")
+        }
         guard let query = tab.search?.query, !query.isEmpty else { return "" }
-        if status.total == 0 { return T("No matches") }
+        if status.total == 0 {
+            return T("No matches")
+        }
         return "\(status.current)/\(status.total)\(status.capped ? "+" : "")"
     }
 
-    private func toggle(_ label: String, on: Bool, help: String, _ change: @escaping (inout TerminalSearch) -> Void) -> some View {
+    private func toggle(
+        _ label: String,
+        on: Bool,
+        help: String,
+        _ change: @escaping (inout TerminalSearch) -> Void
+    ) -> some View {
         Button {
             guard var search = tab.search else { return }
             change(&search)
@@ -115,7 +134,8 @@ struct TerminalFindBar: View {
 
     private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).appFont(.system(size: 10, weight: .semibold)).frame(width: 18, height: 18).contentShape(Rectangle())
+            Image(systemName: symbol).appFont(.system(size: 10, weight: .semibold)).frame(width: 18, height: 18)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
@@ -132,5 +152,6 @@ struct TerminalBackdrop: NSViewRepresentable {
         view.state = .active
         return view
     }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) { }
 }

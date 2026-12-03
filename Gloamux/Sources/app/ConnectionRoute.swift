@@ -13,7 +13,10 @@ struct RouteStop: Equatable, Identifiable {
         /// expand `$SSH_CONNECTION`, leaves both empty.
         init(sshConnection reply: String?) {
             let fields = (reply ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
-            guard fields.count == 4, Self.isAddress(fields[0]), Self.isAddress(fields[2]) else { from = nil; address = nil; return }
+            guard fields.count == 4, Self.isAddress(fields[0]), Self.isAddress(fields[2]) else { from = nil
+                address = nil
+                return
+            }
             from = fields[0]
             address = fields[2]
         }
@@ -22,13 +25,18 @@ struct RouteStop: Equatable, Identifiable {
         static func isAddress(_ text: String) -> Bool {
             guard text.count <= 64 else { return false }
             var v4 = in_addr(), v6 = in6_addr()
-            if inet_pton(AF_INET, text, &v4) == 1 { return true }
+            if inet_pton(AF_INET, text, &v4) == 1 {
+                return true
+            }
             let address = text.split(separator: "%", maxSplits: 1).first.map(String.init) ?? ""
             return text.contains(":") && inet_pton(AF_INET6, address, &v6) == 1
         }
     }
 
-    var id: String { endpoint }
+    var id: String {
+        endpoint
+    }
+
     let name: String
     let endpoint: String
     /// SHA-256 fingerprint of the host key that was trusted for this connection.

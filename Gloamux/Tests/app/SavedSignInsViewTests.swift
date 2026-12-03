@@ -7,7 +7,8 @@ final class SavedSignInsViewTests: XCTestCase {
     /// window. A view hosted in a test window does not show the cycle, only the app's own sheet does, so this keeps the
     /// view out of the sheet's source.
     func testTheEmptySheetDoesNotUseContentUnavailableView() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("Sources/app/SavedSignInsView.swift")
         let code = try String(contentsOf: url, encoding: .utf8)
             .split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")

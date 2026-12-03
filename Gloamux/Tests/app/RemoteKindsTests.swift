@@ -1,7 +1,7 @@
-import XCTest
+@testable import App
 import Darwin
 import Foundation
-@testable import App
+import XCTest
 
 @MainActor
 final class RemoteKindsTests: XCTestCase {
@@ -16,8 +16,10 @@ final class RemoteKindsTests: XCTestCase {
         let fake = folder.appendingPathComponent("mosh")
         try "#!/bin/sh\nprintf '%s\\n' \"$@\"\n".write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
-        XCTAssertEqual(try run("exec " + session.commandLine, path: folder.path + ":/usr/bin:/bin"),
-                       "--ssh=ssh -p 2222\n--\ndeploy@build.example\n")
+        XCTAssertEqual(
+            try run("exec " + session.commandLine, path: folder.path + ":/usr/bin:/bin"),
+            "--ssh=ssh -p 2222\n--\ndeploy@build.example\n"
+        )
         let plain = ContainerSession(tool: .mosh, target: "host", port: 22)
         XCTAssertNil(plain.port, "the default port is not stored")
         XCTAssertEqual(try run("exec " + plain.commandLine, path: folder.path + ":/usr/bin:/bin"), "--\nhost\n")
@@ -30,8 +32,12 @@ final class RemoteKindsTests: XCTestCase {
     }
 
     func testSerialSettingsAreValidated() {
-        XCTAssertNoThrow(try ContainerSession(tool: .serial, target: "/dev/cu.usbserial-1", baud: 115200, format: "8n1").validate())
-        XCTAssertEqual(ContainerSession(tool: .serial, target: "/dev/cu.usbserial-1", baud: 115200, format: "7e1").summary, "cu.usbserial-1 · 115200 7E1")
+        XCTAssertNoThrow(try ContainerSession(tool: .serial, target: "/dev/cu.usbserial-1", baud: 115200, format: "8n1")
+            .validate())
+        XCTAssertEqual(
+            ContainerSession(tool: .serial, target: "/dev/cu.usbserial-1", baud: 115200, format: "7e1").summary,
+            "cu.usbserial-1 · 115200 7E1"
+        )
         XCTAssertThrowsError(try ContainerSession(tool: .serial, target: "/etc/passwd").validate())
         XCTAssertThrowsError(try ContainerSession(tool: .serial, target: "/dev/cu.x/../disk0").validate())
         XCTAssertThrowsError(try ContainerSession(tool: .serial, target: "/dev/cu.x", baud: 12345).validate())
@@ -115,7 +121,11 @@ final class RemoteKindsTests: XCTestCase {
         XCTAssertEqual(tab.host, "192.0.2.11")
         XCTAssertEqual(tab.container, edited)
         // Edited through the CLI, which works on the same saved sessions.
-        _ = try await WorkspaceCommand.run(["sessions", "edit", id.uuidString, "192.0.2.12", "-", "5902"], model: model, live: true)
+        _ = try await WorkspaceCommand.run(
+            ["sessions", "edit", id.uuidString, "192.0.2.12", "-", "5902"],
+            model: model,
+            live: true
+        )
         XCTAssertEqual(desktop.profile.effectivePort, 5902)
         XCTAssertEqual(desktop.profile.target, "192.0.2.12")
         XCTAssertEqual(tab.port, "5902")
@@ -125,7 +135,11 @@ final class RemoteKindsTests: XCTestCase {
         let mask = RemoteDesktopPane.savedMask
         XCTAssertEqual(mask.count, 8)
         XCTAssertEqual(RemoteDesktopPane.withoutSavedMask(mask), mask, "Untouched, the dots stand for the saved password")
-        XCTAssertEqual(RemoteDesktopPane.withoutSavedMask(String(mask.dropLast())), "", "Deleting a dot clears the saved password")
+        XCTAssertEqual(
+            RemoteDesktopPane.withoutSavedMask(String(mask.dropLast())),
+            "",
+            "Deleting a dot clears the saved password"
+        )
         XCTAssertEqual(RemoteDesktopPane.withoutSavedMask(mask + "n3w"), "n3w", "Typing replaces it")
         XCTAssertEqual(RemoteDesktopPane.withoutSavedMask("typed"), "typed")
     }
@@ -162,26 +176,41 @@ final class RemoteKindsTests: XCTestCase {
         Darwin.close(device)
         defer { Darwin.close(controller) }
         let received = LockedBytes()
-        let port = try SerialPort(path: path, settings: .init(baud: 115200, format: "8N1", flow: .none)) { received.append(Array($0)) }
+        let port = try SerialPort(path: path, settings: .init(baud: 115200, format: "8N1", flow: .none)) {
+            received.append(Array($0))
+        }
         defer { port.close() }
-        var options = termios(); tcgetattr(controller, &options); cfmakeraw(&options); tcsetattr(controller, TCSANOW, &options)
+        var options = termios()
+        tcgetattr(controller, &options)
+        cfmakeraw(&options)
+        tcsetattr(controller, TCSANOW, &options)
         _ = Array("hello\r\n".utf8).withUnsafeBytes { Darwin.write(controller, $0.baseAddress, $0.count) }
         for _ in 0..<200 where received.bytes.count < 7 { try await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertEqual(received.bytes, Array("hello\r\n".utf8), "raw mode passes bytes through unchanged")
         port.send([0x41, 0x0D, 0xFF])
         var buffer = [UInt8](repeating: 0, count: 16), total: [UInt8] = []
-        let flags = fcntl(controller, F_GETFL); _ = fcntl(controller, F_SETFL, flags | O_NONBLOCK)
+        let flags = fcntl(controller, F_GETFL)
+        _ = fcntl(controller, F_SETFL, flags | O_NONBLOCK)
         for _ in 0..<200 where total.count < 3 {
             let count = Darwin.read(controller, &buffer, buffer.count)
-            if count > 0 { total += buffer.prefix(count) } else { try await Task.sleep(nanoseconds: 10_000_000) }
+            if count > 0 {
+                total += buffer.prefix(count)
+            } else {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
         }
         XCTAssertEqual(total, [0x41, 0x0D, 0xFF])
         XCTAssertThrowsError(try SerialPort(path: "/dev/cu.gloamux-missing", settings: .init()) { _ in })
     }
 
     func testTelnetAndSerialTabsDoNotStartAShell() throws {
-        let model = try WorkspaceModel(storage: FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-kinds-\(UUID().uuidString)"))
-        let tab = model.addLocalTab(launch: nil, title: "Console", container: ContainerSession(tool: .serial, target: "/dev/cu.gloamux-missing"))
+        let model = try WorkspaceModel(storage: FileManager.default.temporaryDirectory
+            .appendingPathComponent("gloamux-kinds-\(UUID().uuidString)"))
+        let tab = model.addLocalTab(
+            launch: nil,
+            title: "Console",
+            container: ContainerSession(tool: .serial, target: "/dev/cu.gloamux-missing")
+        )
         XCTAssertNil(tab.localShell)
         XCTAssertFalse(tab.terminalReady)
         XCTAssertEqual(tab.status, "Connection failed")
@@ -194,8 +223,10 @@ final class RemoteKindsTests: XCTestCase {
         process.arguments = ["-c", command]
         process.environment = ["PATH": path, "HOME": NSHomeDirectory()]
         let pipe = Pipe()
-        process.standardOutput = pipe; process.standardError = pipe
-        try process.run(); process.waitUntilExit()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        process.waitUntilExit()
         return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     }
 }
@@ -203,6 +234,11 @@ final class RemoteKindsTests: XCTestCase {
 private final class LockedBytes: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [UInt8] = []
-    var bytes: [UInt8] { lock.withLock { storage } }
-    func append(_ new: [UInt8]) { lock.withLock { storage += new } }
+    var bytes: [UInt8] {
+        lock.withLock { storage }
+    }
+
+    func append(_ new: [UInt8]) {
+        lock.withLock { storage += new }
+    }
 }

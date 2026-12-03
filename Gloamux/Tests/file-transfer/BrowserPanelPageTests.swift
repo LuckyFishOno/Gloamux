@@ -1,11 +1,12 @@
+@testable import App
 import Foundation
 import NIOCore
 import NIOPosix
 import XCTest
-@testable import App
 
 /// A page in the browser panel loads a real page and reports what a browser shows: its title, address, and history.
-@MainActor final class BrowserPanelPageTests: XCTestCase {
+@MainActor
+final class BrowserPanelPageTests: XCTestCase {
     /// Answers every request with a small page whose title is its path, and notes the User-Agent it was sent.
     private final class TinyPage: ChannelInboundHandler, @unchecked Sendable {
         typealias InboundIn = ByteBuffer
@@ -20,19 +21,27 @@ import XCTest
             guard request.contains("\r\n\r\n") else { return }
             let lines = request.split(separator: "\r\n")
             let path = lines.first?.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
-            let agent = lines.first { $0.lowercased().hasPrefix("user-agent:") }.map { String($0.dropFirst(11)).trimmingCharacters(in: .whitespaces) } ?? ""
-            Self.lock.lock(); Self.agents.append(agent); Self.lock.unlock()
+            let agent = lines.first { $0.lowercased().hasPrefix("user-agent:") }
+                .map { String($0.dropFirst(11)).trimmingCharacters(in: .whitespaces) } ?? ""
+            Self.lock.lock()
+            Self.agents.append(agent)
+            Self.lock.unlock()
             // Pages under /private need HTTP Basic sign-in as admin.
             let signedIn = lines.contains { $0.lowercased().hasPrefix("authorization: basic ") }
             let response: String
             if path.hasPrefix("/private"), !signedIn {
                 let body = "sign in"
-                response = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Gloamux test\"\r\nContent-Type: text/plain\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body
+                response =
+                    "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Gloamux test\"\r\nContent-Type: text/plain\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" +
+                    body
             } else {
                 let body = "<!doctype html><html><head><title>Page \(path)</title></head><body><a href=\"/next\">next</a></body></html>"
-                response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body
+                response =
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" +
+                    body
             }
-            context.writeAndFlush(wrapOutboundOut(context.channel.allocator.buffer(string: response))).whenComplete { _ in context.close(promise: nil) }
+            context.writeAndFlush(wrapOutboundOut(context.channel.allocator.buffer(string: response)))
+                .whenComplete { _ in context.close(promise: nil) }
         }
     }
 
@@ -78,7 +87,9 @@ import XCTest
     func testAPageLoadsWithSafarisUserAgentAndGoesBack() async throws {
         let (server, port) = try await startServer()
         defer { server.close(promise: nil) }
-        TinyPage.lock.lock(); TinyPage.agents = []; TinyPage.lock.unlock()
+        TinyPage.lock.lock()
+        TinyPage.agents = []
+        TinyPage.lock.unlock()
 
         let browser = BrowserPanel()
         let page = browser.newPage(URL(string: "http://127.0.0.1:\(port)/first"))
@@ -87,7 +98,10 @@ import XCTest
         XCTAssertEqual(page.tabTitle, "Page /first")
         XCTAssertEqual(page.url?.absoluteString, "http://127.0.0.1:\(port)/first")
         XCTAssertNil(page.error)
-        let agents = { TinyPage.lock.lock(); defer { TinyPage.lock.unlock() }; return TinyPage.agents }()
+        let agents = { TinyPage.lock.lock()
+            defer { TinyPage.lock.unlock() }
+            return TinyPage.agents
+        }()
         XCTAssertTrue(agents.first?.hasSuffix(WebPageSession.userAgentSuffix) == true, "\(agents)")
 
         XCTAssertTrue(page.go("127.0.0.1:\(port)/second"))

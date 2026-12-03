@@ -37,7 +37,9 @@ struct QuickCommandPanel: View {
             }
 
             Label {
-                Text(tab.canReceiveQuickCommands(in: model.layout) ? model.quickCommandDestination(for: tab) : T("Select an open terminal to use a command."))
+                Text(tab.canReceiveQuickCommands(in: model.layout)
+                    ? model.quickCommandDestination(for: tab)
+                    : T("Select an open terminal to use a command."))
                     .lineLimit(2)
             } icon: {
                 Image(systemName: "terminal")
@@ -87,7 +89,9 @@ struct QuickCommandPanel: View {
                 .help(command.text)
             HStack(spacing: 6) {
                 Button(T("Insert")) {
-                    if let request = model.prepareQuickCommand(command, for: tab) { send(request, run: false) }
+                    if let request = model.prepareQuickCommand(command, for: tab) {
+                        send(request, run: false)
+                    }
                 }
                 .help(T("Insert the command without pressing Return."))
                 .accessibilityIdentifier("quickCommandInsert")
@@ -116,7 +120,12 @@ struct QuickCommandPanel: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(minHeight: 56, idealHeight: 76, maxHeight: 120)
-            DialogActions(cancel: { confirmation = nil }, title: T("Run command"), returnConfirms: false, identifier: "quickCommandConfirmRun") {
+            DialogActions(
+                cancel: { confirmation = nil },
+                title: T("Run command"),
+                returnConfirms: false,
+                identifier: "quickCommandConfirmRun"
+            ) {
                 approvedRun = request
                 confirmation = nil
             }
@@ -164,8 +173,13 @@ private struct QuickCommandEditor: View {
                 .accessibilityIdentifier("quickCommandText")
             Text(T(error ?? "Use one line. Saved commands are stored locally as plain text."))
                 .appFont(.callout).foregroundStyle(error == nil ? Color.secondary : .red)
-            DialogActions(cancel: { dismiss() }, title: T("Save"), returnConfirms: false, identifier: "quickCommandSave",
-                          confirm: { commit { try store.save(QuickCommand(id: id, name: name, text: text)) } }) {
+            DialogActions(
+                cancel: { dismiss() },
+                title: T("Save"),
+                returnConfirms: false,
+                identifier: "quickCommandSave",
+                confirm: { commit { try store.save(QuickCommand(id: id, name: name, text: text)) } }
+            ) {
                 if editing {
                     Button(T("Delete"), role: .destructive) { confirmsDeletion = true }
                 }
@@ -183,7 +197,8 @@ private struct QuickCommandEditor: View {
     }
 
     private func commit(_ action: () throws -> Void) {
-        do { try action(); dismiss() }
-        catch { self.error = error.localizedDescription }
+        do { try action()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }

@@ -7,8 +7,14 @@ extension WorkspaceCommand {
 
     /// `videos start [--window N] [--yes] | stop [--window N] | status | list | export FILE PATH | remove FILE | forget FILE | clear`.
     /// Window numbers are those of `gloamux tabs list`; without `--window`, the front workspace window.
-    @MainActor static func videos(_ action: String, _ args: [String], _ model: WorkspaceModel, live: Bool,
-                                  _ windows: [WorkspaceModel]) async throws -> Any {
+    @MainActor
+    static func videos(
+        _ action: String,
+        _ args: [String],
+        _ model: WorkspaceModel,
+        live: Bool,
+        _ windows: [WorkspaceModel]
+    ) async throws -> Any {
         switch action {
         case "start":
             try requireLive(live, model)
@@ -29,8 +35,14 @@ extension WorkspaceCommand {
             defer { owner.objectWillChange.send() }
             try await owner.videos.start(window: window)
             let settings = VideoSettings.current
-            return ["window": number, "status": "recording", "format": settings.format.rawValue, "folder": settings.folder.path,
-                    "quality": settings.quality.rawValue, "framesPerSecond": Int(settings.framesPerSecond)] as [String: Any]
+            return [
+                "window": number,
+                "status": "recording",
+                "format": settings.format.rawValue,
+                "folder": settings.folder.path,
+                "quality": settings.quality.rawValue,
+                "framesPerSecond": Int(settings.framesPerSecond),
+            ] as [String: Any]
         case "stop":
             try requireLive(live, model)
             let (number, owner, _) = try videoWindow(args, model, windows, allowsYes: false)
@@ -45,8 +57,12 @@ extension WorkspaceCommand {
             try count(args, 0...0)
             return windows.enumerated().map { index, owner -> [String: Any] in
                 guard let recorder = owner.videos.active else { return ["window": index + 1, "recording": false] }
-                return ["window": index + 1, "recording": true, "paused": recorder.paused,
-                        "seconds": (recorder.elapsed * 10).rounded() / 10]
+                return [
+                    "window": index + 1,
+                    "recording": true,
+                    "paused": recorder.paused,
+                    "seconds": (recorder.elapsed * 10).rounded() / 10,
+                ]
             }
         case "list":
             try count(args, 0...0)
@@ -55,20 +71,30 @@ extension WorkspaceCommand {
             await store.loadDurations()
             let dates = ISO8601DateFormatter()
             return store.saved.map { video -> [String: Any] in
-                var info: [String: Any] = ["file": video.url.lastPathComponent, "path": video.url.path, "title": video.title,
-                                           "date": dates.string(from: video.date),
-                                           "format": video.url.pathExtension.lowercased(), "bytes": video.size,
-                                           "exists": video.exists]
-                if let duration = video.duration { info["seconds"] = (duration * 10).rounded() / 10 }
+                var info: [String: Any] = [
+                    "file": video.url.lastPathComponent,
+                    "path": video.url.path,
+                    "title": video.title,
+                    "date": dates.string(from: video.date),
+                    "format": video.url.pathExtension.lowercased(),
+                    "bytes": video.size,
+                    "exists": video.exists,
+                ]
+                if let duration = video.duration {
+                    info["seconds"] = (duration * 10).rounded() / 10
+                }
                 return info
             }
         case "export":
             try count(args, 2...2)
             let source = try savedVideo(args[0], model)
-            guard source.exists else { throw WorkspaceError.invalid("\(source.url.path) no longer exists. Run gloamux videos forget \(args[0]).") }
+            guard source.exists
+            else { throw WorkspaceError.invalid("\(source.url.path) no longer exists. Run gloamux videos forget \(args[0]).")
+            }
             guard args[1].hasPrefix("/") else { throw Usage("Use an absolute path for the video file.") }
             let url = URL(fileURLWithPath: args[1])
-            guard !FileManager.default.fileExists(atPath: url.path) else { throw WorkspaceError.invalid("\(url.path) already exists.") }
+            guard !FileManager.default.fileExists(atPath: url.path)
+            else { throw WorkspaceError.invalid("\(url.path) already exists.") }
             try FileManager.default.copyItem(at: source.url, to: url)
             return ["path": url.path]
         case "remove":
@@ -92,14 +118,22 @@ extension WorkspaceCommand {
     }
 
     /// The window `--window N` names, or the front one, and whether `--yes` was given.
-    @MainActor private static func videoWindow(_ args: [String], _ model: WorkspaceModel, _ windows: [WorkspaceModel],
-                                               allowsYes: Bool) throws -> (Int, WorkspaceModel, Bool) {
+    @MainActor
+    private static func videoWindow(
+        _ args: [String],
+        _ model: WorkspaceModel,
+        _ windows: [WorkspaceModel],
+        allowsYes: Bool
+    ) throws -> (Int, WorkspaceModel, Bool) {
         var number = 1, yes = false, rest = args[...]
         while let flag = rest.popFirst() {
             switch flag {
             case "--yes" where allowsYes: yes = true
             case "--window":
-                guard let value = rest.popFirst(), let parsed = Int(value), parsed >= 1 else { throw Usage("Give a window number after --window.") }
+                guard
+                    let value = rest.popFirst(), let parsed = Int(value),
+                    parsed >= 1
+                else { throw Usage("Give a window number after --window.") }
                 number = parsed
             default: throw Usage("Unknown option \(flag).")
             }
@@ -111,7 +145,8 @@ extension WorkspaceCommand {
         return (number, open[number - 1], yes)
     }
 
-    @MainActor private static func savedVideo(_ name: String, _ model: WorkspaceModel) throws -> VideoRecordings.Video {
+    @MainActor
+    private static func savedVideo(_ name: String, _ model: WorkspaceModel) throws -> VideoRecordings.Video {
         model.videos.reload()
         guard let found = model.videos.saved.first(where: { $0.url.lastPathComponent == name || $0.url.path == name }) else {
             throw WorkspaceError.invalid("No video named \(name). Run gloamux videos list.")

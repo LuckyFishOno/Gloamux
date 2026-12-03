@@ -1,3 +1,6 @@
+import CryptoKit
+import Foundation
+
 // The "master-password" feature. contractSha256 pins the declared interface below; the self-test reports
 // contract-mismatch when it changes.
 // Declared interface:
@@ -10,8 +13,6 @@
 //   errors:
 //     Typed wrong-password errors
 import GloamuxShared
-import Foundation
-import CryptoKit
 
 // The macOS credential vault: enable, set, change, or remove a master password of 6-50 characters.
 // Every saved session password is encrypted under it, and there is no recovery if it is forgotten.
@@ -80,11 +81,19 @@ public final class MasterVault {
     private static let verifierToken = Array("gloamux-master-vault/v1".utf8)
 
     private let file: VaultFile
-    private let key: SymmetricKey?   // non-nil only while unlocked
-    public var isLocked: Bool { key == nil }
-    public var identifiers: [String] { file.entries.keys.sorted() }
+    private let key: SymmetricKey? // non-nil only while unlocked
+    public var isLocked: Bool {
+        key == nil
+    }
 
-    private init(file: VaultFile, key: SymmetricKey?) { self.file = file; self.key = key }
+    public var identifiers: [String] {
+        file.entries.keys.sorted()
+    }
+
+    private init(file: VaultFile, key: SymmetricKey?) {
+        self.file = file
+        self.key = key
+    }
 
     /// Creates a new, unlocked vault with no entries.
     public static func create(password: String, iterations: Int = defaultIterations) throws -> MasterVault {
@@ -93,29 +102,42 @@ public final class MasterVault {
         for i in salt.indices { salt[i] = UInt8.random(in: .min ... .max) }
         let key = SymmetricKey(data: PBKDF2.deriveKey(password: Array(password.utf8), salt: salt, iterations: iterations))
         let sealed = try AES.GCM.seal(verifierToken, using: key)
-        let file = VaultFile(iterations: iterations, saltBase64: Data(salt).base64EncodedString(),
-                             verifierBase64: sealed.combined!.base64EncodedString(), entries: [:])
+        let file = VaultFile(
+            iterations: iterations,
+            saltBase64: Data(salt).base64EncodedString(),
+            verifierBase64: sealed.combined!.base64EncodedString(),
+            entries: [:]
+        )
         return MasterVault(file: file, key: key)
     }
 
     /// Loads a serialized vault in the locked state.
     public static func load(_ data: Data) throws -> MasterVault {
-        guard let file = try? JSONDecoder().decode(VaultFile.self, from: data) else { throw VaultError.corruptVault("not a vault file") }
+        guard let file = try? JSONDecoder().decode(VaultFile.self, from: data)
+        else { throw VaultError.corruptVault("not a vault file") }
         guard file.version == 1 else { throw VaultError.corruptVault("unsupported version \(file.version)") }
         guard (1...2_000_000).contains(file.iterations) else { throw VaultError.corruptVault("invalid PBKDF2 iteration count") }
-        guard Data(base64Encoded: file.saltBase64) != nil, Data(base64Encoded: file.verifierBase64) != nil else { throw VaultError.corruptVault("bad base64") }
+        guard
+            Data(base64Encoded: file.saltBase64) != nil,
+            Data(base64Encoded: file.verifierBase64) != nil
+        else { throw VaultError.corruptVault("bad base64") }
         return MasterVault(file: file, key: nil)
     }
 
     public func serialized() throws -> Data {
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(file)
     }
 
     /// Returns an unlocked copy, or throws wrongPassword. Constant work regardless of outcome (PBKDF2 then one GCM open).
     public func unlocked(password: String) throws -> MasterVault {
         guard let salt = Data(base64Encoded: file.saltBase64) else { throw VaultError.corruptVault("bad base64") }
-        return try unlocked(vaultKey: Data(PBKDF2.deriveKey(password: Array(password.utf8), salt: Array(salt), iterations: file.iterations)))
+        return try unlocked(vaultKey: Data(PBKDF2.deriveKey(
+            password: Array(password.utf8),
+            salt: Array(salt),
+            iterations: file.iterations
+        )))
     }
 
     /// Only pass this key to protected platform storage. The master password is never exported.
@@ -135,16 +157,24 @@ public final class MasterVault {
         return MasterVault(file: file, key: key)
     }
 
-    public func locked() -> MasterVault { MasterVault(file: file, key: nil) }
+    public func locked() -> MasterVault {
+        MasterVault(file: file, key: nil)
+    }
 
-    private func requireKey() throws -> SymmetricKey { guard let key else { throw VaultError.locked }; return key }
+    private func requireKey() throws -> SymmetricKey {
+        guard let key else { throw VaultError.locked }
+        return key
+    }
 
     /// Stores (or, with overwrite, replaces) a secret. Returns a new vault; the receiver is unchanged.
     public func storing(id: String, secret: String, overwrite: Bool = false) throws -> MasterVault {
         let key = try requireKey()
-        if file.entries[id] != nil && !overwrite { throw VaultError.alreadyExists(id) }
+        if file.entries[id] != nil && !overwrite {
+            throw VaultError.alreadyExists(id)
+        }
         let sealed = try AES.GCM.seal(Array(secret.utf8), using: key)
-        var next = file; next.entries[id] = sealed.combined!.base64EncodedString()
+        var next = file
+        next.entries[id] = sealed.combined!.base64EncodedString()
         return MasterVault(file: next, key: key)
     }
 
@@ -160,7 +190,8 @@ public final class MasterVault {
     public func removing(id: String) throws -> MasterVault {
         _ = try requireKey()
         guard file.entries[id] != nil else { throw VaultError.notFound(id) }
-        var next = file; next.entries[id] = nil
+        var next = file
+        next.entries[id] = nil
         return MasterVault(file: next, key: key)
     }
 
@@ -170,7 +201,7 @@ public final class MasterVault {
         try MasterPasswordPolicy.validate(newPassword)
         var fresh = try MasterVault.create(password: newPassword, iterations: iterations)
         for id in identifiers {
-            let secret = try retrieve(id: id)   // decrypt with current key
+            let secret = try retrieve(id: id) // decrypt with current key
             fresh = try fresh.storing(id: id, secret: secret)
         }
         _ = key
@@ -178,7 +209,10 @@ public final class MasterVault {
     }
 
     /// Removing the master password discards the encrypted session passwords, which cannot be recovered.
-    public static func removedVault() -> VaultRemoval { VaultRemoval() }
+    public static func removedVault() -> VaultRemoval {
+        VaultRemoval()
+    }
+
     public struct VaultRemoval: Equatable { public let discardedSecrets = true }
 }
 
@@ -191,20 +225,31 @@ public enum MasterPasswordFeature: GloamuxFeature {
 
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
         if request.payload.isEmpty {
-            return FeatureResponse(payload: #"{"ready":true,"minLength":6,"maxLength":50,"kdf":"PBKDF2-HMAC-SHA256","cipher":"AES-GCM"}"#)
+            return FeatureResponse(
+                payload: #"{"ready":true,"minLength":6,"maxLength":50,"kdf":"PBKDF2-HMAC-SHA256","cipher":"AES-GCM"}"#
+            )
         }
-        guard let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any], let op = obj["op"] as? String else {
+        guard
+            let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any],
+            let op = obj["op"] as? String
+        else {
             throw FeatureError.failed(id, "expected JSON {op, ...}")
         }
         func vaultIn() throws -> MasterVault {
-            guard let b64 = obj["vault"] as? String, let data = Data(base64Encoded: b64) else { throw FeatureError.failed(id, "missing vault") }
+            guard let b64 = obj["vault"] as? String, let data = Data(base64Encoded: b64) else { throw FeatureError.failed(
+                id,
+                "missing vault"
+            ) }
             return try MasterVault.load(data)
         }
         func out(_ vault: MasterVault, _ extra: [String: Any] = [:]) throws -> FeatureResponse {
             var o = extra
             o["vault"] = try vault.serialized().base64EncodedString()
             o["ids"] = vault.identifiers
-            return FeatureResponse(payload: String(decoding: try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]), as: UTF8.self))
+            return FeatureResponse(payload: String(
+                decoding: try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]),
+                as: UTF8.self
+            ))
         }
         do {
             switch op {
@@ -212,7 +257,11 @@ public enum MasterPasswordFeature: GloamuxFeature {
                 return try out(try MasterVault.create(password: obj["password"] as? String ?? ""))
             case "store":
                 let v = try vaultIn().unlocked(password: obj["password"] as? String ?? "")
-                return try out(try v.storing(id: obj["id"] as? String ?? "", secret: obj["secret"] as? String ?? "", overwrite: (obj["overwrite"] as? Bool) ?? false))
+                return try out(try v.storing(
+                    id: obj["id"] as? String ?? "",
+                    secret: obj["secret"] as? String ?? "",
+                    overwrite: (obj["overwrite"] as? Bool) ?? false
+                ))
             case "retrieve":
                 let v = try vaultIn().unlocked(password: obj["password"] as? String ?? "")
                 return try out(v, ["secret": try v.retrieve(id: obj["id"] as? String ?? "")])

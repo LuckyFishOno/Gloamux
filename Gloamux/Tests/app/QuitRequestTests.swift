@@ -1,6 +1,6 @@
+@testable import App
 import AppKit
 import XCTest
-@testable import App
 
 final class QuitRequestTests: XCTestCase {
     private let quit = (AEEventClass(kCoreEventClass), AEEventID(kAEQuitApplication))
@@ -11,8 +11,10 @@ final class QuitRequestTests: XCTestCase {
 
     func testOtherQuitsStillQuit() {
         for sender in ["Dock", "loginwindow", "osascript", "Shortcuts", "linkd-helper", nil] {
-            XCTAssertFalse(QuitRequest.refuses(eventClass: quit.0, eventID: quit.1, senderName: sender, workspaceIsOpen: true),
-                           "\(sender ?? "unknown sender")")
+            XCTAssertFalse(
+                QuitRequest.refuses(eventClass: quit.0, eventID: quit.1, senderName: sender, workspaceIsOpen: true),
+                "\(sender ?? "unknown sender")"
+            )
         }
     }
 
@@ -21,11 +23,16 @@ final class QuitRequestTests: XCTestCase {
     }
 
     func testOnlyTheQuitEventIsConsidered() {
-        XCTAssertFalse(QuitRequest.refuses(eventClass: quit.0, eventID: AEEventID(kAEReopenApplication),
-                                           senderName: "linkd", workspaceIsOpen: true))
+        XCTAssertFalse(QuitRequest.refuses(
+            eventClass: quit.0,
+            eventID: AEEventID(kAEReopenApplication),
+            senderName: "linkd",
+            workspaceIsOpen: true
+        ))
     }
 
-    @MainActor func testWithNoAppleEventBeingHandledNothingIsRefused() {
+    @MainActor
+    func testWithNoAppleEventBeingHandledNothingIsRefused() {
         XCTAssertFalse(QuitRequest.refusesCurrentEvent(workspaceIsOpen: true))
     }
 

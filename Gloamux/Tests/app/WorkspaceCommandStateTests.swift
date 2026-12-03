@@ -1,9 +1,10 @@
-import XCTest
+@testable import App
 import Combine
 import Foundation
-@testable import App
+import XCTest
 
-@MainActor final class WorkspaceCommandStateTests: XCTestCase {
+@MainActor
+final class WorkspaceCommandStateTests: XCTestCase {
     private func model() throws -> WorkspaceModel {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-menu-state-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -12,7 +13,9 @@ import Foundation
     }
 
     /// The snapshot is taken on the next turn of the run loop, after the change.
-    private func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    private func settle() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
 
     func testMenusRebuildOnlyWhenWhatTheyShowChanges() throws {
         let model = try model()

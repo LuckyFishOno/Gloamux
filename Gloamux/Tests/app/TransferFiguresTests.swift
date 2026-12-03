@@ -1,5 +1,5 @@
-import XCTest
 @testable import App
+import XCTest
 
 final class TransferFiguresTests: XCTestCase {
     func testPercentTimeAndSizeLeft() {
@@ -7,7 +7,14 @@ final class TransferFiguresTests: XCTestCase {
         let line = TransferFigures.line(done: 25_000_000, total: 100_000_000, elapsed: 10, unknown: false)
         XCTAssertTrue(line.hasPrefix("25% · "), line)
         XCTAssertTrue(line.contains(String(format: T("%@ left"), TransferFigures.duration(30))), line)
-        XCTAssertTrue(line.contains(String(format: T("%@ of %@ left"), TransferFigures.bytes(75_000_000), TransferFigures.bytes(100_000_000))), line)
+        XCTAssertTrue(
+            line.contains(String(
+                format: T("%@ of %@ left"),
+                TransferFigures.bytes(75_000_000),
+                TransferFigures.bytes(100_000_000)
+            )),
+            line
+        )
     }
 
     func testNoTimeUntilThereIsASpeed() {

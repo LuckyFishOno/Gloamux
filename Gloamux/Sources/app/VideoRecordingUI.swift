@@ -9,8 +9,12 @@ extension WorkspaceModel {
             return
         }
         guard let window = workspaceWindow else { return }
-        guard VideoRecordings.acknowledged else { confirmWindowVideo(window); return }
-        guard VideoRecordings.hasPermission else { askForScreenRecording(window); return }
+        guard VideoRecordings.acknowledged else { confirmWindowVideo(window)
+            return
+        }
+        guard VideoRecordings.hasPermission else { askForScreenRecording(window)
+            return
+        }
         Task { await startWindowVideo(window) }
     }
 
@@ -40,7 +44,11 @@ extension WorkspaceModel {
     private func askForScreenRecording(_ window: NSWindow) {
         let alert = NSAlert()
         alert.messageText = T("Allow screen recording")
-        alert.informativeText = T("macOS asks before an app records a window. Turn on Gloamux in System Settings › Privacy & Security › Screen & System Audio Recording, then record again. macOS may ask you to reopen Gloamux.")
+        alert
+            .informativeText =
+            T(
+                "macOS asks before an app records a window. Turn on Gloamux in System Settings › Privacy & Security › Screen & System Audio Recording, then record again. macOS may ask you to reopen Gloamux."
+            )
         alert.addButton(withTitle: T("Open System Settings"))
         alert.addButton(withTitle: T("Cancel"))
         alert.beginSheetModal(for: window) { response in
@@ -63,12 +71,18 @@ extension WorkspaceModel {
         objectWillChange.send()
         switch result {
         case .saved(let url):
-            if reason != .quit, reason != .windowClosed { recordingSaved = url }
-            if let notice = reason.notice { error = notice }
+            if reason != .quit, reason != .windowClosed {
+                recordingSaved = url
+            }
+            if let notice = reason.notice {
+                error = notice
+            }
         case .failed(let message):
             error = message
         case .nothingRecorded:
-            if let notice = reason.notice { error = notice }
+            if let notice = reason.notice {
+                error = notice
+            }
         }
     }
 }
@@ -101,10 +115,12 @@ private struct RecordingVideoButton: View {
                 Text(VideoRecordButton.clock(recorder.elapsed)).monospacedDigit()
             }
         }
-        .help(T(recorder.paused ? "Video paused while a sheet is open or the window is in the Dock. Click to stop." : "Recording this window. Click to stop."))
-        .accessibilityLabel(T("Stop window video"))
-        .accessibilityValue(VideoRecordButton.clock(recorder.elapsed))
-        .accessibilityIdentifier("videoRecordButton")
+        .help(T(recorder.paused
+                ? "Video paused while a sheet is open or the window is in the Dock. Click to stop."
+                : "Recording this window. Click to stop."))
+            .accessibilityLabel(T("Stop window video"))
+            .accessibilityValue(VideoRecordButton.clock(recorder.elapsed))
+            .accessibilityIdentifier("videoRecordButton")
     }
 }
 

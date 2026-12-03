@@ -1,5 +1,5 @@
-import GloamuxShared
 import Foundation
+import GloamuxShared
 
 // The desktop shell is independently implemented; readiness is not proof of an original App clone.
 public enum AppFeature: GloamuxFeature {
@@ -9,8 +9,13 @@ public enum AppFeature: GloamuxFeature {
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
         if !request.payload.isEmpty {
             let object = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: String]
-            guard object?["op"] == "describe" else { throw FeatureError.failed(id, "Use the desktop App for user actions, or {op:describe} for readiness.") }
+            guard object?["op"] == "describe" else { throw FeatureError.failed(
+                id,
+                "Use the desktop App for user actions, or {op:describe} for readiness."
+            ) }
         }
-        return FeatureResponse(payload: #"{"ready":true,"interface":"native-macos","tabs":true,"sessionTree":"persistent-native-catalog","hostTrust":"explicit-pinned-key","credentials":"optional-encrypted-vault","console":"interactive-ssh-pty","fileTransfer":"sftp-v3","scope":"desktop-integration-readiness-not-original-equivalence"}"#)
+        return FeatureResponse(
+            payload: #"{"ready":true,"interface":"native-macos","tabs":true,"sessionTree":"persistent-native-catalog","hostTrust":"explicit-pinned-key","credentials":"optional-encrypted-vault","console":"interactive-ssh-pty","fileTransfer":"sftp-v3","scope":"desktop-integration-readiness-not-original-equivalence"}"#
+        )
     }
 }

@@ -28,9 +28,9 @@ struct SavedSignInsView: View {
             HStack {
                 Label(T("Saved passwords"), systemImage: "key.viewfinder").appFont(.title2.weight(.semibold))
                 InfoButton(T(model.savesWithoutUnlock
-                             ? "Passwords that signed in are remembered on this Mac. Vault entries are copies you put in the password vault; they need the vault unlocked."
-                             : "Passwords in the password vault. Unlock the vault to show or delete them.")
-                           + "\n\n" + T("Copied passwords are cleared from the clipboard after 60 seconds."))
+                        ? "Passwords that signed in are remembered on this Mac. Vault entries are copies you put in the password vault; they need the vault unlocked."
+                        : "Passwords in the password vault. Unlock the vault to show or delete them.")
+                    + "\n\n" + T("Copied passwords are cleared from the clipboard after 60 seconds."))
                 Spacer()
                 TextField(T("Search"), text: $filter).textFieldStyle(.roundedBorder).frame(width: 180)
             }
@@ -53,13 +53,21 @@ struct SavedSignInsView: View {
         .frame(width: 640, height: 460)
         .task { await reload() }
         .onDisappear { revealed = [:] }
-        .confirmationDialog(T("Delete this saved password?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            presenting: removing) { item in
+        .confirmationDialog(
+            T("Delete this saved password?"),
+            isPresented: Binding(get: { removing != nil }, set: {
+                if !$0 {
+                    removing = nil
+                }
+            }),
+            presenting: removing
+        ) { item in
             Button(T("Delete"), role: .destructive) { Task { await remove(item) } }
             Button(T("Cancel"), role: .cancel) { removing = nil }
         } message: { item in
-            Text(T(item.place == .vault ? "Only the copy in the password vault is deleted."
-                   : "The next connection asks for it again, unless the password vault has a copy and is unlocked."))
+            Text(T(item.place == .vault
+                    ? "Only the copy in the password vault is deleted."
+                    : "The next connection asks for it again, unless the password vault has a copy and is unlocked."))
         }
     }
 
@@ -83,13 +91,16 @@ struct SavedSignInsView: View {
                 .foregroundStyle(.secondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.account).appFont(.body.monospaced()).lineLimit(1).truncationMode(.middle)
-                let subtitle = item.sessions.isEmpty ? (item.isPassphrase ? T("Key passphrase") : T("Password"))
+                let subtitle = item.sessions.isEmpty
+                    ? (item.isPassphrase ? T("Key passphrase") : T("Password"))
                     : item.sessions.joined(separator: ", ")
                 HStack(spacing: 6) {
-                    Label(T(item.place == .vault ? "Password vault" : "This Mac"),
-                          systemImage: item.place == .vault ? "lock.shield" : "laptopcomputer")
-                        .appFont(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(.quaternary, in: Capsule())
+                    Label(
+                        T(item.place == .vault ? "Password vault" : "This Mac"),
+                        systemImage: item.place == .vault ? "lock.shield" : "laptopcomputer"
+                    )
+                    .appFont(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(.quaternary, in: Capsule())
                     Text(verbatim: subtitle).appFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .help(item.detail ?? subtitle)
                 }
@@ -117,13 +128,20 @@ struct SavedSignInsView: View {
     }
 
     private func secret(_ item: SavedSignIn) async -> String? {
-        do { error = nil; return try await model.revealSignIn(item) }
-        catch VaultError.locked { self.error = "Unlock the password vault to see its entries."; return nil }
-        catch { self.error = message(for: error); return nil }
+        do { error = nil
+            return try await model.revealSignIn(item)
+        } catch VaultError.locked { self.error = "Unlock the password vault to see its entries."
+            return nil
+        } catch { self.error = message(for: error)
+            return nil
+        }
     }
 
     private func toggleReveal(_ item: SavedSignIn) async {
-        if revealed[item.id] != nil { revealed[item.id] = nil; return }
+        if revealed[item.id] != nil {
+            revealed[item.id] = nil
+            return
+        }
         revealed[item.id] = await secret(item)
     }
 
@@ -137,11 +155,15 @@ struct SavedSignInsView: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 60_000_000_000)
             // Clear only if nothing else was copied since.
-            if NSPasteboard.general.changeCount == change { NSPasteboard.general.clearContents() }
+            if NSPasteboard.general.changeCount == change {
+                NSPasteboard.general.clearContents()
+            }
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if copiedID == item.id { copiedID = nil }
+            if copiedID == item.id {
+                copiedID = nil
+            }
         }
     }
 

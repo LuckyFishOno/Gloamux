@@ -9,7 +9,8 @@ import Terminal
 /// rebuild the Terminal, View, Edit, File, and Window menus, which costs the main thread a frame or two each time and
 /// makes animations elsewhere in the app, such as an explanation popover opening, stutter. The snapshot is worked out
 /// again after a change and published only when something the menus show is different.
-@MainActor final class WorkspaceCommandState: ObservableObject {
+@MainActor
+final class WorkspaceCommandState: ObservableObject {
     struct Snapshot: Equatable {
         var hasSelection = false
         var workspaceLocked = false
@@ -36,9 +37,11 @@ import Terminal
         var hasCustomColors = false
         var encoding = TerminalEncoding.utf8
 
-        @MainActor init() {}
+        @MainActor
+        init() { }
 
-        @MainActor init(_ model: WorkspaceModel) {
+        @MainActor
+        init(_ model: WorkspaceModel) {
             let tab = model.selected
             hasSelection = tab != nil
             workspaceLocked = model.workspaceLocked
@@ -96,7 +99,9 @@ import Terminal
         guard let model else { return }
         watchSelectedTab()
         let next = Snapshot(model)
-        if next != snapshot { snapshot = next }
+        if next != snapshot {
+            snapshot = next
+        }
     }
 
     /// The focused tab's own changes (a shell becoming ready, a recording starting) also change the Terminal menu.

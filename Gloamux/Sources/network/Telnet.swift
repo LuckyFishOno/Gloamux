@@ -10,6 +10,7 @@ public struct TelnetProtocol: Sendable {
         public static let se: UInt8 = 240, sb: UInt8 = 250, will: UInt8 = 251, wont: UInt8 = 252, doOption: UInt8 = 253
         public static let dont: UInt8 = 254, iac: UInt8 = 255
     }
+
     public enum Option {
         public static let binary: UInt8 = 0, echo: UInt8 = 1, suppressGoAhead: UInt8 = 3, terminalType: UInt8 = 24
         public static let windowSize: UInt8 = 31
@@ -29,7 +30,9 @@ public struct TelnetProtocol: Sendable {
     public var columns: Int
 
     public init(terminalType: String = "XTERM-256COLOR", rows: Int = 24, columns: Int = 80) {
-        self.terminalType = terminalType; self.rows = rows; self.columns = columns
+        self.terminalType = terminalType
+        self.rows = rows
+        self.columns = columns
     }
 
     /// Splits bytes from the server into terminal data and the replies to send back.
@@ -39,23 +42,42 @@ public struct TelnetProtocol: Sendable {
         for byte in bytes {
             switch state {
             case .data:
-                if byte == Byte.iac { state = .command } else { data.append(byte) }
+                if byte == Byte.iac {
+                    state = .command
+                } else {
+                    data.append(byte)
+                }
             case .command:
                 switch byte {
-                case Byte.iac: data.append(Byte.iac); state = .data
-                case Byte.will, Byte.wont, Byte.doOption, Byte.dont: state = .option(byte)
-                case Byte.sb: subnegotiation = []; state = .subnegotiation
+                case Byte.iac: data.append(Byte.iac)
+                    state = .data
+                case Byte.will,
+                     Byte.wont,
+                     Byte.doOption,
+                     Byte.dont: state = .option(byte)
+                case Byte.sb: subnegotiation = []
+                    state = .subnegotiation
                 default: state = .data
                 }
             case .option(let verb):
                 replies += negotiate(verb, byte)
                 state = .data
             case .subnegotiation:
-                if byte == Byte.iac { state = .subnegotiationCommand }
-                else if subnegotiation.count < 512 { subnegotiation.append(byte) }
+                if byte == Byte.iac {
+                    state = .subnegotiationCommand
+                } else if subnegotiation.count < 512 {
+                    subnegotiation.append(byte)
+                }
             case .subnegotiationCommand:
-                if byte == Byte.se { replies += answerSubnegotiation(); state = .data }
-                else { if byte == Byte.iac, subnegotiation.count < 512 { subnegotiation.append(byte) }; state = .subnegotiation }
+                if byte == Byte.se {
+                    replies += answerSubnegotiation()
+                    state = .data
+                } else {
+                    if byte == Byte.iac, subnegotiation.count < 512 {
+                        subnegotiation.append(byte)
+                    }
+                    state = .subnegotiation
+                }
             }
         }
         return (data, replies)
@@ -88,7 +110,8 @@ public struct TelnetProtocol: Sendable {
 
     /// The window size, once the server has asked for it.
     public mutating func resize(rows: Int, columns: Int) -> [UInt8] {
-        self.rows = rows; self.columns = columns
+        self.rows = rows
+        self.columns = columns
         return local.contains(Option.windowSize) ? windowSizeReport() : []
     }
 
@@ -97,7 +120,9 @@ public struct TelnetProtocol: Sendable {
         var body: [UInt8] = []
         for value in [UInt8(width >> 8), UInt8(width & 0xFF), UInt8(height >> 8), UInt8(height & 0xFF)] {
             body.append(value)
-            if value == Byte.iac { body.append(Byte.iac) }
+            if value == Byte.iac {
+                body.append(Byte.iac)
+            }
         }
         return [Byte.iac, Byte.sb, Option.windowSize] + body + [Byte.iac, Byte.se]
     }
@@ -109,8 +134,11 @@ public struct TelnetProtocol: Sendable {
         let binary = local.contains(Option.binary)
         for (index, byte) in input.enumerated() {
             output.append(byte)
-            if byte == Byte.iac { output.append(Byte.iac) }
-            else if byte == 0x0D, !binary, index + 1 >= input.count || input[index + 1] != 0x0A { output.append(0) }
+            if byte == Byte.iac {
+                output.append(Byte.iac)
+            } else if byte == 0x0D, !binary, index + 1 >= input.count || input[index + 1] != 0x0A {
+                output.append(0)
+            }
         }
         return output
     }
@@ -121,14 +149,32 @@ public final class TelnetConnection: @unchecked Sendable {
     private let channel: Channel
     private let handler: TelnetHandler
 
-    private init(channel: Channel, handler: TelnetHandler) { self.channel = channel; self.handler = handler }
+    private init(channel: Channel, handler: TelnetHandler) {
+        self.channel = channel
+        self.handler = handler
+    }
 
     /// Connects directly or through a proxy. `output` gets terminal data; an empty array means the connection closed.
-    public static func connect(host: String, port: Int, proxy: ProxyConfiguration = .direct, terminalType: String,
-                               rows: Int, columns: Int, output: @escaping @Sendable ([UInt8]) -> Void) async throws -> TelnetConnection {
-        let channel = try await NetworkConnector.connect(host: host, port: port, proxy: proxy,
-                                                         group: MultiThreadedEventLoopGroup.singleton, connectTimeout: .seconds(15))
-        let handler = TelnetHandler(protocol: TelnetProtocol(terminalType: terminalType.uppercased(), rows: rows, columns: columns), output: output)
+    public static func connect(
+        host: String,
+        port: Int,
+        proxy: ProxyConfiguration = .direct,
+        terminalType: String,
+        rows: Int,
+        columns: Int,
+        output: @escaping @Sendable ([UInt8]) -> Void
+    ) async throws -> TelnetConnection {
+        let channel = try await NetworkConnector.connect(
+            host: host,
+            port: port,
+            proxy: proxy,
+            group: MultiThreadedEventLoopGroup.singleton,
+            connectTimeout: .seconds(15)
+        )
+        let handler = TelnetHandler(
+            protocol: TelnetProtocol(terminalType: terminalType.uppercased(), rows: rows, columns: columns),
+            output: output
+        )
         try await channel.pipeline.addHandler(handler).get()
         return TelnetConnection(channel: channel, handler: handler)
     }
@@ -143,7 +189,9 @@ public final class TelnetConnection: @unchecked Sendable {
         channel.eventLoop.execute { handler.resize(rows: rows, columns: columns, on: channel) }
     }
 
-    public func close() { channel.close(promise: nil) }
+    public func close() {
+        channel.close(promise: nil)
+    }
 }
 
 /// Confined to the channel's event loop.
@@ -152,17 +200,30 @@ private final class TelnetHandler: ChannelInboundHandler, @unchecked Sendable {
     private var telnet: TelnetProtocol
     private let output: @Sendable ([UInt8]) -> Void
 
-    init(protocol telnet: TelnetProtocol, output: @escaping @Sendable ([UInt8]) -> Void) { self.telnet = telnet; self.output = output }
+    init(protocol telnet: TelnetProtocol, output: @escaping @Sendable ([UInt8]) -> Void) {
+        self.telnet = telnet
+        self.output = output
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         let buffer = unwrapInboundIn(data)
         let (bytes, replies) = telnet.receive(Array(buffer.readableBytesView))
-        if !replies.isEmpty { context.writeAndFlush(NIOAny(context.channel.allocator.buffer(bytes: replies)), promise: nil) }
-        if !bytes.isEmpty { output(bytes) }
+        if !replies.isEmpty {
+            context.writeAndFlush(NIOAny(context.channel.allocator.buffer(bytes: replies)), promise: nil)
+        }
+        if !bytes.isEmpty {
+            output(bytes)
+        }
     }
 
-    func channelInactive(context: ChannelHandlerContext) { output([]); context.fireChannelInactive() }
-    func errorCaught(context: ChannelHandlerContext, error: Error) { context.close(promise: nil) }
+    func channelInactive(context: ChannelHandlerContext) {
+        output([])
+        context.fireChannelInactive()
+    }
+
+    func errorCaught(context: ChannelHandlerContext, error: Error) {
+        context.close(promise: nil)
+    }
 
     func send(_ bytes: [UInt8], on channel: Channel) {
         channel.writeAndFlush(channel.allocator.buffer(bytes: telnet.encode(bytes)), promise: nil)
@@ -170,6 +231,8 @@ private final class TelnetHandler: ChannelInboundHandler, @unchecked Sendable {
 
     func resize(rows: Int, columns: Int, on channel: Channel) {
         let report = telnet.resize(rows: rows, columns: columns)
-        if !report.isEmpty { channel.writeAndFlush(channel.allocator.buffer(bytes: report), promise: nil) }
+        if !report.isEmpty {
+            channel.writeAndFlush(channel.allocator.buffer(bytes: report), promise: nil)
+        }
     }
 }

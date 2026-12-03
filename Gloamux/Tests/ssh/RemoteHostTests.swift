@@ -1,6 +1,6 @@
-import XCTest
 import NIOSSH
 @testable import Ssh
+import XCTest
 
 /// Optional checks against real servers, skipped unless configured.
 ///
@@ -8,9 +8,12 @@ import NIOSSH
 ///     GLOAMUX_REMOTE_KEYS=/path/to/folder                  # private keys whose public halves those accounts accept
 ///     GLOAMUX_REMOTE_LOGIN_ONLY="host3"                  # optional comma-separated hosts with restricted shells
 ///
-/// The key folder must contain a known_hosts file with a pinned key for each test host.
+/// The key folder must contain a known_hosts file with a pinned Ed25519 or ECDSA key for each test host.
 final class RemoteHostTests: XCTestCase {
-    private struct Target { let user: String; let host: String; let port: Int }
+    private struct Target { let user: String
+        let host: String
+        let port: Int
+    }
 
     private var targets: [Target] = []
     private var keys: [URL] = []
@@ -39,8 +42,11 @@ final class RemoteHostTests: XCTestCase {
         let knownHosts = try String(contentsOf: directory.appendingPathComponent("known_hosts"), encoding: .utf8)
         for line in knownHosts.split(whereSeparator: \.isNewline) {
             let fields = line.split(whereSeparator: \.isWhitespace)
-            guard fields.count >= 3, !fields[0].hasPrefix("#") else { continue }
-            let key = try NIOSSHPublicKey(openSSHPublicKey: "\(fields[1]) \(fields[2])")
+            // Lines with key types NIOSSH cannot read, such as ssh-rsa from ssh-keyscan, are left out.
+            guard
+                fields.count >= 3, !fields[0].hasPrefix("#"),
+                let key = try? NIOSSHPublicKey(openSSHPublicKey: "\(fields[1]) \(fields[2])")
+            else { continue }
             for host in fields[0].split(separator: ",") { hostKeys[String(host), default: []].append(key) }
         }
     }
@@ -65,10 +71,18 @@ final class RemoteHostTests: XCTestCase {
         for target in targets {
             for key in keys {
                 let file = try SSHPrivateKeyFile.load(at: key, passphrase: "")
-                let session = try await SSHSession.connect(settings: settings(target), credential: .privateKey(file.key),
-                                                           hostKey: trust(target), connectTimeoutSeconds: 15)
-                try await check(session, target, "gloamux-\(file.kind.rawValue.replacingOccurrences(of: " ", with: "-"))",
-                                "\(target.host) \(key.lastPathComponent)")
+                let session = try await SSHSession.connect(
+                    settings: settings(target),
+                    credential: .privateKey(file.key),
+                    hostKey: trust(target),
+                    connectTimeoutSeconds: 15
+                )
+                try await check(
+                    session,
+                    target,
+                    "gloamux-\(file.kind.rawValue.replacingOccurrences(of: " ", with: "-"))",
+                    "\(target.host) \(key.lastPathComponent)"
+                )
                 try await session.close()
             }
         }
@@ -79,10 +93,13 @@ final class RemoteHostTests: XCTestCase {
         let agent = Process()
         agent.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-agent")
         agent.arguments = ["-D", "-a", socket]
-        agent.standardOutput = FileHandle.nullDevice; agent.standardError = FileHandle.nullDevice
+        agent.standardOutput = FileHandle.nullDevice
+        agent.standardError = FileHandle.nullDevice
         try agent.run()
         // ssh-agent removes its own socket when it exits.
-        defer { agent.terminate(); agent.waitUntilExit() }
+        defer { agent.terminate()
+            agent.waitUntilExit()
+        }
         for _ in 0..<50 where !FileManager.default.fileExists(atPath: socket) { usleep(50_000) }
         let client = SSHAgentClient(socketPath: socket, timeoutSeconds: 10)
         for target in targets {
@@ -91,18 +108,25 @@ final class RemoteHostTests: XCTestCase {
                 add.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-add")
                 add.arguments = ["-D", "-q"]
                 add.environment = ["SSH_AUTH_SOCK": socket]
-                add.standardOutput = FileHandle.nullDevice; add.standardError = FileHandle.nullDevice
-                try add.run(); add.waitUntilExit()
+                add.standardOutput = FileHandle.nullDevice
+                add.standardError = FileHandle.nullDevice
+                try add.run()
+                add.waitUntilExit()
                 let load = Process()
                 load.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-add")
                 load.arguments = ["-q", key.path]
                 load.environment = ["SSH_AUTH_SOCK": socket]
-                load.standardOutput = FileHandle.nullDevice; load.standardError = FileHandle.nullDevice
-                try load.run(); load.waitUntilExit()
+                load.standardOutput = FileHandle.nullDevice
+                load.standardError = FileHandle.nullDevice
+                try load.run()
+                load.waitUntilExit()
                 let identity = try XCTUnwrap(client.identities().first)
-                let session = try await SSHSession.connect(settings: settings(target),
-                                                           credential: .privateKey(client.privateKey(for: identity)),
-                                                           hostKey: trust(target), connectTimeoutSeconds: 15)
+                let session = try await SSHSession.connect(
+                    settings: settings(target),
+                    credential: .privateKey(client.privateKey(for: identity)),
+                    hostKey: trust(target),
+                    connectTimeoutSeconds: 15
+                )
                 try await check(session, target, "agent-\(identity.type)", "\(target.host) \(key.lastPathComponent)")
                 try await session.close()
             }
@@ -112,10 +136,19 @@ final class RemoteHostTests: XCTestCase {
     func testSecondHostThroughTheFirstAsAJumpHost() async throws {
         try XCTSkipIf(targets.count < 2, "Needs two hosts.")
         let file = try SSHPrivateKeyFile.load(at: keys[0], passphrase: "")
-        let jump = try await SSHSession.connect(settings: settings(targets[0]), credential: .privateKey(file.key),
-                                                hostKey: trust(targets[0]), connectTimeoutSeconds: 15)
-        let target = try await SSHSession.connect(settings: settings(targets[1]), credential: .privateKey(file.key),
-                                                  via: jump, hostKey: trust(targets[1]), connectTimeoutSeconds: 15)
+        let jump = try await SSHSession.connect(
+            settings: settings(targets[0]),
+            credential: .privateKey(file.key),
+            hostKey: trust(targets[0]),
+            connectTimeoutSeconds: 15
+        )
+        let target = try await SSHSession.connect(
+            settings: settings(targets[1]),
+            credential: .privateKey(file.key),
+            via: jump,
+            hostKey: trust(targets[1]),
+            connectTimeoutSeconds: 15
+        )
         let output = try await target.runCommand("hostname")
         XCTAssertFalse(output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         try await target.close()

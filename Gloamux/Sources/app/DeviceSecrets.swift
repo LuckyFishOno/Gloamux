@@ -9,7 +9,10 @@ import Security
 /// as associated data. The file holds the enclave's wrapped key handle, which no other Mac can use; the enclave key
 /// needs no Touch ID, so a saved password connects again after the app restarts.
 struct DeviceSecrets {
-    static var isAvailable: Bool { SecureEnclave.isAvailable }
+    static var isAvailable: Bool {
+        SecureEnclave.isAvailable
+    }
+
     private static let contextInfo = Data("Gloamux saved sign-ins v1".utf8)
     /// Entries saved under an earlier name were sealed with that name in the key derivation. They still open, and are
     /// sealed again under the current name the first time they are read.
@@ -37,8 +40,13 @@ struct DeviceSecrets {
         }
     }
 
-    func contains(_ id: String) -> Bool { file?.entries[id] != nil }
-    var identifiers: [String] { file?.entries.keys.sorted() ?? [] }
+    func contains(_ id: String) -> Bool {
+        file?.entries[id] != nil
+    }
+
+    var identifiers: [String] {
+        file?.entries.keys.sorted() ?? []
+    }
 
     mutating func secret(id: String) throws -> String? {
         guard let sealed = file?.entries[id] else { return nil }
@@ -57,8 +65,11 @@ struct DeviceSecrets {
     }
 
     mutating func store(id: String, secret: String) throws {
-        if file == nil { file = try Self.newFile() }
-        guard let sealed = try AES.GCM.seal(Data(secret.utf8), using: try symmetricKey(), authenticating: Data(id.utf8)).combined else {
+        if file == nil {
+            file = try Self.newFile()
+        }
+        guard let sealed = try AES.GCM.seal(Data(secret.utf8), using: try symmetricKey(), authenticating: Data(id.utf8)).combined
+        else {
             throw WorkspaceError.invalid("Could not save the sign-in.")
         }
         file?.entries[id] = sealed
@@ -78,7 +89,9 @@ struct DeviceSecrets {
     }
 
     private mutating func symmetricKey() throws -> SymmetricKey {
-        if let key { return key }
+        if let key {
+            return key
+        }
         let derived = try symmetricKey(info: Self.contextInfo)
         key = derived
         return derived
@@ -95,8 +108,14 @@ struct DeviceSecrets {
     }
 
     private static func newFile() throws -> File {
-        guard isAvailable, let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-                                                                          [.privateKeyUsage], nil) else {
+        guard
+            isAvailable, let access = SecAccessControlCreateWithFlags(
+                nil,
+                kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                [.privateKeyUsage],
+                nil
+            )
+        else {
             throw WorkspaceError.invalid("This Mac has no Secure Enclave.")
         }
         let enclave = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)

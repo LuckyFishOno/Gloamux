@@ -6,7 +6,8 @@
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
-    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId, OwnedFormatDataResponse,
+    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
+    OwnedFormatDataResponse,
 };
 use ironrdp_cliprdr::{CliprdrClient, CliprdrSvcMessages};
 use std::sync::{Arc, Mutex};
@@ -33,7 +34,9 @@ ironrdp_core::impl_as_any!(Backend);
 
 pub(crate) fn client() -> (CliprdrClient, Arc<Mutex<Events>>) {
     let events = Arc::new(Mutex::new(Events::default()));
-    let backend = Backend { events: events.clone() };
+    let backend = Backend {
+        events: events.clone(),
+    };
     (CliprdrClient::new(Box::new(backend)), events)
 }
 
@@ -145,16 +148,26 @@ mod tests {
         assert!(answer(ClipboardFormatId::CF_TEXT, Some("x")).is_error());
         assert!(answer(ClipboardFormatId::CF_UNICODETEXT, None).is_error());
         let reply = answer(ClipboardFormatId::CF_UNICODETEXT, Some("中\n"));
-        assert_eq!(reply.to_unicode_string().map(|text| from_windows(&text)).ok(), Some("中\n".into()));
+        assert_eq!(
+            reply
+                .to_unicode_string()
+                .map(|text| from_windows(&text))
+                .ok(),
+            Some("中\n".into())
+        );
     }
 
     #[test]
     fn remote_text_and_requests_are_noted() {
         let events = Arc::new(Mutex::new(Events::default()));
-        let mut backend = Backend { events: events.clone() };
+        let mut backend = Backend {
+            events: events.clone(),
+        };
         backend.on_remote_copy(&[ClipboardFormat::new(ClipboardFormatId::CF_UNICODETEXT)]);
         for _ in 0..10 {
-            backend.on_format_data_request(FormatDataRequest { format: ClipboardFormatId::CF_UNICODETEXT });
+            backend.on_format_data_request(FormatDataRequest {
+                format: ClipboardFormatId::CF_UNICODETEXT,
+            });
         }
         backend.on_format_data_response(OwnedFormatDataResponse::new_unicode_string("hi\r\nthere"));
         let events = events.lock().unwrap();

@@ -8,6 +8,8 @@
 /CLAUDE.md
 
 # SwiftPM, Xcode, and app build output
+__pycache__/
+.wrangler/
 .build/
 Gloamux/RDP/target/
 .swiftpm/
@@ -29,4 +31,3 @@ quick-commands.json
 layout.json
 *.pem
 *.key
-/web/

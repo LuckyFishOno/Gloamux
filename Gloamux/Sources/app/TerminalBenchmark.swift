@@ -33,8 +33,14 @@ public enum TerminalBenchmark {
         let results = workloads(columns: columns).map { measure($0, megabytes: megabytes, columns: columns, rows: rows) }
         let echo = keystrokeLatency(columns: columns, rows: rows)
         if arguments.contains("--json") {
-            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            struct Report: Codable { let columns: Int; let rows: Int; let results: [Result]; let echoP50: Double; let echoP99: Double }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            struct Report: Codable { let columns: Int
+                let rows: Int
+                let results: [Result]
+                let echoP50: Double
+                let echoP99: Double
+            }
             let report = Report(columns: columns, rows: rows, results: results, echoP50: echo.p50, echoP99: echo.p99)
             print(String(decoding: (try? encoder.encode(report)) ?? Data(), as: UTF8.self))
         } else {
@@ -42,7 +48,7 @@ public enum TerminalBenchmark {
             print(pad("Workload", 22) + pad("MB/s", 10, right: true) + pad("Redraw (ms)", 14, right: true))
             for result in results {
                 print(pad(result.workload, 22) + pad(String(format: "%.1f", result.megabytesPerSecond), 10, right: true)
-                      + pad(String(format: "%.2f", result.redrawMilliseconds), 14, right: true))
+                    + pad(String(format: "%.2f", result.redrawMilliseconds), 14, right: true))
             }
             print(String(format: "Keystroke echo (parse + redraw one line): p50 %.3f ms, p99 %.3f ms", echo.p50, echo.p99))
         }
@@ -58,11 +64,15 @@ public enum TerminalBenchmark {
     static func workloads(columns: Int) -> [Workload] {
         func repeated(_ make: (Int) -> String) -> [UInt8] {
             var text = "", index = 0
-            while text.utf8.count < 65_536 { text += make(index); index += 1 }
+            while text.utf8.count < 65_536 { text += make(index)
+                index += 1
+            }
             return Array(text.utf8)
         }
         let words = "the quick brown fox jumps over the lazy dog 0123456789 "
-        let plain = repeated { _ in String(String(repeating: words, count: columns / words.count + 1).prefix(columns - 1)) + "\r\n" }
+        let plain = repeated { _ in
+            String(String(repeating: words, count: columns / words.count + 1).prefix(columns - 1)) + "\r\n"
+        }
         let colored = repeated { index in
             "\u{1b}[1;32mINFO\u{1b}[0m \u{1b}[38;5;\(index % 216 + 16)m[worker-\(index % 8)]\u{1b}[0m request \u{1b}[4m/api/v1/items/\(index)\u{1b}[24m "
                 + "took \u{1b}[33m\(index % 997) ms\u{1b}[0m \u{1b}[38;2;120;\(index % 255);200mstatus=200\u{1b}[0m\r\n"
@@ -77,14 +87,20 @@ public enum TerminalBenchmark {
             "\u{1b}]133;A\u{07}user@host:~$ \u{1b}]133;B\u{07}ls -la\r\n\u{1b}]133;C\u{07}"
                 + "-rw-r--r--  1 user staff  \(index) Nov 21 12:00 file\(index).txt\r\n\u{1b}]133;D;0\u{07}"
         }
-        return [Workload(name: "Plain text", chunk: plain), Workload(name: "Colored logs", chunk: colored),
-                Workload(name: "CJK text", chunk: cjk), Workload(name: "Full-screen redraw", chunk: fullScreen),
-                Workload(name: "Shell prompts (OSC 133)", chunk: prompts)]
+        return [
+            Workload(name: "Plain text", chunk: plain),
+            Workload(name: "Colored logs", chunk: colored),
+            Workload(name: "CJK text", chunk: cjk),
+            Workload(name: "Full-screen redraw", chunk: fullScreen),
+            Workload(name: "Shell prompts (OSC 133)", chunk: prompts),
+        ]
     }
 
     static func screen(columns: Int, rows: Int) -> TerminalScreen {
         var options = TerminalOptions()
-        options.rows = rows; options.cols = columns; options.scrollbackSize = 1000
+        options.rows = rows
+        options.cols = columns
+        options.scrollbackSize = 1000
         return TerminalScreen(options: options)
     }
 
@@ -106,7 +122,13 @@ public enum TerminalBenchmark {
         let seconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
         let redraw = redrawMilliseconds(screen, frames: 60)
         let size = Double(fed) / 1_048_576
-        return Result(workload: workload.name, megabytes: size, seconds: seconds, megabytesPerSecond: size / seconds, redrawMilliseconds: redraw)
+        return Result(
+            workload: workload.name,
+            megabytes: size,
+            seconds: seconds,
+            megabytesPerSecond: size / seconds,
+            redrawMilliseconds: redraw
+        )
     }
 
     /// Builds every visible line from scratch, as when the window is first drawn or the theme changes.
@@ -115,8 +137,13 @@ public enum TerminalBenchmark {
         var elapsed: UInt64 = 0
         for _ in 0..<frames {
             let start = DispatchTime.now().uptimeNanoseconds
-            var renderer = TerminalLineRenderer(background: .black, foreground: .white, ansi: ansi, color: TerminalDisplay.color,
-                                                link: { screen.link($0) })
+            var renderer = TerminalLineRenderer(
+                background: .black,
+                foreground: .white,
+                ansi: ansi,
+                color: TerminalDisplay.color,
+                link: { screen.link($0) }
+            )
             for row in 0..<screen.rows {
                 let cells = (0..<screen.cols).map { screen.cell(row: row, col: $0) }
                 _ = renderer.line(cells, cursorColumn: row == screen.cursorRow ? screen.cursorCol : nil, cursorColor: .white)

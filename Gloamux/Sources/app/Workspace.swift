@@ -1,15 +1,15 @@
-import Foundation
-import Combine
-import Ssh
-import FileTransfer
-import GloamuxNetwork
-import Terminal
-import Profiles
-import Formats
-import Highlight
-import MasterPassword
-import LocalAuthentication
 import AppKit
+import Combine
+import FileTransfer
+import Formats
+import Foundation
+import GloamuxNetwork
+import Highlight
+import LocalAuthentication
+import MasterPassword
+import Profiles
+import Ssh
+import Terminal
 
 public struct HostKeyPrompt: Identifiable {
     public let id = UUID()
@@ -36,7 +36,8 @@ struct HostKeyChange: Identifiable {
     let receivedKey: String
 }
 
-@MainActor public final class SessionTab: ObservableObject, Identifiable {
+@MainActor
+public final class SessionTab: ObservableObject, Identifiable {
     public let id = UUID()
     var opensAutomatically = false
     var savedSessionID: UUID?
@@ -54,8 +55,15 @@ struct HostKeyChange: Identifiable {
     /// The connection dropped without the user ending it; Reconnect, or the automatic reconnect, can bring it back.
     var transportLost: Bool {
         get { connectionState == .lost }
-        set { if newValue { moveConnection(to: .lost) } else if connectionState == .lost { moveConnection(to: .disconnected) } }
+        set {
+            if newValue {
+                moveConnection(to: .lost)
+            } else if connectionState == .lost {
+                moveConnection(to: .disconnected)
+            }
+        }
     }
+
     /// "Follow terminal folder" for this tab. Off for every new tab, so the file tree only moves when asked.
     @Published var followsFolder = false
     var pendingJump: SSHSession?
@@ -116,15 +124,25 @@ struct HostKeyChange: Identifiable {
     /// Signed in: an SSH or FTP session, a local shell, or a desktop on screen.
     public var connected: Bool {
         get { connectionState == .connected }
-        set { if newValue { moveConnection(to: .connected) } else if connectionState == .connected { moveConnection(to: .disconnected) } }
+        set {
+            if newValue {
+                moveConnection(to: .connected)
+            } else if connectionState == .connected {
+                moveConnection(to: .disconnected)
+            }
+        }
     }
+
     @Published public var command = ""
     @Published public var remotePath = "."
     @Published public var entries: [RemoteEntry] = []
     @Published public var progress: Double?
     /// Plain text of the scrollback and screen. Built on demand: rebuilding it after every chunk of
     /// output cost more than drawing the terminal.
-    public var transcript: String { lines.joined(separator: "\n") }
+    public var transcript: String {
+        lines.joined(separator: "\n")
+    }
+
     /// What the terminal shows changes with every chunk of output. Only views that draw it observe `output`, so the
     /// rest of the pane (header, sign-in form, sheets) is not evaluated again for each chunk.
     let output = TerminalOutput()
@@ -132,6 +150,7 @@ struct HostKeyChange: Identifiable {
         get { output.revision }
         set { output.revision = newValue }
     }
+
     @Published var terminalFocusRequest = 0
     @Published public var hostKeyPrompt: HostKeyPrompt?
     @Published public var loginChallenge: LoginChallengePrompt?
@@ -179,7 +198,10 @@ struct HostKeyChange: Identifiable {
     /// Reads the commands run in this connection, for its record.
     var commands: CommandCapture?
     /// `user@host` as the interface shows it.
-    var account: String { (username.isEmpty ? "" : SessionKey.masked(username) + "@") + host }
+    var account: String {
+        (username.isEmpty ? "" : SessionKey.masked(username) + "@") + host
+    }
+
     /// Folders shown in the remote file sidebar for this session.
     let remoteTree = RemoteTreeState()
     /// The folder the file transfer view shows for this session.
@@ -221,28 +243,52 @@ struct HostKeyChange: Identifiable {
     /// The title a program set with OSC 0 or 2, shown in the pane header.
     @Published var programTitle: String?
     /// The character encoding of the session's output and input.
-    @Published var encoding = TerminalEncoding.utf8 { didSet { if encoding != oldValue { decoder = TerminalDecoder(encoding: encoding) } } }
+    @Published var encoding = TerminalEncoding
+        .utf8
+    {
+        didSet {
+            if encoding != oldValue {
+                decoder = TerminalDecoder(encoding: encoding)
+            }
+        }
+    }
+
     var decoder = TerminalDecoder(encoding: .utf8)
     /// The SSH settings this tab connects with, from its form.
     var sshTarget: SavedConnection {
-        var target = SavedConnection(host: host.trimmingCharacters(in: .whitespacesAndNewlines), port: Int(port) ?? 22,
-                                     username: username, proxyHost: useProxy ? proxyHost : nil,
-                                     proxyPort: useProxy ? Int(proxyPort) : nil, identityPath: identityPath,
-                                     usesAgent: useAgent, agentSocket: agentSocket,
-                                     proxyKind: proxyKind, confirmsEachConnection: confirmsEachConnection)
+        var target = SavedConnection(
+            host: host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: Int(port) ?? 22,
+            username: username,
+            proxyHost: useProxy ? proxyHost : nil,
+            proxyPort: useProxy ? Int(proxyPort) : nil,
+            identityPath: identityPath,
+            usesAgent: useAgent,
+            agentSocket: agentSocket,
+            proxyKind: proxyKind,
+            confirmsEachConnection: confirmsEachConnection
+        )
         target.setJumpPath(jumpPath)
         target.signIn = signIn
         target.sshAlgorithms = sshAlgorithms
-        if let sessionKey, target.usesSessionKey { target.username = sessionKey }
+        if let sessionKey, target.usesSessionKey {
+            target.username = sessionKey
+        }
         return target
     }
+
     public var credentialID: String {
         ConnectionService.credentialID(username: username, host: host, port: Int(port) ?? 22, ftp: ftpSecurity != nil)
     }
-    public var lines: [String] { screen.scrollback.map { String($0.filter { $0.width != 0 }.map(\.character)) } + screen.lines }
+
+    public var lines: [String] {
+        screen.scrollback.map { String($0.filter { $0.width != 0 }.map(\.character)) } + screen.lines
+    }
+
     public init() {
         feed(T("Connect to a server to use the terminal, or open Remote files for SFTP.") + "\n")
     }
+
     func feed(_ text: String) {
         screen.feed(text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n"))
         screenRevision += 1
@@ -251,7 +297,9 @@ struct HostKeyChange: Identifiable {
     /// Changes the connection state; a change to the same state announces nothing.
     func moveConnection(to state: ConnectionState) {
         assert(connectionState.canMove(to: state), "\(connectionState) cannot become \(state)")
-        if connectionState != state { connectionState = state }
+        if connectionState != state {
+            connectionState = state
+        }
     }
 }
 
@@ -273,11 +321,13 @@ enum ConnectionState: Equatable {
 }
 
 /// Counts changes to what a terminal shows. Views that draw the terminal, or follow it, observe this instead of the tab.
-@MainActor final class TerminalOutput: ObservableObject {
+@MainActor
+final class TerminalOutput: ObservableObject {
     @Published var revision = 0
 }
 
-@MainActor public final class WorkspaceModel: ObservableObject {
+@MainActor
+public final class WorkspaceModel: ObservableObject {
     /// The window arrangement: Default, Classic, or Workbench. It applies at once and is remembered.
     @Published public private(set) var layout: WorkspaceLayout
     let storage: URL
@@ -298,17 +348,26 @@ enum ConnectionState: Equatable {
     private var themePreviewGeneration = UUID()
     public let themes: [WorkspaceTheme]
     private let themePreferencesURL: URL
-    public var displayedThemeID: String { themePreview?.activeID ?? themeID }
-    public var theme: WorkspaceTheme { themes.first { $0.id == displayedThemeID } ?? .native }
+    public var displayedThemeID: String {
+        themePreview?.activeID ?? themeID
+    }
+
+    public var theme: WorkspaceTheme {
+        themes.first { $0.id == displayedThemeID } ?? .native
+    }
+
     public func beginThemePreview() {
         guard themePreview == nil else { return }
         themePreview = ThemePreviewState(current: themeID)
     }
+
     public func focusThemePreview(_ id: String, schedule: Bool = true) throws {
         guard var preview = themePreview else { throw ThemeError.previewNotOpen }
         guard themes.contains(where: { $0.id == id }) else { throw ThemeError.unknownTheme }
-        themePreviewTask?.cancel(); themePreviewGeneration = UUID()
-        preview.focus(id); themePreview = preview
+        themePreviewTask?.cancel()
+        themePreviewGeneration = UUID()
+        preview.focus(id)
+        themePreview = preview
         let generation = themePreviewGeneration
         if schedule {
             themePreviewTask = Task { @MainActor [weak self] in
@@ -318,17 +377,25 @@ enum ConnectionState: Equatable {
             }
         }
     }
+
     public func advanceThemePreview(milliseconds: Int) {
         guard (0...30_000).contains(milliseconds), var preview = themePreview else { return }
-        preview.advance(milliseconds); themePreview = preview
+        preview.advance(milliseconds)
+        themePreview = preview
     }
+
     public func applyThemePreview() throws {
         guard let preview = themePreview else { throw ThemeError.previewNotOpen }
         try selectTheme(preview.selectedID)
     }
+
     public func cancelThemePreview() {
-        themePreviewTask?.cancel(); themePreviewTask = nil; themePreviewGeneration = UUID(); themePreview = nil
+        themePreviewTask?.cancel()
+        themePreviewTask = nil
+        themePreviewGeneration = UUID()
+        themePreview = nil
     }
+
     public func selectTheme(_ id: String) throws {
         guard themes.contains(where: { $0.id == id }) else { throw ThemeError.unknownTheme }
         let bytes = try JSONEncoder().encode(ThemePreference(selectedID: id))
@@ -336,29 +403,51 @@ enum ConnectionState: Equatable {
         themeID = id
         cancelThemePreview()
     }
+
     @Published public var language = UIStrings.language {
-        didSet { UIStrings.language = language; UIStrings.store(language) }
+        didSet { UIStrings.language = language
+            UIStrings.store(language)
+        }
     }
+
     @Published public var tabs: [SessionTab] = [SessionTab()]
     @Published public private(set) var selection: UUID?
     /// Split layouts. Each group shows as one tab in the tab bar; tabs outside every group show alone.
     @Published private(set) var groups: [WorkspaceSplit] = [] {
         didSet {
-            if !groups.contains(where: { $0.contains(maximizedPane) }) { maximizedPane = nil }
-            if split == nil { broadcastInput = false }
+            if !groups.contains(where: { $0.contains(maximizedPane) }) {
+                maximizedPane = nil
+            }
+            if split == nil {
+                broadcastInput = false
+            }
         }
     }
+
     /// The split layout on screen: the group that holds the selected tab.
-    var split: WorkspaceSplit? { groups.first { $0.contains(selection) } }
-    func group(containing id: UUID?) -> WorkspaceSplit? { groups.first { $0.contains(id) } }
+    var split: WorkspaceSplit? {
+        groups.first { $0.contains(selection) }
+    }
+
+    func group(containing id: UUID?) -> WorkspaceSplit? {
+        groups.first { $0.contains(id) }
+    }
+
     /// Replaces the group holding `member` (or adds one) with `layout`; nil dissolves it.
     private func setGroup(containing member: UUID, to layout: WorkspaceSplit?) {
         var updated = groups
         if let index = updated.firstIndex(where: { $0.contains(member) }) {
-            if let layout { updated[index] = layout } else { updated.remove(at: index) }
-        } else if let layout { updated.append(layout) }
+            if let layout {
+                updated[index] = layout
+            } else {
+                updated.remove(at: index)
+            }
+        } else if let layout {
+            updated.append(layout)
+        }
         groups = updated
     }
+
     /// The pane temporarily filling the session area, if any. Its siblings keep running.
     @Published private(set) var maximizedPane: UUID?
     /// When on, keyboard input in any pane is sent to every pane in the split layout.
@@ -377,12 +466,15 @@ enum ConnectionState: Equatable {
     /// Confirms the Mac's owner before a session marked to ask every time. Tests replace it.
     var confirmOwner: (String) async throws -> Void = { reason in
         // Under XCTest no one can answer the system prompt; tests that check the prompt set their own closure.
-        if NSClassFromString("XCTestCase") != nil { return }
+        if NSClassFromString("XCTestCase") != nil {
+            return
+        }
         // The context is kept until the answer arrives: a context released early ends the prompt with an error.
         let context = LAContext()
-        defer { withExtendedLifetime(context) {} }
+        defer { withExtendedLifetime(context) { } }
         _ = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
     }
+
     @Published public var error: String?
     public let sessionTree: SessionTreeStore
     let quickCommands: QuickCommandStore
@@ -439,11 +531,14 @@ enum ConnectionState: Equatable {
     lazy var recordings = TerminalRecordings(folder: storage.appendingPathComponent("recordings", isDirectory: true))
     /// Videos of this workspace window, and the one being recorded.
     lazy var videos: VideoRecordings = {
-        let store = VideoRecordings(folder: storage.appendingPathComponent("videos", isDirectory: true),
-                                    index: storage.appendingPathComponent("videos.json"))
+        let store = VideoRecordings(
+            folder: storage.appendingPathComponent("videos", isDirectory: true),
+            index: storage.appendingPathComponent("videos.json")
+        )
         store.finished = { [weak self] result, reason in self?.videoFinished(result, reason: reason) }
         return store
     }()
+
     let history: ConnectionHistory
     /// The record of a command's connection.
     var commandHistoryID: UUID?
@@ -452,11 +547,17 @@ enum ConnectionState: Equatable {
     lazy var commandState = WorkspaceCommandState(model: self)
 
     nonisolated public static var defaultStorage: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Gloamux", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(
+            "Gloamux",
+            isDirectory: true
+        )
     }
+
     public init(storage: URL? = nil, sharing source: WorkspaceModel? = nil) throws {
         let storage = (source?.storage ?? storage ?? Self.defaultStorage).standardizedFileURL
-        if storage == Self.defaultStorage.standardizedFileURL || AppSSHKey.directory == nil { AppSSHKey.directory = storage }
+        if storage == Self.defaultStorage.standardizedFileURL || AppSSHKey.directory == nil {
+            AppSSHKey.directory = storage
+        }
         self.storage = storage
         restoresWorkspaceTabs = source == nil
         workspaceLocked = source?.workspaceLocked ?? false
@@ -464,15 +565,22 @@ enum ConnectionState: Equatable {
         self.layout = layout
         themes = try source?.themes ?? ThemeCatalog.bundled()
         themePreferencesURL = storage.appendingPathComponent("appearance.json")
-        if let data = try? Data(contentsOf: themePreferencesURL), let preference = try? JSONDecoder().decode(ThemePreference.self, from: data), themes.contains(where: { $0.id == preference.selectedID }) {
+        if
+            let data = try? Data(contentsOf: themePreferencesURL), let preference = try? JSONDecoder().decode(
+                ThemePreference.self,
+                from: data
+            ), themes.contains(where: { $0.id == preference.selectedID })
+        {
             themeID = preference.selectedID
         }
         sessionTree = try source?.sessionTree ?? SessionTreeStore(url: storage.appendingPathComponent("sessions.json"))
         quickCommands = source?.quickCommands ?? QuickCommandStore(url: storage.appendingPathComponent("quick-commands.json"))
         knownHosts = try source?.knownHosts ?? KnownHosts(url: storage.appendingPathComponent("known-hosts.json"))
         triggers = source?.triggers ?? OutputTriggerStore(url: storage.appendingPathComponent("triggers.json"))
-        vault = try source?.vault ?? CredentialVault(url: storage.appendingPathComponent("password-vault.json"),
-                                                   deviceSecrets: storage.appendingPathComponent("saved-sign-ins.json"))
+        vault = try source?.vault ?? CredentialVault(
+            url: storage.appendingPathComponent("password-vault.json"),
+            deviceSecrets: storage.appendingPathComponent("saved-sign-ins.json")
+        )
         history = source?.history ?? ConnectionHistory(url: storage.appendingPathComponent("connection-history.jsonl"))
         recents = source?.recents ?? RecentSessions(url: storage.appendingPathComponent("recent-sessions.json"))
         runbooks = source?.runbooks ?? RunbookLibrary(folder: storage.appendingPathComponent("runbooks", isDirectory: true))
@@ -485,29 +593,43 @@ enum ConnectionState: Equatable {
             }
         }
     }
+
     private var savedSessionsObserver: AnyCancellable?
     /// Gives open desktop tabs that are not connected their saved session's edited settings, from the form or the
     /// CLI, so Connect uses the new host and port instead of the ones the tab opened with.
     func applySavedDesktops(_ nodes: [SessionTreeNode]) {
         for tab in tabs + sessionWindows.values.map(\.tab) {
-            guard let desktop = tab.desktop, let id = tab.savedSessionID,
-                  let saved = nodes.first(where: { $0.id == id })?.container, desktop.useSavedProfile(saved) else { continue }
+            guard
+                let desktop = tab.desktop, let id = tab.savedSessionID,
+                let saved = nodes.first(where: { $0.id == id })?.container, desktop.useSavedProfile(saved)
+            else { continue }
             tab.host = saved.target
             tab.port = String(saved.effectivePort)
             tab.container = saved
         }
     }
-    public var selected: SessionTab? { tabs.first { $0.id == selection } }
+
+    public var selected: SessionTab? {
+        tabs.first { $0.id == selection }
+    }
+
     func selectTab(_ id: UUID, focusTerminal: Bool = true) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
         tab.attention = false
         tab.bellPending = false
         tab.outputPending = false
-        if maximizedPane != nil && !(split?.contains(id) ?? false) { maximizedPane = nil }
-        selection = id; pinnedTransferTab = nil
+        if maximizedPane != nil && !(split?.contains(id) ?? false) {
+            maximizedPane = nil
+        }
+        selection = id
+        pinnedTransferTab = nil
         // The session log does not follow the tabs, so choosing one leaves it.
-        if workspaceMode == .log { workspaceMode = .terminal }
-        if focusTerminal { tab.terminalFocusRequest += 1 }
+        if workspaceMode == .log {
+            workspaceMode = .terminal
+        }
+        if focusTerminal {
+            tab.terminalFocusRequest += 1
+        }
     }
 
     /// Splits the selected pane. The new pane shows the most recent tab that is not already visible,
@@ -516,8 +638,11 @@ enum ConnectionState: Equatable {
         guard let active = selected, canSplit(active.id) else { return }
         let grouped = Set(groups.flatMap(\.tabIDs)).union([active.id])
         let added = tabs.last(where: { !grouped.contains($0.id) && canSplit($0.id) }) ?? addLocalTab(select: false)
-        setGroup(containing: active.id, to: split?.splitting(active.id, axis: axis, adding: added.id)
-            ?? WorkspaceSplit(axis: axis, first: active.id, second: added.id))
+        setGroup(
+            containing: active.id,
+            to: split?.splitting(active.id, axis: axis, adding: added.id)
+                ?? WorkspaceSplit(axis: axis, first: active.id, second: added.id)
+        )
         maximizedPane = nil
         selectTab(active.id)
     }
@@ -561,7 +686,9 @@ enum ConnectionState: Equatable {
             root = root.splitting(target, axis: edge.axis, adding: dragged, newFirst: edge.placesNewFirst)
         }
         setGroup(containing: target, to: nil)
-        if let layout = WorkspaceSplit.make(root) { groups.append(layout) }
+        if let layout = WorkspaceSplit.make(root) {
+            groups.append(layout)
+        }
         maximizedPane = nil
         selectTab(dragged)
     }
@@ -596,18 +723,28 @@ enum ConnectionState: Equatable {
             targets = [tab] + terminals.filter { $0 !== tab && $0.desktop == nil && $0.terminalReady }
         } else if broadcastInput, let layout = split, layout.contains(tab.id) {
             targets = layout.tabIDs.compactMap { id in tabs.first { $0.id == id } }
-        } else { targets = [tab] }
+        } else {
+            targets = [tab]
+        }
         guard !workspaceLocked else { return }
-        if tab.readOnly || tab.zmodem?.isActive == true { NSSound.beep() }
+        if tab.readOnly || tab.zmodem?.isActive == true {
+            NSSound.beep()
+        }
         // Typing into a ZMODEM transfer would corrupt it; its bar has a Cancel button.
         for target in targets where !target.readOnly && target.zmodem?.isActive != true {
             // In a production session (or another environment set to confirm), a risky command waits for a yes.
             if let command = riskyCommand(in: target, typing: bytes) {
-                target.riskyCommand = RiskyCommandPrompt(command: command, bytes: bytes, environment: target.environment ?? .production,
-                                                         terminalID: target.terminalID)
+                target.riskyCommand = RiskyCommandPrompt(
+                    command: command,
+                    bytes: bytes,
+                    environment: target.environment ?? .production,
+                    terminalID: target.terminalID
+                )
                 continue
             }
-            if enqueueTerminalInput(target, bytes: bytes) { trackTyping(target, bytes) }
+            if enqueueTerminalInput(target, bytes: bytes) {
+                trackTyping(target, bytes)
+            }
         }
     }
 
@@ -615,16 +752,22 @@ enum ConnectionState: Equatable {
     func confirmRiskyCommand(_ tab: SessionTab, run: Bool) {
         guard let prompt = tab.riskyCommand else { return }
         // While the window is locked the question waits; it is answered once the owner unlocks.
-        if run, workspaceLocked { return }
+        if run, workspaceLocked {
+            return
+        }
         tab.riskyCommand = nil
         guard run, tab.terminalID == prompt.terminalID else { return }
-        if enqueueTerminalInput(tab, bytes: prompt.bytes) { trackTyping(tab, prompt.bytes) }
+        if enqueueTerminalInput(tab, bytes: prompt.bytes) {
+            trackTyping(tab, prompt.bytes)
+        }
     }
 
     /// The command line that `bytes` would run in a confirming environment, when it matches a risky pattern.
     func riskyCommand(in tab: SessionTab, typing bytes: [UInt8]) -> String? {
-        guard let environment = tab.environment, SessionEnvironment.confirming.contains(environment), bytes.contains(0x0D),
-              !bytes.starts(with: Array("\u{1b}[200~".utf8)) else { return nil }
+        guard
+            let environment = tab.environment, SessionEnvironment.confirming.contains(environment), bytes.contains(0x0D),
+            !bytes.starts(with: Array("\u{1b}[200~".utf8))
+        else { return nil }
         // The line as the shell shows it, when shell integration marks where typing starts; otherwise what was typed.
         var current = tab.typedLine
         if let mark = tab.screen.commandMarks.last, mark.outputLine == nil, let input = mark.inputLine {
@@ -639,55 +782,91 @@ enum ConnectionState: Equatable {
     func trackTyping(_ tab: SessionTab, _ bytes: [UInt8]) {
         for scalar in String(decoding: bytes, as: UTF8.self).unicodeScalars {
             switch scalar.value {
-            case 0x0D, 0x03, 0x15: tab.typedLine = ""
-            case 0x7F, 0x08: if !tab.typedLine.isEmpty { tab.typedLine.removeLast() }
+            case 0x0D,
+                 0x03,
+                 0x15: tab.typedLine = ""
+            case 0x7F,
+                 0x08: if !tab.typedLine.isEmpty
+                {
+                    tab.typedLine.removeLast()
+                }
             case 0x1B: return
-            case 0x20...: if tab.typedLine.count < 4096 { tab.typedLine.unicodeScalars.append(scalar) }
+            case 0x20...: if tab.typedLine.count < 4096 {
+                    tab.typedLine.unicodeScalars.append(scalar)
+                }
             default: break
             }
         }
     }
 
-    @discardableResult public func addTab(select: Bool = true) -> SessionTab {
+    @discardableResult
+    public func addTab(select: Bool = true) -> SessionTab {
         let tab = SessionTab()
         tabs.append(tab)
-        if select { selectTab(tab.id) }
+        if select {
+            selectTab(tab.id)
+        }
         return tab
     }
+
     /// A new-connection form, open on `type`, or on the kind used last. `remember` makes `type` the next one's
     /// kind too, for a kind the user chose.
-    @discardableResult func newConnectionTab(_ type: NewConnectionType? = nil, remember: Bool = false) -> SessionTab {
-        if remember, let type { NewConnectionType.last = type }
+    @discardableResult
+    func newConnectionTab(_ type: NewConnectionType? = nil, remember: Bool = false) -> SessionTab {
+        if remember, let type {
+            NewConnectionType.last = type
+        }
         let tab = addTab(select: false)
         tab.newConnectionType = type ?? NewConnectionType.last
         workspaceMode = .terminal
         selectTab(tab.id)
         return tab
     }
+
     /// The + buttons open what Settings › Terminal names: a local terminal, the New connection form, or a saved
     /// session. A saved session that is gone, or cannot open in a tab, gives a local terminal.
     /// New connection itself (⇧⌘N) always opens the form.
-    @discardableResult func newTab() -> SessionTab {
+    @discardableResult
+    func newTab() -> SessionTab {
         switch TerminalPreferences.newTab {
         case .local: return addLocalTab()
         case .form: return newConnectionTab()
         case .saved(let id):
-            if let node = sessionTree.node(id), !node.isFolder, let tab = openSaved(node) { return tab }
+            if let node = sessionTree.node(id), !node.isFolder, let tab = openSaved(node) {
+                return tab
+            }
             return addLocalTab()
         }
     }
-    @discardableResult public func addLocalTab(select: Bool = true) -> SessionTab {
+
+    @discardableResult
+    public func addLocalTab(select: Bool = true) -> SessionTab {
         addLocalTab(select: select, launch: nil)
     }
 
     /// A local terminal. Without a launch it is the login shell, in the folder of the focused local terminal when
     /// shell integration reports one, so ⌘T opens where you are working.
-    @discardableResult func addLocalTab(select: Bool = true, launch: LocalLaunch?, title: String = "Local terminal",
-                                        container: ContainerSession? = nil) -> SessionTab {
-        let folder = selected.flatMap { $0.isLocal && $0.localLaunch?.arguments.contains("-c") != true ? $0.screen.workingDirectory : nil }
+    @discardableResult
+    func addLocalTab(
+        select: Bool = true,
+        launch: LocalLaunch?,
+        title: String = "Local terminal",
+        container: ContainerSession? = nil
+    ) -> SessionTab {
+        let folder = selected.flatMap { $0.isLocal && $0.localLaunch?.arguments.contains("-c") != true
+            ? $0.screen.workingDirectory
+            : nil
+        }
         let tab = addTab(select: false)
-        startLocal(tab, launch: launch ?? .loginShell(directory: folder, integration: ShellIntegration.local), title: title, container: container)
-        if select { selectTab(tab.id) }
+        startLocal(
+            tab,
+            launch: launch ?? .loginShell(directory: folder, integration: ShellIntegration.local),
+            title: title,
+            container: container
+        )
+        if select {
+            selectTab(tab.id)
+        }
         return tab
     }
 
@@ -696,7 +875,12 @@ enum ConnectionState: Equatable {
         guard !tab.isLocal, !tab.connected, !tab.busy, tab.desktop == nil, tab.savedSessionID == nil else { return }
         tab.newConnectionType = nil
         tab.error = nil
-        startLocal(tab, launch: .loginShell(directory: nil, integration: ShellIntegration.local), title: "Local terminal", container: nil)
+        startLocal(
+            tab,
+            launch: .loginShell(directory: nil, integration: ShellIntegration.local),
+            title: "Local terminal",
+            container: nil
+        )
         if selection == tab.id {
             // The file sidebar observes the workspace, so an in-place change of the selected tab's kind must redraw it.
             objectWillChange.send()
@@ -705,22 +889,32 @@ enum ConnectionState: Equatable {
     }
 
     private func startLocal(_ tab: SessionTab, launch: LocalLaunch, title: String, container: ContainerSession?) {
-        tab.isLocal = true; tab.title = title
-        tab.host = container?.summary ?? "127.0.0.1"; tab.username = NSUserName(); tab.container = container
+        tab.isLocal = true
+        tab.title = title
+        tab.host = container?.summary ?? "127.0.0.1"
+        tab.username = NSUserName()
+        tab.container = container
         tab.encoding = container?.encoding ?? .utf8
-        tab.screen = TerminalPreferences.newScreen(); tab.screenRevision += 1
+        tab.screen = TerminalPreferences.newScreen()
+        tab.screenRevision += 1
         tab.localLaunch = launch
         startLocalTerminal(tab)
     }
+
     public func startLocalTerminal(_ tab: SessionTab) {
         guard tab.isLocal, tab.localShell == nil else { return }
-        let epoch = UUID(); tab.epoch = epoch
+        let epoch = UUID()
+        tab.epoch = epoch
         let pump = TerminalOutputPump { [weak self, weak tab] bytes, ended in
             guard let tab, tab.epoch == epoch else { return }
-            if !bytes.isEmpty { self?.terminalReceived(tab, bytes: bytes) }
+            if !bytes.isEmpty {
+                self?.terminalReceived(tab, bytes: bytes)
+            }
             if ended {
-                tab.localShell?.close(); tab.localShell = nil
-                tab.terminalReady = false; tab.connected = false
+                tab.localShell?.close()
+                tab.localShell = nil
+                tab.terminalReady = false
+                tab.connected = false
                 tab.status = tab.container?.tool.runsCommand == false ? "Connection closed" : "Shell closed"
                 self?.recordings.stop(tab)
                 self?.logs.stop(tab)
@@ -731,20 +925,31 @@ enum ConnectionState: Equatable {
         switch tab.container?.tool {
         case .telnet?:
             guard let container = tab.container else { return }
-            tab.connected = false; tab.terminalReady = false; tab.status = "Connecting…"; tab.error = nil
+            tab.connected = false
+            tab.terminalReady = false
+            tab.status = "Connecting…"
+            tab.error = nil
             let rows = tab.screen.rows, columns = tab.screen.cols
             beginHistory(tab)
             Task { @MainActor [weak self, weak tab] in
                 do {
-                    let connection = try await TelnetConnection.connect(host: container.target, port: container.effectivePort,
-                                                                         terminalType: TerminalPreferences.terminalType,
-                                                                         rows: rows, columns: columns, output: output)
-                    guard let tab, tab.epoch == epoch else { connection.close(); return }
+                    let connection = try await TelnetConnection.connect(
+                        host: container.target,
+                        port: container.effectivePort,
+                        terminalType: TerminalPreferences.terminalType,
+                        rows: rows,
+                        columns: columns,
+                        output: output
+                    )
+                    guard let tab, tab.epoch == epoch else { connection.close()
+                        return
+                    }
                     tab.localShell = connection
                     self?.localTerminalStarted(tab)
                 } catch {
                     guard let tab, tab.epoch == epoch else { return }
-                    tab.status = "Connection failed"; tab.error = message(for: error)
+                    tab.status = "Connection failed"
+                    tab.error = message(for: error)
                     self?.endHistory(tab, .failed, detail: tab.error)
                 }
             }
@@ -755,7 +960,8 @@ enum ConnectionState: Equatable {
                 tab.localShell = try SerialPort(path: container.target, settings: container.serialSettings) { output(Array($0)) }
                 localTerminalStarted(tab)
             } catch {
-                tab.status = "Connection failed"; tab.error = message(for: error)
+                tab.status = "Connection failed"
+                tab.error = message(for: error)
                 endHistory(tab, .failed, detail: tab.error)
             }
         default:
@@ -763,7 +969,12 @@ enum ConnectionState: Equatable {
             tab.localLaunch = launch
             do {
                 let shell = try LocalShell(rows: tab.screen.rows, columns: tab.screen.cols, launch: launch) { output(Array($0)) }
-                shell.resize(rows: tab.screen.rows, columns: tab.screen.cols, pixelWidth: tab.reportedPixels.width, pixelHeight: tab.reportedPixels.height)
+                shell.resize(
+                    rows: tab.screen.rows,
+                    columns: tab.screen.cols,
+                    pixelWidth: tab.reportedPixels.width,
+                    pixelHeight: tab.reportedPixels.height
+                )
                 pump.attach(shell)
                 tab.localShell = shell
                 localTerminalStarted(tab)
@@ -773,17 +984,24 @@ enum ConnectionState: Equatable {
 
     private func localTerminalStarted(_ tab: SessionTab) {
         tab.terminalID = UUID()
-        tab.connected = true; tab.terminalReady = true; tab.status = "Connected"; tab.error = nil
+        tab.connected = true
+        tab.terminalReady = true
+        tab.status = "Connected"
+        tab.error = nil
         if tab.container != nil {
-            if tab.historyID == nil { beginHistory(tab) }
+            if tab.historyID == nil {
+                beginHistory(tab)
+            }
             noteHistory(tab, .connected)
         }
         startAutomaticLog(tab)
     }
+
     public func closeTab(_ tab: SessionTab) async {
         await disconnect(tab)
         removeFromTabBar(tab)
     }
+
     /// Takes a tab out of the tab bar and its split, and shows a neighbor. The last tab gives way to a local terminal.
     func removeFromTabBar(_ tab: SessionTab) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
@@ -791,37 +1009,53 @@ enum ConnectionState: Equatable {
         if let layout = group(containing: tab.id) {
             let remaining = layout.tabIDs.filter { $0 != tab.id }
             setGroup(containing: tab.id, to: layout.removing(tab.id))
-            if selection == tab.id, let next = remaining.first { selectTab(next) }
+            if selection == tab.id, let next = remaining.first {
+                selectTab(next)
+            }
         } else if tabs.isEmpty {
             _ = addLocalTab()
         } else if selection == tab.id {
             selectTab(tabs[min(index, tabs.count - 1)].id)
         }
     }
+
     /// Disconnects and closes the tab, or its own window when it was opened in one.
     public func disconnectAndClose(_ tab: SessionTab) async {
-        if let window = sessionWindows[tab.id]?.window { window.close(); return }
+        if let window = sessionWindows[tab.id]?.window {
+            window.close()
+            return
+        }
         await closeTab(tab)
     }
+
     public func disconnect(_ tab: SessionTab) async {
         await endConnection(tab, lost: false)
     }
 
     private func endConnection(_ tab: SessionTab, lost: Bool) async {
-        tab.savedConnectionTask?.cancel(); tab.savedConnectionTask = nil
+        tab.savedConnectionTask?.cancel()
+        tab.savedConnectionTask = nil
         tab.desktop?.disconnect()
         tab.epoch = UUID()
-        tab.localShell?.close(); tab.localShell = nil
+        tab.localShell?.close()
+        tab.localShell = nil
         answerHostKey(tab, approve: false)
         answerLogin(tab, answers: nil)
         tab.hostKeyChange = nil
         let ssh = tab.session, transfer = tab.transfer, shell = tab.shell, jump = tab.pendingJump
         tab.pendingJump = nil
-        tab.route = []; tab.routeSessions = []; tab.checkingRoute = false
+        tab.route = []
+        tab.routeSessions = []
+        tab.checkingRoute = false
         tab.disconnectWatcher?.cancel()
         tab.disconnectWatcher = nil
-        tab.keepAliveTask?.cancel(); tab.keepAliveTask = nil
-        if !lost { tab.reconnectTask?.cancel(); tab.reconnectTask = nil; tab.reconnectAttempts = 0 }
+        tab.keepAliveTask?.cancel()
+        tab.keepAliveTask = nil
+        if !lost {
+            tab.reconnectTask?.cancel()
+            tab.reconnectTask = nil
+            tab.reconnectAttempts = 0
+        }
         endHistory(tab, lost ? .lost : .closed)
         tab.sessionKey = nil
         tab.pendingCopies = nil
@@ -829,18 +1063,37 @@ enum ConnectionState: Equatable {
         tab.forwards = []
         tab.forwardStarts.removeAll()
         tab.forwardingErrors = []
-        tab.resizeTask?.cancel(); tab.resizeTask = nil
-        tab.shellOutput?.cancel(); tab.inputTask?.cancel(); tab.shellOutput = nil; tab.inputTask = nil
-        tab.shell = nil; tab.terminalReady = false; tab.terminalStarting = false; tab.pendingInput = []; tab.pendingInputBytes = 0
-        tab.transferOpening = nil; tab.remoteTree.reset(); tab.remoteBrowser.clear()
+        tab.resizeTask?.cancel()
+        tab.resizeTask = nil
+        tab.shellOutput?.cancel()
+        tab.inputTask?.cancel()
+        tab.shellOutput = nil
+        tab.inputTask = nil
+        tab.shell = nil
+        tab.terminalReady = false
+        tab.terminalStarting = false
+        tab.pendingInput = []
+        tab.pendingInputBytes = 0
+        tab.transferOpening = nil
+        tab.remoteTree.reset()
+        tab.remoteBrowser.clear()
         recordings.stop(tab)
         logs.stop(tab)
-        tab.session = nil; tab.transfer = nil; tab.busy = false; tab.progress = nil; tab.status = "Disconnected"
-        tab.password = ""; tab.keyPassphrase = ""; tab.jumpSecrets = [:]; tab.filesLoaded = false; tab.entries = []
+        tab.session = nil
+        tab.transfer = nil
+        tab.busy = false
+        tab.progress = nil
+        tab.status = "Disconnected"
+        tab.password = ""
+        tab.keyPassphrase = ""
+        tab.jumpSecrets = [:]
+        tab.filesLoaded = false
+        tab.entries = []
         // Straight to the end state: a lost connection was up until now.
         tab.moveConnection(to: lost ? .lost : .disconnected)
         // Whatever the shell's programs left (the alternate screen, a scroll region, colors) ends with them.
-        tab.screen.endProgram(); tab.screenRevision += 1
+        tab.screen.endProgram()
+        tab.screenRevision += 1
         if lost {
             tab.status = "Connection lost"
             tab.error = nil
@@ -852,11 +1105,14 @@ enum ConnectionState: Equatable {
         try? await ssh?.close()
         try? await jump?.close()
     }
+
     public func closeWorkspaceTabs(lockingVault: Bool = true) async {
         saveOpenTabs()
         stopWorkspaceObservers()
         for tab in tabs { await disconnect(tab) }
-        if lockingVault, sessionWindows.isEmpty { await lockVault() }
+        if lockingVault, sessionWindows.isEmpty {
+            await lockVault()
+        }
     }
 
     public func closeWorkspaceWindow(lockingVault: Bool) async {
@@ -869,16 +1125,24 @@ enum ConnectionState: Equatable {
         transferWindow = nil
         await closeAll(lockingVault: lockingVault)
     }
+
     public func closeAll(lockingVault: Bool = true) async {
         let windows = Array(sessionWindows.values)
-        for controller in windows { controller.close(); await disconnect(controller.tab) }
+        for controller in windows { controller.close()
+            await disconnect(controller.tab)
+        }
         for tab in tabs { await disconnect(tab) }
-        if lockingVault { await lockVault() }
+        if lockingVault {
+            await lockVault()
+        }
     }
 
     public func connect(_ tab: SessionTab) async {
         guard tab.desktop == nil, NewConnectionType.usesSSHForm(tab.newConnectionType) else { return }
-        if tab.isLocal { startLocalTerminal(tab); return }
+        if tab.isLocal {
+            startLocalTerminal(tab)
+            return
+        }
         guard !tab.busy, !tab.connected else { return }
         tab.error = nil
         tab.hostKeyChange = nil
@@ -889,12 +1153,17 @@ enum ConnectionState: Equatable {
         }
         let host = tab.host.trimmingCharacters(in: .whitespacesAndNewlines)
         if let security = tab.ftpSecurity {
-            guard let port = Int(tab.port), (1...65535).contains(port), !host.isEmpty else { tab.error = "Enter a host and valid TCP ports."; return }
+            guard let port = Int(tab.port), (1...65535).contains(port), !host.isEmpty else { tab.error = "Enter a host and valid TCP ports."
+                return
+            }
             await connectFTP(tab, host: host, port: port, security: security)
             return
         }
-        guard Int(tab.port).map({ (1...65535).contains($0) }) == true, !host.isEmpty, !tab.username.isEmpty || tab.signIn == .sessionKey,
-              !tab.useProxy || (!tab.proxyHost.isEmpty && Int(tab.proxyPort).map { (1...65535).contains($0) } == true) else {
+        guard
+            Int(tab.port).map({ (1...65535).contains($0) }) == true, !host.isEmpty,
+            !tab.username.isEmpty || tab.signIn == .sessionKey,
+            !tab.useProxy || (!tab.proxyHost.isEmpty && Int(tab.proxyPort).map { (1...65535).contains($0) } == true)
+        else {
             tab.error = "Enter a host, username and valid TCP ports."
             return
         }
@@ -912,7 +1181,9 @@ enum ConnectionState: Equatable {
             return
         }
 
-        if !tab.opensAutomatically && !tab.renamed { tab.title = tab.account }
+        if !tab.opensAutomatically && !tab.renamed {
+            tab.title = tab.account
+        }
         tab.busy = true
         tab.status = "Connecting…"
         let secret = tab.identityPath == nil ? (tab.useAgent ? "" : tab.password) : tab.keyPassphrase
@@ -920,27 +1191,43 @@ enum ConnectionState: Equatable {
         let hopNames = sessionTree.jumpRoute(for: target, excluding: tab.savedSessionID)?.map(\.name) ?? []
         let listed = tab.jumpPath.map { tab.jumpSecrets[$0] ?? "" }
         let jumpSecrets = Array(repeating: "", count: max(0, hops.count - listed.count)) + listed.suffix(hops.count)
-        tab.password = ""; tab.keyPassphrase = ""; tab.jumpSecrets = [:]
-        defer { if tab.epoch == epoch { tab.busy = false } }
+        tab.password = ""
+        tab.keyPassphrase = ""
+        tab.jumpSecrets = [:]
+        defer {
+            if tab.epoch == epoch {
+                tab.busy = false
+            }
+        }
         beginHistory(tab, key: tab.signIn == .sessionKey ? tab.sessionKey : nil)
         history.addRoute(to: tab.historyID, target: target, hops: hops, names: hopNames)
         do {
             let signIn = TabSignIn(model: self, tab: tab, epoch: epoch)
-            let ssh = try await service.openSSH(target, hops: hops, secret: secret, jumpSecrets: jumpSecrets, handler: signIn) { server in
-                if tab.epoch == epoch { tab.pendingJump = server; tab.routeSessions.append(server) }
-            }
+            let ssh = try await service
+                .openSSH(target, hops: hops, secret: secret, jumpSecrets: jumpSecrets, handler: signIn) { server in
+                    if tab.epoch == epoch {
+                        tab.pendingJump = server
+                        tab.routeSessions.append(server)
+                    }
+                }
             tab.pendingJump = nil
             tab.session = ssh
-            tab.route = hops.isEmpty ? [] : hops.enumerated().map { index, hop in
-                routeStop(index < hopNames.count ? hopNames[index] : hop.host, hop)
-            } + [routeStop(tab.title, target)]
+            tab.route = hops.isEmpty
+                ? []
+                : hops.enumerated().map { index, hop in
+                    routeStop(index < hopNames.count ? hopNames[index] : hop.host, hop)
+                } + [routeStop(tab.title, target)]
             tab.connected = true
             tab.transportLost = false
             tab.status = "Connected"
             noteHistory(tab, .connected)
-            if let id = tab.savedSessionID, let key = tab.sessionKey { sessionTree.sessionKeys[id] = key }
+            if let id = tab.savedSessionID, let key = tab.sessionKey {
+                sessionTree.sessionKeys[id] = key
+            }
             // A new connection starts on a clear screen; the earlier one's text stays in the scrollback.
-            if tab.hasConnected { tab.screen.clearKeepingScrollback() }
+            if tab.hasConnected {
+                tab.screen.clearKeepingScrollback()
+            }
             tab.hasConnected = true
             tab.feed(T("Connected to") + " \(KnownHosts.endpoint(host: target.host, port: target.port))\n")
             tab.disconnectWatcher = Task { @MainActor [weak self, weak tab] in
@@ -963,32 +1250,55 @@ enum ConnectionState: Equatable {
             tab.error = ConnectionService.failureText(error, reported: tab.error)
             endHistory(tab, .failed, detail: tab.error)
             // A key that did not work is asked for again next time.
-            if let id = tab.savedSessionID, tab.signIn == .sessionKey { sessionTree.sessionKeys[id] = nil }
+            if let id = tab.savedSessionID, tab.signIn == .sessionKey {
+                sessionTree.sessionKeys[id] = nil
+            }
             tab.sessionKey = nil
             try? await server?.close()
         }
     }
 
     /// The vault entry that holds a private key's passphrase.
-    static func passphraseID(_ path: String) -> String { "passphrase:" + path }
+    static func passphraseID(_ path: String) -> String {
+        "passphrase:" + path
+    }
 
     func confirmKey(_ tab: SessionTab, endpoint: String, key: String, epoch: UUID) async throws {
         guard tab.epoch == epoch else { throw WorkspaceError.rejectedHostKey }
-        do { if try knownHosts.isTrusted(endpoint: endpoint, key: key) { return } }
-        catch WorkspaceError.changedHostKey {
+        do {
+            if try knownHosts.isTrusted(endpoint: endpoint, key: key) {
+                return
+            }
+        } catch WorkspaceError.changedHostKey {
             guard let savedKey = knownHosts.trustedKey(for: endpoint) else { throw WorkspaceError.rejectedHostKey }
-            tab.hostKeyChange = try HostKeyChange(endpoint: endpoint, savedFingerprint: KnownHosts.fingerprint(savedKey),
-                                                  receivedFingerprint: KnownHosts.fingerprint(key), savedKey: savedKey, receivedKey: key)
+            tab.hostKeyChange = try HostKeyChange(
+                endpoint: endpoint,
+                savedFingerprint: KnownHosts.fingerprint(savedKey),
+                receivedFingerprint: KnownHosts.fingerprint(key),
+                savedKey: savedKey,
+                receivedKey: key
+            )
             knownHosts.record(.blocked, endpoint: endpoint, key: key, previous: savedKey)
             tab.error = "The server host key has changed. Review its fingerprint before reconnecting."
             throw WorkspaceError.changedHostKey(endpoint)
-        } catch { tab.error = message(for: error); throw error }
+        } catch { tab.error = message(for: error)
+            throw error
+        }
         guard tab.trustContinuation == nil else { throw WorkspaceError.rejectedHostKey }
         let prompt = HostKeyPrompt(endpoint: endpoint, fingerprint: try KnownHosts.fingerprint(key), key: key)
-        try await withCheckedThrowingContinuation { continuation in tab.trustContinuation = continuation; tab.hostKeyPrompt = prompt }
+        try await withCheckedThrowingContinuation { continuation in tab.trustContinuation = continuation
+            tab.hostKeyPrompt = prompt
+        }
         guard tab.epoch == epoch else { throw WorkspaceError.rejectedHostKey }
     }
-    func askLogin(_ tab: SessionTab, endpoint: String, challenge: SSHLoginChallenge, epoch: UUID, asksSessionKey: Bool = false) async throws -> [String] {
+
+    func askLogin(
+        _ tab: SessionTab,
+        endpoint: String,
+        challenge: SSHLoginChallenge,
+        epoch: UUID,
+        asksSessionKey: Bool = false
+    ) async throws -> [String] {
         guard tab.epoch == epoch, tab.loginContinuation == nil else { throw SSHError.signInCancelled }
         let prompt = LoginChallengePrompt(endpoint: endpoint, challenge: challenge, asksSessionKey: asksSessionKey)
         let answers = try await withCheckedThrowingContinuation { continuation in
@@ -1004,8 +1314,9 @@ enum ConnectionState: Equatable {
         guard let continuation = tab.loginContinuation else { return }
         tab.loginContinuation = nil
         tab.loginChallenge = nil
-        if let answers { continuation.resume(returning: answers) }
-        else {
+        if let answers {
+            continuation.resume(returning: answers)
+        } else {
             tab.loginCancelled = true
             continuation.resume(throwing: SSHError.signInCancelled)
         }
@@ -1014,7 +1325,8 @@ enum ConnectionState: Equatable {
     public func answerHostKey(_ tab: SessionTab, approve: Bool) {
         guard let continuation = tab.trustContinuation else { return }
         let prompt = tab.hostKeyPrompt
-        tab.trustContinuation = nil; tab.hostKeyPrompt = nil
+        tab.trustContinuation = nil
+        tab.hostKeyPrompt = nil
         do {
             try Self.settleHostKey(prompt, approve: approve, knownHosts: knownHosts)
             continuation.resume()
@@ -1023,8 +1335,11 @@ enum ConnectionState: Equatable {
 
     private func routeStop(_ name: String, _ connection: SavedConnection) -> RouteStop {
         let endpoint = KnownHosts.endpoint(host: connection.host, port: connection.port)
-        return RouteStop(name: name, endpoint: endpoint,
-                         fingerprint: knownHosts.trustedKey(for: endpoint).flatMap { try? KnownHosts.fingerprint($0) })
+        return RouteStop(
+            name: name,
+            endpoint: endpoint,
+            fingerprint: knownHosts.trustedKey(for: endpoint).flatMap { try? KnownHosts.fingerprint($0) }
+        )
     }
 
     /// Asks every server on the route where it sees the connection coming from (`$SSH_CONNECTION`), so the user can
@@ -1034,9 +1349,17 @@ enum ConnectionState: Equatable {
         guard let destination = tab.session, !tab.checkingRoute, tab.route.count == tab.routeSessions.count + 1 else { return }
         let epoch = tab.epoch
         tab.checkingRoute = true
-        defer { if tab.epoch == epoch { tab.checkingRoute = false } }
+        defer {
+            if tab.epoch == epoch {
+                tab.checkingRoute = false
+            }
+        }
         for (index, session) in (tab.routeSessions + [destination]).enumerated() {
-            let reply = try? await session.runCommand("printf '%s' \"$SSH_CONNECTION\"", maxResponseBytes: 512, timeoutSeconds: 20)
+            let reply = try? await session.runCommand(
+                "printf '%s' \"$SSH_CONNECTION\"",
+                maxResponseBytes: 512,
+                timeoutSeconds: 20
+            )
             guard tab.epoch == epoch, index < tab.route.count else { return }
             tab.route[index].seen = RouteStop.Seen(sshConnection: reply)
         }
@@ -1063,10 +1386,16 @@ enum ConnectionState: Equatable {
         }
         await connect(tab)
     }
+
     public func startTerminal(_ tab: SessionTab) async {
         guard tab.connected, let ssh = tab.session, tab.shell == nil, !tab.terminalStarting else { return }
-        let epoch = tab.epoch; tab.terminalStarting = true
-        defer { if tab.epoch == epoch { tab.terminalStarting = false } }
+        let epoch = tab.epoch
+        tab.terminalStarting = true
+        defer {
+            if tab.epoch == epoch {
+                tab.terminalStarting = false
+            }
+        }
         do {
             let agent = tab.forwardsAgent ? (tab.agentSocket ?? SSHAgentClient.environment()?.socketPath) : nil
             var x11: SSHX11Configuration?
@@ -1074,16 +1403,34 @@ enum ConnectionState: Equatable {
                 x11 = try await Task.detached(priority: .userInitiated) { try SSHX11Configuration.localDisplay() }.value
                 guard tab.epoch == epoch else { return }
             }
-            let shell = try await ssh.openShell(rows: tab.screen.rows, columns: tab.screen.cols,
-                                                term: TerminalPreferences.terminalType, environment: LocalLaunch.sshEnvironment(),
-                                                agentSocket: agent, x11: x11)
-            guard tab.epoch == epoch else { await shell.close(); return }
-            try await shell.resize(rows: tab.screen.rows, columns: tab.screen.cols, pixelWidth: tab.reportedPixels.width, pixelHeight: tab.reportedPixels.height)
-            guard tab.epoch == epoch else { await shell.close(); return }
+            let shell = try await ssh.openShell(
+                rows: tab.screen.rows,
+                columns: tab.screen.cols,
+                term: TerminalPreferences.terminalType,
+                environment: LocalLaunch.sshEnvironment(),
+                agentSocket: agent,
+                x11: x11
+            )
+            guard tab.epoch == epoch else { await shell.close()
+                return
+            }
+            try await shell.resize(
+                rows: tab.screen.rows,
+                columns: tab.screen.cols,
+                pixelWidth: tab.reportedPixels.width,
+                pixelHeight: tab.reportedPixels.height
+            )
+            guard tab.epoch == epoch else { await shell.close()
+                return
+            }
             tab.terminalID = UUID()
-            tab.shell = shell; tab.terminalReady = true; tab.error = nil
+            tab.shell = shell
+            tab.terminalReady = true
+            tab.error = nil
             startAutomaticLog(tab)
-            if ShellIntegration.remote { installShellIntegration(tab) }
+            if ShellIntegration.remote {
+                installShellIntegration(tab)
+            }
             runStartupCommands(tab)
             tab.shellOutput = Task { @MainActor [weak self, weak tab] in
                 do {
@@ -1091,11 +1438,19 @@ enum ConnectionState: Equatable {
                         guard let tab, tab.epoch == epoch, !Task.isCancelled else { return }
                         self?.terminalReceived(tab, bytes: bytes)
                     }
-                } catch { if let tab, tab.epoch == epoch, !Task.isCancelled { tab.error = message(for: error) } }
+                } catch {
+                    if let tab, tab.epoch == epoch, !Task.isCancelled {
+                        tab.error = message(for: error)
+                    }
+                }
                 if let tab, tab.epoch == epoch {
-                    tab.inputTask?.cancel(); tab.inputTask = nil
-                    tab.pendingInput.removeAll(); tab.pendingInputBytes = 0
-                    tab.terminalReady = false; tab.shell = nil; tab.status = "Shell closed"
+                    tab.inputTask?.cancel()
+                    tab.inputTask = nil
+                    tab.pendingInput.removeAll()
+                    tab.pendingInputBytes = 0
+                    tab.terminalReady = false
+                    tab.shell = nil
+                    tab.status = "Shell closed"
                     // `exit` or `logout` ends the session like a terminal app: the tab goes away. A shell that
                     // stops without an exit status (the connection dropped) keeps the tab for Reconnect.
                     if shell.exitStatus != nil, tab.error == nil, !Task.isCancelled {
@@ -1104,8 +1459,13 @@ enum ConnectionState: Equatable {
                     }
                 }
             }
-        } catch { if tab.epoch == epoch { tab.error = message(for: error) } }
+        } catch {
+            if tab.epoch == epoch {
+                tab.error = message(for: error)
+            }
+        }
     }
+
     public func sendTerminal(_ tab: SessionTab, bytes: [UInt8]) {
         enqueueTerminalInput(tab, bytes: bytes, records: false)
     }
@@ -1117,11 +1477,19 @@ enum ConnectionState: Equatable {
         guard !raw.isEmpty else { return }
         let bytes = tab.decoder.decode(raw)
         tab.bytesReceived += raw.count
-        if !tab.outputPending, tab.id != selection, !isVisible(tab) { tab.outputPending = true }
+        if !tab.outputPending, tab.id != selection, !isVisible(tab) {
+            tab.outputPending = true
+        }
         let scrollback = TerminalPreferences.scrollback
-        if tab.screen.options.scrollbackSize != scrollback { tab.screen.setScrollbackSize(scrollback) }
+        if tab.screen.options.scrollbackSize != scrollback {
+            tab.screen.setScrollbackSize(scrollback)
+        }
         let before = LineTimes.cursorLine(tab.screen)
-        if let commands = tab.commands { commands.feed(bytes, to: tab.screen) } else { tab.screen.feed(bytes) }
+        if let commands = tab.commands {
+            commands.feed(bytes, to: tab.screen)
+        } else {
+            tab.screen.feed(bytes)
+        }
         tab.lineTimes.touch(from: before, to: LineTimes.cursorLine(tab.screen), at: Date(), screen: tab.screen)
         tab.screenRevision += 1
         recordings.output(tab, bytes: bytes)
@@ -1136,7 +1504,9 @@ enum ConnectionState: Equatable {
                 let trimmed = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
                 // Shells set the title at every prompt; an unchanged one would redraw every view of the tab.
                 let programTitle = trimmed.isEmpty ? nil : trimmed
-                if tab.programTitle != programTitle { tab.programTitle = programTitle }
+                if tab.programTitle != programTitle {
+                    tab.programTitle = programTitle
+                }
             case .clipboard(let text):
                 // OSC 52 lets a program on the server write the Mac's clipboard, so it is off unless turned on.
                 if TerminalPreferences.allowsClipboardWrites {
@@ -1152,7 +1522,9 @@ enum ConnectionState: Equatable {
         let now = Date()
         guard now.timeIntervalSince(tab.lastBell) >= 0.25 else { return }
         tab.lastBell = now
-        if !isVisible(tab) && tab.id != selection { tab.bellPending = true }
+        if !isVisible(tab) && tab.id != selection {
+            tab.bellPending = true
+        }
         if TerminalPreferences.bellBouncesDock, TerminalPreferences.bell != .off, !NSApp.isActive {
             NSApp.requestUserAttention(.informationalRequest)
         }
@@ -1166,16 +1538,24 @@ enum ConnectionState: Equatable {
     /// Starts or stops the session log for a tab.
     func toggleLogging(_ tab: SessionTab? = nil) {
         guard let tab = tab ?? selected else { return }
-        if logs.isLogging(tab) { logs.stop(tab) } else { startLog(tab) }
+        if logs.isLogging(tab) {
+            logs.stop(tab)
+        } else {
+            startLog(tab)
+        }
     }
 
     /// Starts a log for a terminal that just opened, when Settings logs every session.
     func startAutomaticLog(_ tab: SessionTab) {
-        if TerminalPreferences.logsEverySession { startLog(tab) }
+        if TerminalPreferences.logsEverySession {
+            startLog(tab)
+        }
     }
 
     private func startLog(_ tab: SessionTab) {
-        if let url = logs.start(tab) { noteHistory(tab, .log, detail: url.path) }
+        if let url = logs.start(tab) {
+            noteHistory(tab, .log, detail: url.path)
+        }
     }
 
     /// Changes a tab's encoding, and the saved session's, so it opens the same way next time.
@@ -1196,7 +1576,8 @@ enum ConnectionState: Equatable {
     /// Whether a tab is on screen: the selected tab, a pane of the split on screen, or a session in its own window.
     func isVisible(_ tab: SessionTab) -> Bool {
         // NSApp is nil when no app is running, as in tests; nothing is on screen then.
-        (NSApp?.isActive ?? false) && (tab.id == selection || split?.contains(tab.id) == true || sessionWindows[tab.id]?.window?.isKeyWindow == true)
+        (NSApp?.isActive ?? false) &&
+            (tab.id == selection || split?.contains(tab.id) == true || sessionWindows[tab.id]?.window?.isKeyWindow == true)
     }
 
     private func commandFinished(_ tab: SessionTab, _ mark: CommandMark) {
@@ -1204,16 +1585,25 @@ enum ConnectionState: Equatable {
         commandObservers[tab.id]?(mark)
         let threshold = ShellIntegration.notifyAfter
         guard threshold > 0, let duration = mark.duration, duration >= threshold, !isVisible(tab) else { return }
-        if tab.id != selection { tab.attention = true }
+        if tab.id != selection {
+            tab.attention = true
+        }
         let command = mark.command.map { String($0.prefix(80)) } ?? T("Command")
         let result = mark.exitCode.map { $0 == 0 ? T("Succeeded") : String(format: T("Exit code %d"), $0) } ?? T("Finished")
         CommandNotifier.shared.model = self
-        CommandNotifier.shared.notify(title: command, body: "\(result) · \(formatDuration(duration)) · \(UIStrings.text(tab.title, language: language))", tab: tab.id)
+        CommandNotifier.shared.notify(
+            title: command,
+            body: "\(result) · \(formatDuration(duration)) · \(UIStrings.text(tab.title, language: language))",
+            tab: tab.id
+        )
     }
 
     /// Shows a tab from a notification or the menu bar: selects it, or brings its own window forward.
     func reveal(tab id: UUID) {
-        if let window = sessionWindows[id]?.window { window.makeKeyAndOrderFront(nil); return }
+        if let window = sessionWindows[id]?.window {
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
         guard tabs.contains(where: { $0.id == id }) else { return }
         workspaceMode = .terminal
         selectTab(id)
@@ -1228,7 +1618,9 @@ enum ConnectionState: Equatable {
     }
 
     /// Whether the shell in a tab reports its prompts.
-    func hasShellIntegration(_ tab: SessionTab) -> Bool { !tab.screen.commandMarks.isEmpty }
+    func hasShellIntegration(_ tab: SessionTab) -> Bool {
+        !tab.screen.commandMarks.isEmpty
+    }
 
     func navigate(_ action: TerminalNavigation, in tab: SessionTab? = nil) {
         guard let tab = tab ?? selected else { return }
@@ -1237,32 +1629,51 @@ enum ConnectionState: Equatable {
 
     /// `records` is false for what a user or command did not type, such as a terminal's replies.
     /// `encodes` is false for bytes that must reach the server unchanged, such as ZMODEM.
-    @discardableResult func enqueueTerminalInput(_ tab: SessionTab, bytes utf8: [UInt8], records: Bool = true, encodes: Bool = true) -> Bool {
+    @discardableResult
+    func enqueueTerminalInput(
+        _ tab: SessionTab,
+        bytes utf8: [UInt8],
+        records: Bool = true,
+        encodes: Bool = true
+    ) -> Bool {
         let bytes = encodes ? tab.encoding.encode(utf8) : utf8
         guard tab.terminalReady, !bytes.isEmpty, bytes.count <= 262144 else { return false }
         tab.bytesSent += bytes.count
         if tab.isLocal {
             guard let shell = tab.localShell else { return false }
-            if records { captureCommands(tab, utf8) }
+            if records {
+                captureCommands(tab, utf8)
+            }
             shell.send(bytes)
             return true
         }
         guard let shell = tab.shell else { return false }
-        guard tab.pendingInputBytes + bytes.count <= 262144 else { tab.error = "Terminal input queue exceeds 256 KiB."; return false }
-        if records { captureCommands(tab, utf8) }
-        tab.pendingInput.append(bytes); tab.pendingInputBytes += bytes.count
+        guard tab.pendingInputBytes + bytes.count <= 262144 else { tab.error = "Terminal input queue exceeds 256 KiB."
+            return false
+        }
+        if records {
+            captureCommands(tab, utf8)
+        }
+        tab.pendingInput.append(bytes)
+        tab.pendingInputBytes += bytes.count
         guard tab.inputTask == nil else { return true }
         let epoch = tab.epoch
         let terminalID = tab.terminalID
         tab.inputTask = Task { @MainActor [weak tab] in
             guard let tab else { return }
-            defer { if tab.epoch == epoch, tab.shell === shell { tab.inputTask = nil } }
+            defer {
+                if tab.epoch == epoch, tab.shell === shell {
+                    tab.inputTask = nil
+                }
+            }
             while !tab.pendingInput.isEmpty, tab.epoch == epoch, tab.terminalID == terminalID, !Task.isCancelled {
-                let bytes = tab.pendingInput.removeFirst(); tab.pendingInputBytes -= bytes.count
+                let bytes = tab.pendingInput.removeFirst()
+                tab.pendingInputBytes -= bytes.count
                 do { try await shell.send(bytes) }
                 catch {
                     if tab.epoch == epoch, tab.shell === shell, !Task.isCancelled {
-                        tab.pendingInput.removeAll(); tab.pendingInputBytes = 0
+                        tab.pendingInput.removeAll()
+                        tab.pendingInputBytes = 0
                         tab.error = message(for: error)
                     }
                     return
@@ -1271,6 +1682,7 @@ enum ConnectionState: Equatable {
         }
         return true
     }
+
     public func resizeTerminal(_ tab: SessionTab, rows: Int, columns: Int) {
         let rows = min(200, max(5, rows)), columns = min(400, max(20, columns))
         // The size in pixels changes with the font as well, and image programs read it from the PTY.
@@ -1280,7 +1692,8 @@ enum ConnectionState: Equatable {
         guard resized || pixels != tab.reportedPixels else { return }
         tab.reportedPixels = pixels
         if resized {
-            tab.screen.resize(rows: rows, cols: columns); tab.screenRevision += 1
+            tab.screen.resize(rows: rows, cols: columns)
+            tab.screenRevision += 1
             recordings.resize(tab, rows: rows, columns: columns)
         }
         tab.localShell?.resize(rows: rows, columns: columns, pixelWidth: pixels.width, pixelHeight: pixels.height)
@@ -1288,26 +1701,51 @@ enum ConnectionState: Equatable {
         if let shell = tab.shell {
             tab.resizeTask = Task {
                 do {
-                    try await Task.sleep(nanoseconds: 80_000_000); try Task.checkCancellation()
+                    try await Task.sleep(nanoseconds: 80_000_000)
+                    try Task.checkCancellation()
                     try await shell.resize(rows: rows, columns: columns, pixelWidth: pixels.width, pixelHeight: pixels.height)
-                } catch {}
+                } catch { }
             }
         }
     }
+
     public func execute(_ tab: SessionTab) async {
-        guard !tab.busy, let ssh = tab.session, !tab.command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard
+            !tab.busy, let ssh = tab.session,
+            !tab.command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
         let command = tab.command, epoch = tab.epoch
-        tab.command = ""; tab.busy = true; tab.error = nil; tab.status = "Running command…"; tab.feed("$ \(command)\n")
-        defer { if tab.epoch == epoch { tab.busy = false; tab.status = tab.connected ? "Connected" : "Disconnected" } }
+        tab.command = ""
+        tab.busy = true
+        tab.error = nil
+        tab.status = "Running command…"
+        tab.feed("$ \(command)\n")
+        defer {
+            if tab.epoch == epoch {
+                tab.busy = false
+                tab.status = tab.connected ? "Connected" : "Disconnected"
+            }
+        }
         do {
             let output = try await ssh.runCommand(command, includeStandardError: true)
-            if tab.epoch == epoch { tab.feed(output + (output.hasSuffix("\n") ? "" : "\n")) }
-        } catch { if tab.epoch == epoch { tab.error = message(for: error) } }
+            if tab.epoch == epoch {
+                tab.feed(output + (output.hasSuffix("\n") ? "" : "\n"))
+            }
+        } catch {
+            if tab.epoch == epoch {
+                tab.error = message(for: error)
+            }
+        }
     }
+
     private func fileSession(_ tab: SessionTab) async throws -> any RemoteFileSystem {
-        if let transfer = tab.transfer { return transfer }
+        if let transfer = tab.transfer {
+            return transfer
+        }
         // Panels that ask at the same moment share one SFTP channel instead of each opening their own.
-        if let opening = tab.transferOpening { return try await opening.value }
+        if let opening = tab.transferOpening {
+            return try await opening.value
+        }
         guard let ssh = tab.session else { throw WorkspaceError.disconnected }
         let epoch = tab.epoch
         let choice = tab.fileProtocol
@@ -1315,12 +1753,17 @@ enum ConnectionState: Equatable {
         tab.transferOpening = opening
         let transfer: any RemoteFileSystem
         do { transfer = try await opening.value } catch {
-            if epoch == tab.epoch { tab.transferOpening = nil }
+            if epoch == tab.epoch {
+                tab.transferOpening = nil
+            }
             throw error
         }
-        guard epoch == tab.epoch else { try? await transfer.close(); throw WorkspaceError.disconnected }
+        guard epoch == tab.epoch else { try? await transfer.close()
+            throw WorkspaceError.disconnected
+        }
         tab.transferOpening = nil
-        tab.transfer = transfer; return transfer
+        tab.transfer = transfer
+        return transfer
     }
 
     /// The file session of a connected tab: SFTP or SCP over SSH, opened on first use, or the FTP connection.
@@ -1329,13 +1772,16 @@ enum ConnectionState: Equatable {
         guard tab.connected, !tab.isLocal else { throw WorkspaceError.disconnected }
         if let security = tab.ftpSecurity {
             if let transfer = tab.transfer, !transfer.isOpen, !tab.busy, let port = Int(tab.port) {
-                tab.transfer = nil; tab.connected = false
+                tab.transfer = nil
+                tab.connected = false
                 await connectFTP(tab, host: tab.host, port: port, security: security)
             }
             guard tab.connected, let transfer = tab.transfer, transfer.isOpen else { throw WorkspaceError.disconnected }
             return transfer
         }
-        if let transfer = tab.transfer, !transfer.isOpen { tab.transfer = nil }
+        if let transfer = tab.transfer, !transfer.isOpen {
+            tab.transfer = nil
+        }
         return try await fileSession(tab)
     }
 
@@ -1346,7 +1792,9 @@ enum ConnectionState: Equatable {
 
     /// The session whose server the file transfer view shows.
     var transferTab: SessionTab? {
-        if let id = pinnedTransferTab, let tab = sessionWindows[id]?.tab { return tab.desktop == nil ? tab : nil }
+        if let id = pinnedTransferTab, let tab = sessionWindows[id]?.tab {
+            return tab.desktop == nil ? tab : nil
+        }
         return selected.flatMap { $0.desktop == nil ? $0 : nil }
     }
 
@@ -1354,7 +1802,9 @@ enum ConnectionState: Equatable {
     /// the Classic and Workbench layouts open it in its own window.
     func openFileTransfer(for tab: SessionTab?) {
         if layout != .native {
-            if transferWindow == nil { transferWindow = FileTransferWindow(model: self) }
+            if transferWindow == nil {
+                transferWindow = FileTransferWindow(model: self)
+            }
             transferWindow?.select(tab ?? selected.flatMap { $0.connected && !$0.isLocal ? $0 : nil })
             transferWindow?.showWindow(nil)
             transferWindow?.window?.makeKeyAndOrderFront(nil)
@@ -1366,7 +1816,9 @@ enum ConnectionState: Equatable {
             bringForward()
         } else {
             pinnedTransferTab = nil
-            if let tab, tab.id != selection { selectTab(tab.id, focusTerminal: false) }
+            if let tab, tab.id != selection {
+                selectTab(tab.id, focusTerminal: false)
+            }
         }
         workspaceMode = .files
     }
@@ -1376,7 +1828,9 @@ enum ConnectionState: Equatable {
     func showConnectionHistory(search: String = "") {
         history.reload()
         history.search = search
-        guard layout == .native else { openTool(.connectionHistory); return }
+        guard layout == .native else { openTool(.connectionHistory)
+            return
+        }
         workspaceMode = .log
         // Opened from Settings or a session's own window, the log is in the window behind it.
         workspaceWindow?.makeKeyAndOrderFront(nil)
@@ -1394,8 +1848,15 @@ enum ConnectionState: Equatable {
         guard !tab.busy, tab.connected else { return }
         let epoch = tab.epoch
         let requested = path ?? tab.remotePath
-        tab.busy = true; tab.error = nil; tab.status = "Reading remote directory…"
-        defer { if tab.epoch == epoch { tab.busy = false; tab.status = "Connected" } }
+        tab.busy = true
+        tab.error = nil
+        tab.status = "Reading remote directory…"
+        defer {
+            if tab.epoch == epoch {
+                tab.busy = false
+                tab.status = "Connected"
+            }
+        }
         do {
             let transfer = try await fileSession(tab)
             let directory = try await transfer.readDirectory(requested)
@@ -1404,23 +1865,42 @@ enum ConnectionState: Equatable {
             tab.entries = directory.entries
             tab.filesLoaded = true
         } catch {
-            if tab.epoch == epoch { tab.error = message(for: error) }
+            if tab.epoch == epoch {
+                tab.error = message(for: error)
+            }
         }
     }
+
     public func remoteFile(_ name: String, in tab: SessionTab) throws -> String {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else { throw WorkspaceError.invalid("Use a single file name.") }
+        guard
+            !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+            !name.contains("\0")
+        else { throw WorkspaceError.invalid("Use a single file name.") }
         return (tab.remotePath as NSString).appendingPathComponent(name)
     }
+
     public func upload(_ tab: SessionTab, local: URL, overwrite: Bool = false) async {
         let epoch = tab.epoch
         await fileOperation(tab, title: "Uploading…") { transfer in
             let operation = tab.fileOperationID
             let name = local.lastPathComponent
             let path = try self.remoteFile(name, in: tab)
-            if !overwrite, try await transfer.listDirectory(tab.remotePath).contains(where: { $0.name == name }) { throw WorkspaceError.alreadyExists(name) }
-            try await transfer.upload(localURL: local, to: path) { progress in Task { @MainActor in if tab.busy && tab.epoch == epoch && tab.fileOperationID == operation { tab.progress = progress.fraction } } }
+            if
+                !overwrite,
+                try await transfer.listDirectory(tab.remotePath)
+                    .contains(where: { $0.name == name })
+            {
+                throw WorkspaceError.alreadyExists(name)
+            }
+            try await transfer
+                .upload(localURL: local, to: path) { progress in Task { @MainActor in
+                    if tab.busy && tab.epoch == epoch && tab.fileOperationID == operation {
+                        tab.progress = progress.fraction
+                    }
+                } }
         }
     }
+
     public func download(_ tab: SessionTab, name: String, local: URL) async {
         let epoch = tab.epoch
         await fileOperation(tab, title: "Downloading…") { transfer in
@@ -1428,21 +1908,39 @@ enum ConnectionState: Equatable {
             let path = try self.remoteFile(name, in: tab)
             let partial = local.deletingLastPathComponent().appendingPathComponent(".gloamux-\(UUID().uuidString).partial")
             defer { try? FileManager.default.removeItem(at: partial) }
-            try await transfer.download(remotePath: path, to: partial) { progress in Task { @MainActor in if tab.busy && tab.epoch == epoch && tab.fileOperationID == operation { tab.progress = progress.fraction } } }
-            if FileManager.default.fileExists(atPath: local.path) { _ = try FileManager.default.replaceItemAt(local, withItemAt: partial) }
-            else { try FileManager.default.moveItem(at: partial, to: local) }
+            try await transfer
+                .download(remotePath: path, to: partial) { progress in Task { @MainActor in
+                    if tab.busy && tab.epoch == epoch && tab.fileOperationID == operation {
+                        tab.progress = progress.fraction
+                    }
+                } }
+            if FileManager.default.fileExists(atPath: local.path) {
+                _ = try FileManager.default.replaceItemAt(
+                    local,
+                    withItemAt: partial
+                )
+            } else {
+                try FileManager.default.moveItem(at: partial, to: local)
+            }
             self.noteHistory(tab, .downloaded, detail: path)
         }
     }
+
     public func rename(_ tab: SessionTab, from: String, to: String) async {
         await fileOperation(tab, title: "Renaming…") { transfer in
             let destination = try self.remoteFile(to, in: tab)
-            if try await transfer.listDirectory(tab.remotePath).contains(where: { $0.name == to }) { throw WorkspaceError.alreadyExists(to) }
+            if
+                try await transfer.listDirectory(tab.remotePath)
+                    .contains(where: { $0.name == to })
+            {
+                throw WorkspaceError.alreadyExists(to)
+            }
             let path = try self.remoteFile(from, in: tab)
             try await transfer.rename(from: path, to: destination)
             self.noteHistory(tab, .renamed, detail: path + " → " + destination)
         }
     }
+
     public func remove(_ tab: SessionTab, name: String) async {
         await fileOperation(tab, title: "Deleting…") { transfer in
             let path = try self.remoteFile(name, in: tab)
@@ -1450,17 +1948,36 @@ enum ConnectionState: Equatable {
             self.noteHistory(tab, .deleted, detail: path)
         }
     }
+
     private func fileOperation(_ tab: SessionTab, title: String, _ action: (any RemoteFileSystem) async throws -> Void) async {
         guard !tab.busy, tab.connected else { return }
-        let epoch = tab.epoch; tab.fileOperationID = UUID(); tab.busy = true; tab.error = nil; tab.status = title; tab.progress = nil
+        let epoch = tab.epoch
+        tab.fileOperationID = UUID()
+        tab.busy = true
+        tab.error = nil
+        tab.status = title
+        tab.progress = nil
         do { try await action(fileSession(tab)) }
-        catch { if tab.epoch == epoch { tab.error = message(for: error) } }
+        catch {
+            if tab.epoch == epoch {
+                tab.error = message(for: error)
+            }
+        }
         guard tab.epoch == epoch else { return }
-        tab.fileOperationID = UUID(); tab.busy = false; tab.progress = nil; tab.status = "Connected"
-        if tab.error == nil { await refreshFiles(tab) }
+        tab.fileOperationID = UUID()
+        tab.busy = false
+        tab.progress = nil
+        tab.status = "Connected"
+        if tab.error == nil {
+            await refreshFiles(tab)
+        }
     }
-    @discardableResult public func openSaved(_ item: SessionTreeNode, inNewWindow: Bool = false) -> SessionTab? {
-        if sessionTree.node(item.id) != nil { recents.opened(item.id) }
+
+    @discardableResult
+    public func openSaved(_ item: SessionTreeNode, inNewWindow: Bool = false) -> SessionTab? {
+        if sessionTree.node(item.id) != nil {
+            recents.opened(item.id)
+        }
         if let container = item.container {
             if container.tool.opensDesktop {
                 return openDesktop(item, container, inNewWindow: inNewWindow)
@@ -1484,10 +2001,19 @@ enum ConnectionState: Equatable {
                 // A session saved to open its files (an Xftp profile, say) browses without asking for a terminal.
                 if tab.showsFiles {
                     // Copies start before the folder is listed: some gateways allow copying but not listing.
-                    if let copies = tab.pendingCopies { tab.pendingCopies = nil; await self.startCopies(copies, via: tab) }
+                    if let copies = tab.pendingCopies {
+                        tab.pendingCopies = nil
+                        await self.startCopies(copies, via: tab)
+                    }
                     await self.refreshFiles(tab)
-                    if inNewWindow || tab.signIn != nil || tab.localFolder != nil { self.openFileTransfer(for: tab) } else { self.filesRequest = FilesRequest(tab: tab.id) }
-                } else { await self.startTerminal(tab) }
+                    if inNewWindow || tab.signIn != nil || tab.localFolder != nil {
+                        self.openFileTransfer(for: tab)
+                    } else {
+                        self.filesRequest = FilesRequest(tab: tab.id)
+                    }
+                } else {
+                    await self.startTerminal(tab)
+                }
             }
             tab.savedConnectionTask = nil
         }
@@ -1500,11 +2026,17 @@ enum ConnectionState: Equatable {
         tab.opensAutomatically = true
         tab.savedSessionID = item.id
         tab.jumpPath = settings.jumpPath
-        tab.title = item.name; tab.host = settings.host; tab.port = String(settings.port); tab.username = settings.username
+        tab.title = item.name
+        tab.host = settings.host
+        tab.port = String(settings.port)
+        tab.username = settings.username
         tab.encoding = settings.encoding ?? .utf8
         tab.forwardsAgent = settings.forwardsAgent == true
         tab.forwardsX11 = settings.forwardsX11 == true
-        tab.useProxy = settings.proxyHost != nil; tab.proxyKind = settings.proxyKind ?? .socks5; tab.proxyHost = settings.proxyHost ?? "127.0.0.1"; tab.proxyPort = String(settings.proxyPort ?? 1080)
+        tab.useProxy = settings.proxyHost != nil
+        tab.proxyKind = settings.proxyKind ?? .socks5
+        tab.proxyHost = settings.proxyHost ?? "127.0.0.1"
+        tab.proxyPort = String(settings.proxyPort ?? 1080)
         tab.identityPath = settings.identityPath
         tab.useAgent = settings.usesAgent == true
         tab.agentSocket = settings.agentSocket
@@ -1514,10 +2046,16 @@ enum ConnectionState: Equatable {
         tab.fileProtocol = settings.fileProtocol
         tab.sshAlgorithms = settings.sshAlgorithms
         tab.signIn = settings.signIn
-        tab.remoteFolder = settings.remoteFolder; tab.localFolder = settings.localFolder
-        if let folder = settings.remoteFolder { tab.remotePath = folder }
-        tab.ftpSecurity = settings.ftpSecurity; tab.ftpFingerprint = settings.ftpFingerprint
-        if settings.isFTP { tab.showsFiles = true }
+        tab.remoteFolder = settings.remoteFolder
+        tab.localFolder = settings.localFolder
+        if let folder = settings.remoteFolder {
+            tab.remotePath = folder
+        }
+        tab.ftpSecurity = settings.ftpSecurity
+        tab.ftpFingerprint = settings.ftpFingerprint
+        if settings.isFTP {
+            tab.showsFiles = true
+        }
     }
 
     /// A container, pod, or SSM shell: a local terminal that runs `docker`, `kubectl`, or `aws`.
@@ -1525,9 +2063,15 @@ enum ConnectionState: Equatable {
         let launch = container.tool.runsCommand ? LocalLaunch.command(container.commandLine) : nil
         let tab: SessionTab
         if inNewWindow {
-            tab = SessionTab(); tab.isLocal = true; tab.title = item.name; tab.username = NSUserName()
-            tab.screen = TerminalPreferences.newScreen(); tab.localLaunch = launch
-            tab.container = container; tab.host = container.summary; tab.encoding = container.encoding ?? .utf8
+            tab = SessionTab()
+            tab.isLocal = true
+            tab.title = item.name
+            tab.username = NSUserName()
+            tab.screen = TerminalPreferences.newScreen()
+            tab.localLaunch = launch
+            tab.container = container
+            tab.host = container.summary
+            tab.encoding = container.encoding ?? .utf8
         } else {
             tab = addLocalTab(launch: launch, title: item.name, container: container)
         }
@@ -1537,7 +2081,8 @@ enum ConnectionState: Equatable {
             startLocalTerminal(tab)
             let controller = SavedSessionWindow(model: self, tab: tab)
             sessionWindows[tab.id] = controller
-            controller.showWindow(nil); controller.window?.makeKeyAndOrderFront(nil)
+            controller.showWindow(nil)
+            controller.window?.makeKeyAndOrderFront(nil)
         }
         return tab
     }
@@ -1574,7 +2119,9 @@ enum ConnectionState: Equatable {
             guard let self, let tab else { return }
             switch event {
             case .opened: self.beginHistory(tab)
-            case .failed, .closed, .lost: self.endHistory(tab, event, detail: detail)
+            case .failed,
+                 .closed,
+                 .lost: self.endHistory(tab, event, detail: detail)
             default: self.noteHistory(tab, event, detail: detail)
             }
         }
@@ -1584,57 +2131,102 @@ enum ConnectionState: Equatable {
 
     public func openSavedFolder(_ id: UUID) throws {
         let items = sessionTree.connections(in: id)
-        guard items.count <= 50 else { throw WorkspaceError.invalid("Open at most 50 saved sessions at once. Select a smaller folder.") }
+        guard items.count <= 50
+        else { throw WorkspaceError.invalid("Open at most 50 saved sessions at once. Select a smaller folder.") }
         for item in items { openSaved(item) }
     }
+
     public func saveConnection(_ tab: SessionTab, name: String, parent: UUID?) throws {
         if let desktop = tab.desktop {
             let profile = desktop.profile
             try profile.validate()
             let id = try sessionTree.add(name: name, parent: parent, container: profile)
-            if tab.savedSessionID == nil { tab.savedSessionID = id }
+            if tab.savedSessionID == nil {
+                tab.savedSessionID = id
+            }
             return
         }
-        guard tab.newConnectionType?.editorTool == nil else { throw WorkspaceError.invalid("Use Save in the remote desktop form.") }
+        guard tab.newConnectionType?.editorTool == nil
+        else { throw WorkspaceError.invalid("Use Save in the remote desktop form.") }
         guard let port = Int(tab.port) else { throw WorkspaceError.invalid("Enter a valid port.") }
-        var settings = SavedConnection(host: tab.host.trimmingCharacters(in: .whitespacesAndNewlines), port: port, username: tab.username,
-            proxyHost: tab.useProxy ? tab.proxyHost : nil, proxyPort: tab.useProxy ? Int(tab.proxyPort) : nil, identityPath: tab.identityPath, opensFiles: tab.showsFiles,
-            usesAgent: tab.useAgent, agentSocket: tab.agentSocket, proxyKind: tab.proxyKind,
-            confirmsEachConnection: tab.confirmsEachConnection)
+        var settings = SavedConnection(
+            host: tab.host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: port,
+            username: tab.username,
+            proxyHost: tab.useProxy ? tab.proxyHost : nil,
+            proxyPort: tab.useProxy
+                ? Int(tab.proxyPort)
+                : nil,
+            identityPath: tab.identityPath,
+            opensFiles: tab.showsFiles,
+            usesAgent: tab.useAgent,
+            agentSocket: tab.agentSocket,
+            proxyKind: tab.proxyKind,
+            confirmsEachConnection: tab.confirmsEachConnection
+        )
         settings.setJumpPath(tab.jumpPath)
         settings.forwardingRules = tab.forwardingRules.isEmpty ? nil : tab.forwardingRules
         settings.forwardsX11 = tab.forwardsX11 ? true : nil
         settings.fileProtocol = tab.fileProtocol
         settings.sshAlgorithms = tab.sshAlgorithms
         settings.signIn = tab.signIn
-        settings.remoteFolder = tab.remoteFolder; settings.localFolder = tab.localFolder
+        settings.remoteFolder = tab.remoteFolder
+        settings.localFolder = tab.localFolder
         try settings.validate()
         let id = try sessionTree.add(name: name, parent: parent, connection: settings)
-        if tab.savedSessionID == nil { tab.savedSessionID = id }
+        if tab.savedSessionID == nil {
+            tab.savedSessionID = id
+        }
     }
-    public func importColors(_ url: URL, tab: SessionTab) throws { tab.colorScheme = try Formats.ColorScheme(data: limitedData(url), name: url.deletingPathExtension().lastPathComponent); tab.screenRevision += 1 }
-    public func importHighlights(_ url: URL, tab: SessionTab) throws { tab.highlights = try HighlightSet(data: limitedData(url), name: url.deletingPathExtension().lastPathComponent); tab.screenRevision += 1 }
+
+    public func importColors(_ url: URL, tab: SessionTab) throws {
+        tab.colorScheme = try Formats.ColorScheme(
+            data: limitedData(url),
+            name: url.deletingPathExtension().lastPathComponent
+        )
+        tab.screenRevision += 1
+    }
+
+    public func importHighlights(_ url: URL, tab: SessionTab) throws {
+        tab.highlights = try HighlightSet(
+            data: limitedData(url),
+            name: url.deletingPathExtension().lastPathComponent
+        )
+        tab.screenRevision += 1
+    }
+
     private func limitedData(_ url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url); defer { try? handle.close() }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
         let data = try handle.read(upToCount: 1_048_577) ?? Data()
-        guard data.count <= 1_048_576 else { throw WorkspaceError.invalid("Settings file exceeds 1 MiB.") }; return data
+        guard data.count <= 1_048_576 else { throw WorkspaceError.invalid("Settings file exceeds 1 MiB.") }
+        return data
     }
+
     public func refreshVault() async {
         vaultState = await vault.state
         vaultHasTouchID = await vault.touchIDEnrolled
         savesWithoutUnlock = await vault.savesWithoutUnlock
         vaultEntries = await vault.vaultIdentifiers
     }
+
     public func configureVault(password: String, create: Bool) async {
-        guard !vaultBusy else { return }; vaultBusy = true; error = nil
+        guard !vaultBusy else { return }
+        vaultBusy = true
+        error = nil
         do {
-            if create { try await vault.create(password: password) } else { try await vault.unlock(password: password) }
+            if create {
+                try await vault.create(password: password)
+            } else {
+                try await vault.unlock(password: password)
+            }
             await vault.persistSessionSecrets()
             try await vault.enableTouchIDAfterPasswordUnlock()
-        }
-        catch { self.error = message(for: error) }
-        await refreshVault(); vaultBusy = false
+        } catch { self.error = message(for: error) }
+        await refreshVault()
+        vaultBusy = false
     }
+
     func unlockVaultWithTouchID() async {
         guard !vaultBusy else { return }
         vaultBusy = true
@@ -1642,20 +2234,27 @@ enum ConnectionState: Equatable {
         do {
             try await vault.unlockWithTouchID(reason: T("Unlock the Gloamux password vault"))
             await vault.persistSessionSecrets()
-        }
-        catch { self.error = message(for: error) }
+        } catch { self.error = message(for: error) }
         await refreshVault()
         vaultBusy = false
     }
-    public func lockVault() async { sessionTree.sessionKeys = [:]; await vault.lock(); await refreshVault() }
+
+    public func lockVault() async {
+        sessionTree.sessionKeys = [:]
+        await vault.lock()
+        await refreshVault()
+    }
+
     /// Stops using the tab's key: the saved session forgets it, and so does the saved passphrase unless another
     /// saved session still uses the same key. The key file stays.
     func removeKey(from tab: SessionTab) async {
         guard let path = tab.identityPath else { return }
         tab.identityPath = nil
         do {
-            if let id = tab.savedSessionID, let node = sessionTree.node(id), var connection = node.connection,
-               connection.identityPath == path {
+            if
+                let id = tab.savedSessionID, let node = sessionTree.node(id), var connection = node.connection,
+                connection.identityPath == path
+            {
                 connection.identityPath = nil
                 try sessionTree.updateConnection(id, name: node.name, connection: connection)
             }
@@ -1682,16 +2281,23 @@ enum ConnectionState: Equatable {
     /// Asks for Touch ID or the Mac password before the saved sign-ins are listed. Returns false when cancelled.
     /// Changing whether a saved session asks on every connection needs the master password when a vault exists
     /// (`verifyMasterPassword`), and Touch ID or the Mac password otherwise.
-    func verifyMasterPassword(_ password: String) async -> Bool { await vault.verifyMasterPassword(password) }
+    func verifyMasterPassword(_ password: String) async -> Bool {
+        await vault.verifyMasterPassword(password)
+    }
+
     func authorizeAskChange() async -> Bool {
-        do { try await confirmOwner(T("change whether this session asks on every connection")); return true }
-        catch { return false }
+        do { try await confirmOwner(T("change whether this session asks on every connection"))
+            return true
+        } catch { return false }
     }
 
     func authorizeSavedSignIns() async -> Bool {
-        do { try await confirmOwner(T("view saved passwords")); return true }
-        catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) { return false }
-        catch { self.error = "Touch ID or the Mac password is required to view saved passwords."; return false }
+        do { try await confirmOwner(T("view saved passwords"))
+            return true
+        } catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) { return false }
+        catch { self.error = "Touch ID or the Mac password is required to view saved passwords."
+            return false
+        }
     }
 
     func savedSignIns() async -> [SavedSignIn] {
@@ -1700,15 +2306,24 @@ enum ConnectionState: Equatable {
             if entry.hasPrefix("passphrase:") {
                 let path = String(entry.dropFirst("passphrase:".count))
                 let names = connections.filter { $0.1.identityPath == path }.map(\.0)
-                return SavedSignIn(entry: entry, place: place, isPassphrase: true,
-                                   account: URL(fileURLWithPath: path).lastPathComponent, detail: path, sessions: names)
+                return SavedSignIn(
+                    entry: entry,
+                    place: place,
+                    isPassphrase: true,
+                    account: URL(fileURLWithPath: path).lastPathComponent,
+                    detail: path,
+                    sessions: names
+                )
             }
-            let names = connections.filter { "\($0.1.username)@\(KnownHosts.endpoint(host: $0.1.host, port: $0.1.port))" == entry }.map(\.0)
+            let names = connections
+                .filter { "\($0.1.username)@\(KnownHosts.endpoint(host: $0.1.host, port: $0.1.port))" == entry }.map(\.0)
             return SavedSignIn(entry: entry, place: place, isPassphrase: false, account: entry, detail: nil, sessions: names)
         }
     }
 
-    func revealSignIn(_ item: SavedSignIn) async throws -> String { try await vault.revealSaved(id: item.entry, in: item.place) }
+    func revealSignIn(_ item: SavedSignIn) async throws -> String {
+        try await vault.revealSaved(id: item.entry, in: item.place)
+    }
 
     func removeSignIn(_ item: SavedSignIn) async throws {
         try await vault.removeSaved(id: item.entry, from: item.place)
@@ -1737,8 +2352,7 @@ enum ConnectionState: Equatable {
             let secret = tab.password.isEmpty ? try await vault.password(id: tab.credentialID) : tab.password
             try await vault.addToVault(id: tab.credentialID, secret: secret)
             await refreshVault()
-        }
-        catch { tab.error = message(for: error) }
+        } catch { tab.error = message(for: error) }
     }
 }
 
@@ -1748,7 +2362,10 @@ struct SavedSignIn: Identifiable, Equatable {
     let entry: String
     /// Remembered on this Mac, or kept in the master-password vault.
     let place: CredentialVault.Place
-    var id: String { (place == .vault ? "vault:" : "mac:") + entry }
+    var id: String {
+        (place == .vault ? "vault:" : "mac:") + entry
+    }
+
     let isPassphrase: Bool
     let account: String
     let detail: String?

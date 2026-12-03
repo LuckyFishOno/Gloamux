@@ -1,6 +1,6 @@
+@testable import App
 import SwiftUI
 import XCTest
-@testable import App
 
 final class TreeKeysTests: XCTestCase {
     private let rows: [(path: String, isDirectory: Bool)] = [("/a", true), ("/a/x", false), ("/b", true), ("/c.txt", false)]

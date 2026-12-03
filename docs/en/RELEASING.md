@@ -34,12 +34,13 @@ This is the standard way to update the documentation, push `main`, build the DMG
 | Gloamux 1.8.3 (build 22) | `v1.8.3` | `1.8.3` | `22` |
 | Gloamux 1.8.4 (build 23) | `v1.8.4` | `1.8.4` | `23` |
 | Gloamux 1.8.5 (build 24) | `v1.8.5` | `1.8.5` | `24` |
-| **Next normal-release example: Gloamux 1.9 (build 25)** | `v1.9` | `1.9` | `25` |
+| Gloamux 1.9 (build 25) | `v1.9` | `1.9` | `25` |
+| **Next fix-release example: Gloamux 1.9.1 (build 26)** | `v1.9.1` | `1.9.1` | `26` |
 
 - The version is what users see. Raise the second number for a normal release (1.1, 1.2) and the first for a major one (2.0). Use a third number only for a fix-only release of a published version (1.1.1).
 - The build number goes up by one for every published release, whatever the version, and is never reused. A tag is never reused either, so a replacement for a broken DMG is a fix version with the next build number, for example 1.9.1 (build 26).
 - The release title is always `Gloamux VERSION (build BUILD)` and the tag is always `vVERSION`.
-- Local builds carry the same numbers as the latest release. They are the defaults in `Gloamux/scripts/package-app.sh` (`version=${GLOAMUX_VERSION:-1.8.5}` and `build_number=${GLOAMUX_BUILD:-24}` today), and the release commit raises them to the new release. `release.sh` refuses to build until they match.
+- Local builds carry the same numbers as the latest release. They are the defaults in `Gloamux/scripts/package-app.sh` (`version=${GLOAMUX_VERSION:-1.9}` and `build_number=${GLOAMUX_BUILD:-25}` today), and the release commit raises them to the new release. `release.sh` refuses to build until they match.
 
 ## Before you start
 
@@ -57,7 +58,7 @@ House rules that apply to every step:
 - Documentation is in English, and every document in `docs/en` has a Traditional Chinese copy with the same name in `docs/zh-TW` (the READMEs are `README.md` and `README.zh-TW.md`). Change both in the same commit.
 - Screenshots and documents never show a real hostname, user name, IP address, or key. Use `--workspace` with a throwaway folder and example hosts such as `server.example.com`.
 - Interface text never ends with "…" or "...", in any language.
-- Never commit secrets, `.env` files, keys, or anything under `build/`, `web/`, `/analysis/`, or `.agent-memory/`.
+- Never commit secrets, `.env` files, keys, or anything under `build/`, `/analysis/`, or `.agent-memory/`. Website source under `web/` is tracked; its dependencies and local hosting records stay excluded by `web/.gitignore`.
 - Never force-push `main`, and never delete or replace a published release or tag without the owner's approval.
 
 ## 1. Start from an up-to-date main
@@ -84,7 +85,7 @@ Go through this list for every release, in both languages:
 - [ ] `docs/*/DEVELOPMENT.md`: new architecture, settings keys, or test instructions.
 - [ ] `docs/assets/*.png`: retake only when the interface changed visibly, following the screenshot rule above.
 - [ ] Check relative links and section anchors in both languages after moving or renaming documents. Compare the documented commands with the packaged CLI help.
-- [ ] Update the local `.agent-memory/status.md` checkpoint with the release commit, installed path, checks completed, and remaining verification. Keep this file local. Website maintenance notes live under `web/`, which is also excluded from public commits.
+- [ ] Update the local `.agent-memory/status.md` checkpoint with the release commit, installed path, checks completed, and remaining verification. Keep this file local. Website deployment notes live under `web/deploy/`, which is excluded from public commits.
 
 Then check what you are about to commit:
 

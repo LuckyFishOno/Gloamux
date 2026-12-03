@@ -49,6 +49,36 @@ Swift 套件位於 [Gloamux](../../Gloamux)。
 
 ## 撰寫慣例
 
+### Swift 程式風格
+
+自有 Swift 程式採用 [Airbnb 衍生規範](https://github.com/airbnb/swift)，調整為四格縮排與 130 欄換行門檻（建議控制在 100 欄）；字串內容、協定樣本與 URL 可超過門檻。根目錄 [.swiftformat](../../.swiftformat) 明列排版規則，保留宣告順序、名稱、存取層級與運算式寫法，不直接啟用上游所有語意改寫。這是格式檢查，不代表已完成全面架構或命名稽核。
+
+使用 **SwiftFormat 0.63.0**，版本固定於 [.swiftformat-version](../../.swiftformat-version)。[執行腳本](../../Gloamux/scripts/format-swift.sh) 會檢查版本，只處理 Package.swift、Sources 與 Tests；Vendor、建置輸出及第三方／產生資源不在範圍內。Rust 與網站 JavaScript 採下列獨立規範；C、Python、Shell 與翻譯目錄維持原有規範。
+
+```sh
+Gloamux/scripts/format-swift.sh --lint    # 預設；只檢查，不修改
+Gloamux/scripts/format-swift.sh --format  # 套用專案規則
+```
+
+需先備妥工具；必要時以 `SWIFTFORMAT_BIN` 指向相符的執行檔。腳本不會安裝工具或變更全域 Xcode 設定。純排版整理與行為修改分開，檢視差異後執行相應測試。本次未加入 CI 強制檢查。
+
+### Rust 程式風格
+
+遠端桌面 helper 採用 [Rust 官方風格指南](https://doc.rust-lang.org/style-guide/)，使用四格縮排、100 欄與 edition 2024 風格。[rustfmt.toml](../../Gloamux/RDP/rustfmt.toml) 保存設定，[.rustfmt-version](../../Gloamux/RDP/.rustfmt-version) 固定 rustfmt 1.11.0。這是 formatter 版本，不是編譯器版本；Cargo.toml 保留 edition 2024 與 rust-version 1.94。本次以 rustc 1.100.0 驗證。
+
+```sh
+Gloamux/scripts/format-rust.sh --lint
+Gloamux/scripts/format-rust.sh --format
+cargo clippy --offline --locked --manifest-path Gloamux/RDP/Cargo.toml --all-targets -- -D warnings
+cargo test --offline --locked --manifest-path Gloamux/RDP/Cargo.toml
+```
+
+腳本會檢查 formatter 版本，以絕對路徑呼叫時可從任何目錄執行；必要時以 RUSTFMT 指向相符執行檔。Clippy 建議須依支援版本與協定行為檢視，不全面啟用 pedantic／restriction，也不自動重寫認證、緩衝區所有權或 Swift／helper 契約。
+
+### 網站 JavaScript
+
+靜態網站採用 Airbnb 衍生 JavaScript 規範，與 Swift／Rust 排版分開。[網站說明](../../web/README.zh-TW.md)記錄固定 ESLint／Prettier 工具、傳統 script／DOM 例外、產生與本機預覽方式。網站來源與素材可納入版本管理，開發相依、快取及特定機器的主機／帳戶紀錄仍忽略。排版與產生不會部署網站。
+
 ### 介面文字
 
 - 說明放在 `InfoButton`（「!」彈出視窗，是 AppKit 的 `NSPopover`，打開時不會重繪周圍的 SwiftUI 畫面）後面，不寫成說明段落。
@@ -77,7 +107,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 | `triggers.json` | 輸出觸發規則。 |
 | `connection-history.jsonl` | 每次連線的事件，一行一個（見 `ConnectionHistory`；指令來自 `CommandCapture`）。 |
 | `open-tabs.json`、`recent-sessions.json` | 啟動時要重新打開的分頁，以及最近開啟的連線。 |
-| `agent-access.json`、`agent-activity.json` | AI 代理存取、允許的連線和活動紀錄。 |
+| `agent-access.json`、`agent-activity.json` | AI 代理存取、允許的連線、哪些連線的唯讀指令不經檢查直接執行，以及活動紀錄。 |
 | `ssh-key-secure-enclave` | Gloamux 的 Secure Enclave SSH 金鑰（見 `AppSSHKey`）。 |
 | `runbooks/`、`recordings/`、`logs/` | Runbook 和執行結果、錄影，以及連線紀錄（權限 0600）。 |
 | `videos.json` | Gloamux 存過的視窗錄影歷史紀錄（在下載項目或 `video.folder`；檔案不見了仍保留，直到移除或清除）和錄製中檔案的路徑，讓中斷的錄影在下次啟動時取好檔名（權限 0600）。 |
@@ -119,6 +149,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 - **單一視窗：** 它的分頁、選取、分割、版面狀態、工具視窗、多重執行和鎖定。
 - **單一連線：** `SessionTab` 擁有它的 SSH 工作階段、尚在建立的跳板主機、檔案通道、shell、轉送、保持連線與重新連線的工作，以及 `epoch`。`disconnect` 會關閉這些並更換 `epoch`，為舊連線開始的工作會結束或被忽略。它也會取消 `reconnectTask`；被取消的重新連線嘗試不會再排下一次。把分頁移到自己的視窗（`moveTabToWindow`）再移回來，連線保持不變；關閉那個視窗會中斷連線，關閉工作區視窗也會一併關閉這些視窗。
 - `ConnectionService`（`model.connections`）只用共用資料開啟 SSH 與 FTP 連線：擁有者確認、以 Touch ID 讀取密碼庫、跳板主機、登入、保存憑證，以及檔案通道（`openFiles`）。每次連線都帶一個 `SignInHandler`。`TabSignIn` 在分頁中顯示主機金鑰與登入問題、保存成功的憑證，分頁的 `epoch` 一變就停止；`CommandSignIn` 只接受已信任或 `--host-key` 指定的金鑰、用 `--interactive` 回答，且不保存任何東西。回傳的連線由呼叫端擁有。
+- AI 代理：`gloamux mcp`（`MCPServer`）本身不保存任何東西，只把每次工具呼叫轉給執行中的 App，由 `WorkspaceCommand.agent` 對照 `AgentAccess`（依工作區資料夾：允許的連線、`readOnlyRuns`、提議和活動紀錄）。`run_command` 透過 `WorkspaceModel.agentRunner`（測試會替換）使用分頁的 `SSHSession.capture`，也就是同一條連線上另開的 exec 通道。`AgentCommandPolicy.readsOnly` 決定哪些指令不經檢查直接執行；正式環境連線一律等待檢查。呼叫最多等待 `agentReviewWait` 和 `agentRunWait`（各 25 秒），超過就回傳提議 ID 讓代理用 `get_proposal` 查詢。輸出以 `SecretRedaction` 遮蔽且只存在記憶體；`AgentRunNote` 在窗格上顯示最近一次執行，Gloamux 在背景時 `notifyAgentReview` 會發出通知。
 - 連線在 `SavedConnection.jumpPath` 列出它的跳板：`jumpSessionID` 是最後一台（舊版目錄也有的欄位），`earlierJumpSessionIDs` 是它之前的幾台。`SessionTreeStore.jumpChain` 會把第一台自己的跳板鏈放在清單前面，和 OpenSSH 的 `ProxyJump` 一樣，所以只有一台跳板時串接方式不變。`openSSH` 依 `hops` 的順序接收每一層輸入的機密（`jumpSecrets`）。匯出時寫入 `earlierJumps`（Gloamux 格式）或以逗號分隔的 `ProxyJump`（OpenSSH）；CSV 只保留最後一台跳板。
 - 經由跳板連上後，`SessionTab.route` 列出每個 `RouteStop`（名稱、端點、已信任的主機金鑰指紋），`routeSessions` 保留各層跳板的工作階段。`checkRoute` 只在使用者要求時才在每一台執行 `printf '%s' "$SSH_CONNECTION"`，因為設有強制指令的伺服器會改跑那個指令；`RouteStop.Seen` 只接受四個欄位且為 IP 位址的回覆。
 - `SessionTab.connectionState` 是 `disconnected`、`connected` 或 `lost`，`moveConnection(to:)` 會拒絕不合法的變化（從未連上的分頁不會變成連線中斷）。`connected` 與 `transportLost` 都由它讀出。
@@ -228,6 +259,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 - `BoundedCommand` 讓外部工具在自己的程序群組執行，stdin 接 `/dev/null`，讀取時就套用輸出上限，並有期限；取消時會停止整個群組。
 - `gloamux files` 和 `gloamux ssh` 以 `CommandSignIn` 呼叫 `ConnectionService`，不建立分頁；操作結束或失敗時關閉自己開啟的連線，提供的密碼和一次性主機指紋只留在記憶體。
 - `gloamux xserver` 在 CLI 程序中透過 `XQuartz` 檢查並啟動 XQuartz，因為 XQuartz 屬於這台 Mac 而不是某個工作區。
+- `FeedbackSubmission` 驗證並編碼使用者明確提交的回饋，`FeedbackClient` 以暫時的 HTTPS session 傳送。`FeedbackCommand` 解析 CLI 並提供 `--dry-run`，不建立工作區；`FeedbackWindow.swift` 包含 App 的兩個視窗（每個視窗一份 `FeedbackDraft`，一般回饋必須評分）、說明選單與指令面板項目，以及本機提醒用的 `FeedbackReminder`／`FeedbackPrompt`；`--show-feedback-prompt` 可直接顯示提醒以便檢查。`HelpMenu.swift` 建立說明選單：Gloamux 使用手冊依介面語言開啟 GitHub 上的手冊（`UserGuide`），接著是兩個回饋項目。回饋不要求 GUI／CLI 逐項對等，提醒留在 App，不新增 MCP 工具。這個 1.9 新增的客戶端需要後端資料表版本 2。
 - 較新的 CLI 正在編輯某個工作區時，請對同一個工作區使用目前打包的 App。
 
 ## X11
@@ -295,7 +327,7 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 
 - 只需要 Python 3 標準函式庫和 macOS 的 OpenSSH，所以代理可以在 `package-app.sh` 之後無人看管地執行。
 - 它會建立拋棄式工作區，以及只在 127.0.0.1 上、只接受為這次執行產生的金鑰的拋棄式 `sshd`。它不會打開你的工作區、不會用密碼登入，也不會連到其他主機。只在那個工作區中，它會為測試連線開啟 AI 代理存取。
-- 選項：`--quick` 執行約五分之一的負載，`--no-app` 略過需要 App 的階段，`--app PATH` 執行另一份副本（例如改名的測試副本），`--out DIR` 選擇報告資料夾，`--keep` 保留拋棄式檔案。
+- 選項：`--quick` 執行約五分之一的負載，`--no-app` 略過需要 App 的階段，`--app PATH` 執行另一份副本（例如改名的測試副本），`--out DIR` 選擇報告資料夾，`--keep` 保留拋棄式檔案，`--seed N` 重現先前某次執行的跳脫序列雜訊（報告會列出每次執行的種子）。
 - App 和它的 `gloamux` 會寫入 App 自己的偏好設定網域。若是已安裝 App 的識別碼 `local.gloamux.desktop`，這次執行會略過設定匯入，讓你的設定維持原樣。
 - 它會寫出 `report.md`、`report.json`，以及每秒取樣的 `samples.csv`。所有階段都通過時結束狀態為 0，有任何失敗為 1，設定問題為 2。
 
@@ -309,7 +341,9 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 - 20 個本機分頁和 10 個 SSH 分頁，各印出一百萬行
 - 以 TCP 回聲伺服器檢查的連接埠轉發
 - 每個 MCP 工具，包括代理只能看到允許的連線，以及提議的指令會等待審閱
+- 在允許唯讀指令的連線上呼叫 `run_command`：連續 60 次，再由四個代理同時執行 60 次，逐一核對輸出與結束碼；過大的輸出要在上限截斷；含 shell 語法的指令必須等待審閱，且不留下任何結果
 - 寬字元文字和內嵌圖片：在本機分頁中印出 CJK 文字行和 kitty graphics 圖片
+- 跳脫序列：在本機分頁中印出以固定種子產生的雜訊（游標移動、清除、插入與刪除、捲動區域、SL 與 SR、REP、G0 與 G1 字元集、模式、替代畫面、標題、被切斷的序列與無效的 UTF-8），之後分頁必須仍能執行指令。雜訊不含會讓終端回應、響鈴、寫入剪貼簿、發出通知或開始檔案傳輸的序列。
 - 瀏覽器面板，對本機網頁伺服器：超過 20 頁上限的頁面、反覆導覽、被「清除網站資料」移除的 cookie，以及關閉頁面後剩下的 WebKit 程序和記憶體
 
 每個階段都有通過或失敗、自己的數據、App 的 CPU 時間和記憶體峰值，以及它執行的 CLI 程序所用的 CPU。記憶體數據是活動監視器顯示的實體記憶體用量；RSS 也有記錄，但記憶體釋放後仍會維持在高點。
@@ -318,8 +352,8 @@ Gloamux 的工作檔案放在 `~/Library/Application Support/Gloamux`。做介�
 
 `python3 Gloamux/scripts/feature-check.py` 對打包好的 App 檢查每一組 `gloamux` 指令的一項實際操作，使用和壓力測試相同的拋棄式工作區、`sshd` 和本機網頁伺服器。
 
-- 不需要 App：版本、自我測試、說明、自動完成、連線、主機、透過 SFTP 和 SCP 的檔案、從標準輸入讀取的 `sftp` 和 `ssh`、轉發、快速指令、觸發器、Runbook、歷史紀錄、外觀、版面、設定、設定備份、代理、密碼庫、X 伺服器、錄製、視窗錄影清單和效能測試。
-- 需要 App：分頁（執行、讀取、開關、檢視、分割、視窗、重新連線、錄製）、視窗錄影狀態（開始錄影需要螢幕錄製權限，要由人授予）、在分頁中執行快速指令和 Runbook、執行中的轉發、瀏覽器面板（導覽、縮放、信任和拒絕不受信任的 HTTPS 憑證、清除網站資料、關閉頁面）、`gloamux mcp`、下拉視窗，以及鎖定工作區。
+- 不需要 App：版本、自我測試、說明、自動完成、連線（包含設定並清除 FTPS 憑證）、主機（包含替換、移除金鑰與清除紀錄）、透過 SFTP 和 SCP 的檔案、從標準輸入讀取的 `sftp` 和 `ssh`、轉發、快速指令、觸發器、Runbook、歷史紀錄、外觀、版面、設定（包含指令游標與自動檢查更新）、設定備份、代理、密碼庫、X 伺服器、錄製、視窗錄影清單、效能測試，以及 `gloamux feedback`（用 `--dry-run` 檢查評分、附步驟與 Email 的問題回報、從標準輸入讀取訊息三種內容，以及七種必須以結束碼 2 結束的用法錯誤；不會真的送出）。
+- 需要 App：分頁（執行、讀取、開關與 `tabs show` 回報的狀態、配色與 `colors -`、只按 Return、檢視、分割、視窗、用金鑰快速連線、重新連線、錄製）、分頁中的 VT100 輸出（G0 與 G1 的框線字元、英國字元集、REP、軟重設，以及換行模式下的 `tabs run`）、視窗錄影狀態（開始錄影需要螢幕錄製權限，要由人授予）、在分頁中執行和送出快速指令、執行 Runbook、執行中的轉發、瀏覽器面板（導覽、縮放、信任和拒絕不受信任的 HTTPS 憑證、清除網站資料、關閉頁面）、`gloamux mcp`（包括不經檢查執行的唯讀 `run_command`、執行失敗的指令，以及含 shell 語法、必須等待審閱而不會執行的指令）、撤銷並關閉代理存取、刪除與清除連線紀錄、下拉視窗，以及鎖定工作區。
 - 選項：`--app PATH`、`--no-app`、`--out DIR` 和 `--keep`，和壓力測試相同。用改名的副本時，它也會變更並重設一項設定，以及匯入備份；用已安裝 App 的識別碼時會略過這些。
 - 它不執行需要人操作的步驟：已存密碼的 Touch ID、解鎖工作區，以及核准代理提議的指令。它從不執行 `runbooks delete`、`recordings remove` 或 `web external`，這些會把檔案移到垃圾桶或打開你的瀏覽器。
 - 它會寫出 `report.md` 和 `report.json`。所有檢查都通過時結束狀態為 0，有任何失敗為 1，設定問題為 2。
@@ -357,6 +391,11 @@ cargo test --offline --manifest-path Gloamux/RDP/Cargo.toml
 |---|---|
 | `ReflowTests` | 調整大小時的重新換行、在任意位元組切分輸出，以及 CSI 參數解析。 |
 | `TerminalModesTests` | 滑鼠和焦點回報、游標形狀、OSC 52、回捲大小和舊式編碼。 |
+| `CommandCursorTests` | 在 shell 提示字元找出指令（依 shell 整合，或依自動換行與行尾 `\` 相連的列），以及移到點擊位置或其他列所需的 ← 和 → 按鍵。 |
+| `VT100BehaviourTests` | 欄寬模式、清除定位點、G0 與 G1 字元集、英國字元集與 DEC 特殊圖形、REP、SL 與 SR、回報、換行模式和軟重設。 |
+| `ParserFuzzTests` | 以固定種子產生的隨機輸出：游標不越界、寬字元保持兩半完整、整段或分段送入結果相同、調整大小不出錯、重設後回到全新畫面；另含它找到的問題的回歸測試。 |
+| `ProgramCompatibilityTests` | 在真正的虛擬終端上執行 Vim 與 tmux：替代畫面、捲動、插入與刪除行、寬字元、調整大小、狀態列、分割與分離。 |
+| `VTTestTests` | 在真正的虛擬終端上執行 vttest 的 VT100、VT102 與 xterm 頁面，依各頁說明的應有畫面檢查。 |
 | `TerminalViewBehaviorTests` | 在真實視窗中的輸入法組字、搜尋、滑鼠回報和游標。 |
 | `TerminalFeaturesTests` | 遮蔽、asciicast 檔、runbook 解析、高風險指令、環境、容器指令列、探索解析器、主機金鑰紀錄、指令面板搜尋、URL scheme、連線檢查和基準測試工作負載。 |
 | `RemoteKindsTests` | 已存的桌面設定檔會開啟專用分頁並保留其協定。 |
@@ -369,7 +408,8 @@ cargo test --offline --manifest-path Gloamux/RDP/Cargo.toml
 選用的測試輸入：
 
 - **Xshell 格式。** 相容性測試會從 `XSHELL_DIR` 指定的資料夾讀取。Xshell 安裝和測試檔是外部輸入。
-- **遠端 SSH 主機。** 把 `GLOAMUX_REMOTE_HOSTS` 設為以逗號分隔的 `user@host[:port]` 清單，`GLOAMUX_REMOTE_KEYS` 設為放有測試私鑰和含已驗證伺服器金鑰之 `known_hosts` 檔的資料夾，再執行 `swift test --package-path Gloamux --filter RemoteHostTests`。第二個目標也會以第一個作為跳板來測試。`GLOAMUX_REMOTE_LOGIN_ONLY` 列出受限 shell 只能檢查是否成功登入的主機。
+- **終端程式。** `ProgramCompatibilityTests` 使用 `/usr/bin/vim` 和 `/opt/homebrew/bin/tmux`，`VTTestTests` 使用 `/opt/homebrew/bin/vttest`（`brew install tmux vttest`）。程式未安裝時，對應的測試會略過。
+- **遠端 SSH 主機。** 把 `GLOAMUX_REMOTE_HOSTS` 設為以逗號分隔的 `user@host[:port]` 清單，`GLOAMUX_REMOTE_KEYS` 設為放有測試私鑰和含已驗證伺服器金鑰（Ed25519 或 ECDSA；其他類型的行會略過）之 `known_hosts` 檔的資料夾，再執行 `swift test --package-path Gloamux --filter RemoteHostTests`。第二個目標也會以第一個作為跳板來測試。`GLOAMUX_REMOTE_LOGIN_ONLY` 列出受限 shell 只能檢查是否成功登入的主機。
 
 沒有這些輸入時，相關測試會略過。
 

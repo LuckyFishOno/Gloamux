@@ -12,8 +12,28 @@ public enum Zmodem {
 
     static let pad: UInt8 = 0x2A, dle: UInt8 = 0x18
     enum Frame: UInt8 {
-        case rqinit = 0, rinit, sinit, ack, file, skip, nak, abort, fin, rpos, data, eof, ferr, crc, challenge, compl, can, freecnt, command, stderr
+        case rqinit = 0
+        case rinit
+        case sinit
+        case ack
+        case file
+        case skip
+        case nak
+        case abort
+        case fin
+        case rpos
+        case data
+        case eof
+        case ferr
+        case crc
+        case challenge
+        case compl
+        case can
+        case freecnt
+        case command
+        case stderr
     }
+
     enum End: UInt8 { case e = 0x68, g = 0x69, q = 0x6A, w = 0x6B }
     /// ZRINIT capabilities: full duplex, overlapped I/O, 32-bit CRC.
     static let receiverFlags: UInt8 = 0x01 | 0x02 | 0x20
@@ -26,9 +46,16 @@ public enum Zmodem {
         guard bytes.count >= 6 else { return nil }
         var index = 0
         while index + 5 < bytes.count {
-            if bytes[index] == pad, bytes[index + 1] == pad, bytes[index + 2] == dle, bytes[index + 3] == 0x42, bytes[index + 4] == 0x30 {
-                if bytes[index + 5] == 0x30 { return (index, .download) }
-                if bytes[index + 5] == 0x31 { return (index, .upload) }
+            if
+                bytes[index] == pad, bytes[index + 1] == pad, bytes[index + 2] == dle, bytes[index + 3] == 0x42,
+                bytes[index + 4] == 0x30
+            {
+                if bytes[index + 5] == 0x30 {
+                    return (index, .download)
+                }
+                if bytes[index + 5] == 0x31 {
+                    return (index, .upload)
+                }
             }
             index += 1
         }
@@ -42,14 +69,17 @@ public enum Zmodem {
         for _ in 0..<8 { crc = crc & 0x8000 != 0 ? crc << 1 ^ 0x1021 : crc << 1 }
         return crc
     }
+
     private static let crc32Table: [UInt32] = (0..<256).map { value in
         var crc = UInt32(value)
         for _ in 0..<8 { crc = crc & 1 != 0 ? crc >> 1 ^ 0xEDB8_8320 : crc >> 1 }
         return crc
     }
+
     static func crc16<S: Sequence>(_ bytes: S, _ start: UInt16 = 0) -> UInt16 where S.Element == UInt8 {
         bytes.reduce(start) { crc, byte in crc << 8 ^ crc16Table[Int(UInt8(crc >> 8) ^ byte)] }
     }
+
     static func crc32<S: Sequence>(_ bytes: S) -> UInt32 where S.Element == UInt8 {
         ~bytes.reduce(UInt32.max) { crc, byte in crc >> 8 ^ crc32Table[Int(UInt8(crc & 0xFF) ^ byte)] }
     }
@@ -62,7 +92,9 @@ public enum Zmodem {
         let crc = crc16(body)
         let hex = (body + [UInt8(crc >> 8), UInt8(crc & 0xFF)]).flatMap { Array(String(format: "%02x", $0).utf8) }
         var result: [UInt8] = [pad, pad, dle, 0x42] + hex + [0x0D, 0x8A]
-        if type != .fin && type != .ack { result.append(0x11) }
+        if type != .fin && type != .ack {
+            result.append(0x11)
+        }
         return result
     }
 
@@ -71,13 +103,20 @@ public enum Zmodem {
         let body = [type.rawValue] + data
         var result: [UInt8] = [pad, dle, wide ? 0x43 : 0x41]
         var check: [UInt8]
-        if wide { let crc = crc32(body); check = [UInt8(crc & 0xFF), UInt8(crc >> 8 & 0xFF), UInt8(crc >> 16 & 0xFF), UInt8(crc >> 24)] }
-        else { let crc = crc16(body); check = [UInt8(crc >> 8), UInt8(crc & 0xFF)] }
+        if wide {
+            let crc = crc32(body)
+            check = [UInt8(crc & 0xFF), UInt8(crc >> 8 & 0xFF), UInt8(crc >> 16 & 0xFF), UInt8(crc >> 24)]
+        } else {
+            let crc = crc16(body)
+            check = [UInt8(crc >> 8), UInt8(crc & 0xFF)]
+        }
         escape(body + check, into: &result, controls: escapesControls)
         return result
     }
 
-    static func subpacket<C: Collection>(_ data: C, end: End, crc32 wide: Bool, escapesControls: Bool) -> [UInt8] where C.Element == UInt8 {
+    static func subpacket<C: Collection>(_ data: C, end: End, crc32 wide: Bool, escapesControls: Bool) -> [UInt8]
+        where C.Element == UInt8
+    {
         var result: [UInt8] = []
         result.reserveCapacity(data.count + data.count / 16 + 12)
         escape(data, into: &result, controls: escapesControls)
@@ -101,11 +140,23 @@ public enum Zmodem {
         for byte in bytes {
             let needs: Bool
             switch byte {
-            case dle, 0x10, 0x11, 0x13, 0x90, 0x91, 0x93: needs = true
-            case 0x0D, 0x8D: needs = controls || previous & 0x7F == 0x40
+            case dle,
+                 0x10,
+                 0x11,
+                 0x13,
+                 0x90,
+                 0x91,
+                 0x93: needs = true
+            case 0x0D,
+                 0x8D: needs = controls || previous & 0x7F == 0x40
             default: needs = controls && byte & 0x60 == 0
             }
-            if needs { result.append(dle); result.append(byte ^ 0x40) } else { result.append(byte) }
+            if needs {
+                result.append(dle)
+                result.append(byte ^ 0x40)
+            } else {
+                result.append(byte)
+            }
             previous = byte
         }
     }
@@ -114,6 +165,7 @@ public enum Zmodem {
         let v = UInt32(truncatingIfNeeded: value)
         return [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 24)]
     }
+
     static func position(of data: [UInt8]) -> Int {
         Int(data[0]) | Int(data[1]) << 8 | Int(data[2]) << 16 | Int(data[3]) << 24
     }
@@ -129,6 +181,7 @@ struct ZmodemReader {
         /// Five cancels in a row: the other side gave up.
         case cancelled
     }
+
     private enum State { case scanning, padded, hex, binary, data, check }
     private var state = State.scanning
     private var escaped = false
@@ -146,7 +199,12 @@ struct ZmodemReader {
     mutating func read(_ byte: UInt8) -> Item? {
         if byte == Zmodem.dle {
             cancels += 1
-            if cancels >= 5 { cancels = 0; state = .scanning; expectsData = false; return .cancelled }
+            if cancels >= 5 {
+                cancels = 0
+                state = .scanning
+                expectsData = false
+                return .cancelled
+            }
         } else {
             cancels = 0
         }
@@ -156,16 +214,42 @@ struct ZmodemReader {
     private mutating func take(_ byte: UInt8) -> Item? {
         switch state {
         case .scanning:
-            if expectsData { state = .data; buffer = []; escaped = false; return take(byte) }
-            if byte == Zmodem.pad { state = .padded }
+            if expectsData {
+                state = .data
+                buffer = []
+                escaped = false
+                return take(byte)
+            }
+            if byte == Zmodem.pad {
+                state = .padded
+            }
         case .padded:
-            if byte == Zmodem.pad { return nil }
-            if byte == Zmodem.dle { escaped = true; return nil }
-            if escaped, byte == 0x42 { state = .hex; buffer = []; escaped = false; return nil }
-            if escaped, byte == 0x41 || byte == 0x43 { state = .binary; wide = byte == 0x43; buffer = []; escaped = false; return nil }
-            escaped = false; state = .scanning
+            if byte == Zmodem.pad {
+                return nil
+            }
+            if byte == Zmodem.dle {
+                escaped = true
+                return nil
+            }
+            if escaped, byte == 0x42 {
+                state = .hex
+                buffer = []
+                escaped = false
+                return nil
+            }
+            if escaped, byte == 0x41 || byte == 0x43 {
+                state = .binary
+                wide = byte == 0x43
+                buffer = []
+                escaped = false
+                return nil
+            }
+            escaped = false
+            state = .scanning
         case .hex:
-            guard let digit = Self.hexDigit(byte) else { state = .scanning; return .damaged }
+            guard let digit = Self.hexDigit(byte) else { state = .scanning
+                return .damaged
+            }
             buffer.append(digit)
             guard buffer.count == 14 else { return nil }
             state = .scanning
@@ -175,7 +259,9 @@ struct ZmodemReader {
             return header(type, Array(bytes[1..<5]), crc32: false)
         case .binary:
             guard let value = unescape(byte) else { return nil }
-            guard case .byte(let b) = value else { state = .scanning; return .damaged }
+            guard case .byte(let b) = value else { state = .scanning
+                return .damaged
+            }
             buffer.append(b)
             guard buffer.count == (wide ? 9 : 7) else { return nil }
             state = .scanning
@@ -193,14 +279,23 @@ struct ZmodemReader {
             guard let value = unescape(byte) else { return nil }
             switch value {
             case .byte(let b):
-                guard buffer.count < Self.maximumSubpacket else { state = .scanning; expectsData = false; return .damaged }
+                guard buffer.count < Self.maximumSubpacket else { state = .scanning
+                    expectsData = false
+                    return .damaged
+                }
                 buffer.append(b)
             case .end(let end):
-                pendingEnd = end; payload = buffer; buffer = []; state = .check
+                pendingEnd = end
+                payload = buffer
+                buffer = []
+                state = .check
             }
         case .check:
             guard let value = unescape(byte) else { return nil }
-            guard case .byte(let b) = value, let end = pendingEnd else { state = .scanning; expectsData = false; return .damaged }
+            guard case .byte(let b) = value, let end = pendingEnd else { state = .scanning
+                expectsData = false
+                return .damaged
+            }
             buffer.append(b)
             guard buffer.count == (wide ? 4 : 2) else { return nil }
             let valid: Bool
@@ -212,8 +307,13 @@ struct ZmodemReader {
             }
             buffer = []
             state = end == .g || end == .q ? .data : .scanning
-            if state == .scanning { expectsData = false }
-            guard valid else { state = .scanning; expectsData = false; return .damaged }
+            if state == .scanning {
+                expectsData = false
+            }
+            guard valid else { state = .scanning
+                expectsData = false
+                return .damaged
+            }
             return .subpacket(payload, end)
         }
         return nil
@@ -229,14 +329,27 @@ struct ZmodemReader {
     private mutating func unescape(_ byte: UInt8) -> Value? {
         if escaped {
             escaped = false
-            if let end = Zmodem.End(rawValue: byte) { return .end(end) }
-            if byte == 0x6C { return .byte(0x7F) }
-            if byte == 0x6D { return .byte(0xFF) }
-            if byte & 0x60 == 0x40 { return .byte(byte ^ 0x40) }
+            if let end = Zmodem.End(rawValue: byte) {
+                return .end(end)
+            }
+            if byte == 0x6C {
+                return .byte(0x7F)
+            }
+            if byte == 0x6D {
+                return .byte(0xFF)
+            }
+            if byte & 0x60 == 0x40 {
+                return .byte(byte ^ 0x40)
+            }
             return nil
         }
-        if byte == Zmodem.dle { escaped = true; return nil }
-        if byte & 0x7F == 0x11 || byte & 0x7F == 0x13 { return nil }
+        if byte == Zmodem.dle {
+            escaped = true
+            return nil
+        }
+        if byte & 0x7F == 0x11 || byte & 0x7F == 0x13 {
+            return nil
+        }
         return .byte(byte)
     }
 
@@ -288,7 +401,9 @@ public final class ZmodemSession {
     /// True once this side stopped the transfer, by `cancel` or after an error, rather than the server or the end.
     public private(set) var abortedHere = false
     /// An upload whose files are not chosen yet.
-    public var awaitingFiles: Bool { start == .upload && sources == nil && !isOver }
+    public var awaitingFiles: Bool {
+        start == .upload && sources == nil && !isOver
+    }
 
     private var reader = ZmodemReader()
     // Receiving
@@ -328,7 +443,9 @@ public final class ZmodemSession {
     public static func afterFinish(_ bytes: ArraySlice<UInt8>) -> [UInt8] {
         var rest = bytes.drop { [0x0D, 0x0A, 0x8A, 0x8D, 0x11].contains($0) }
         var letters = 0
-        while letters < 2, rest.first == 0x4F { rest = rest.dropFirst(); letters += 1 }
+        while letters < 2, rest.first == 0x4F { rest = rest.dropFirst()
+            letters += 1
+        }
         return Array(rest)
     }
 
@@ -346,8 +463,16 @@ public final class ZmodemSession {
         let start = bytes.lastIndex(of: Zmodem.dle).map { $0 + 2 } ?? 0
         guard start < bytes.count else { return [] }
         let tail = Array(bytes[start...].drop { [0x0D, 0x0A, 0x8A, 0x8D, 0x11, 0x08].contains($0) })
-        guard !tail.isEmpty, let text = String(bytes: tail, encoding: .utf8),
-              text.unicodeScalars.allSatisfy({ $0.value >= 0x20 && !(0x7F...0x9F).contains($0.value) || [0x07, 0x08, 0x09, 0x0A, 0x0D, 0x1B].contains($0.value) })
+        guard
+            !tail.isEmpty, let text = String(bytes: tail, encoding: .utf8),
+            text.unicodeScalars.allSatisfy({ $0.value >= 0x20 && !(0x7F...0x9F).contains($0.value) || [
+                0x07,
+                0x08,
+                0x09,
+                0x0A,
+                0x0D,
+                0x1B,
+            ].contains($0.value) })
         else { return [] }
         return tail
     }
@@ -356,7 +481,9 @@ public final class ZmodemSession {
     public func send(_ files: [ZmodemSource]) {
         guard start == .upload, sources == nil, !isOver else { return }
         sources = files
-        if let flags = lastReceiverFlags { nextFile(flags: flags) }
+        if let flags = lastReceiverFlags {
+            nextFile(flags: flags)
+        }
     }
 
     /// Stops the transfer and tells the other side.
@@ -375,7 +502,10 @@ public final class ZmodemSession {
         case .cancelled:
             finish(.cancelled)
         case .damaged:
-            if start == .download, sink != nil { skippingData = true; output(Zmodem.hexHeader(.rpos, Zmodem.position(offset))) }
+            if start == .download, sink != nil {
+                skippingData = true
+                output(Zmodem.hexHeader(.rpos, Zmodem.position(offset)))
+            }
         case .header(let type, let data, let crc32):
             if start == .download { receiverHeader(type, data, crc32: crc32) } else { senderHeader(type, data) }
         case .subpacket(let data, let end):
@@ -399,7 +529,9 @@ public final class ZmodemSession {
             let position = Zmodem.position(of: data)
             reader.expectsData = true
             skippingData = sink == nil || position != offset
-            if sink != nil, position != offset { output(Zmodem.hexHeader(.rpos, Zmodem.position(offset))) }
+            if sink != nil, position != offset {
+                output(Zmodem.hexHeader(.rpos, Zmodem.position(offset)))
+            }
         case .eof:
             guard let sink, Zmodem.position(of: data) == offset else { return }
             sink.close(complete: true)
@@ -413,7 +545,9 @@ public final class ZmodemSession {
             // A server must not run commands on this Mac.
             pendingCommand = true
             reader.expectsData = true
-        case .abort, .ferr, .can:
+        case .abort,
+             .ferr,
+             .can:
             finish(.cancelled)
         default:
             break
@@ -459,8 +593,14 @@ public final class ZmodemSession {
             return
         }
         offset += data.count
-        if var current = progress { current.done = offset; progress = current; progressed(current) }
-        if end == .q || end == .w { output(Zmodem.hexHeader(.ack, Zmodem.position(offset))) }
+        if var current = progress {
+            current.done = offset
+            progress = current
+            progressed(current)
+        }
+        if end == .q || end == .w {
+            output(Zmodem.hexHeader(.ack, Zmodem.position(offset)))
+        }
     }
 
     // MARK: Sending (rz on the server)
@@ -471,19 +611,25 @@ public final class ZmodemSession {
             lastReceiverFlags = data[3]
             guard sources != nil else { return }
             // rz repeats ZRINIT while it waits; only the one after a file, or the first, moves on.
-            if current < 0 || sentFile { nextFile(flags: data[3]) }
+            if current < 0 || sentFile {
+                nextFile(flags: data[3])
+            }
         case .rpos:
             sentFile = false
             sendData(from: Zmodem.position(of: data))
         case .ack:
-            if let position = ackPosition, Zmodem.position(of: data) == position { sendData(from: position) }
+            if let position = ackPosition, Zmodem.position(of: data) == position {
+                sendData(from: position)
+            }
         case .skip:
             sentFile = true
             nextFile(flags: lastReceiverFlags ?? 0)
         case .fin:
             output(Array("OO".utf8))
             finish(.finished)
-        case .abort, .ferr, .can:
+        case .abort,
+             .ferr,
+             .can:
             finish(.cancelled)
         default:
             break
@@ -503,7 +649,10 @@ public final class ZmodemSession {
         sentFile = false
         ackPosition = nil
         guard current < sources.count else {
-            if !sentFin { sentFin = true; output(Zmodem.hexHeader(.fin)) }
+            if !sentFin {
+                sentFin = true
+                output(Zmodem.hexHeader(.fin))
+            }
             return
         }
         let file = sources[current]
@@ -513,7 +662,7 @@ public final class ZmodemSession {
         progress = Progress(name: file.name, done: 0, total: file.size, files: current)
         progress.map(progressed)
         output(Zmodem.binaryHeader(.file, [0, 0, 0, 1], crc32: wide, escapesControls: escapes)
-               + Zmodem.subpacket(name + [0] + Array(info.utf8) + [0], end: .w, crc32: wide, escapesControls: escapes))
+            + Zmodem.subpacket(name + [0] + Array(info.utf8) + [0], end: .w, crc32: wide, escapesControls: escapes))
     }
 
     private func sendData(from start: Int) {
@@ -539,9 +688,15 @@ public final class ZmodemSession {
                 ackPosition = nil
                 break
             }
-            if end == .w { ackPosition = position }
+            if end == .w {
+                ackPosition = position
+            }
         }
-        if var current = progress { current.done = position; progress = current; progressed(current) }
+        if var current = progress {
+            current.done = position
+            progress = current
+            progressed(current)
+        }
         output(packet)
     }
 

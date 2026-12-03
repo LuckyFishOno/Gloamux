@@ -1,24 +1,41 @@
-import Foundation
-import SwiftUI
-import AppKit
 import App
+import AppKit
 import CoreSpotlight
+import Foundation
 import ShellIntents
+import SwiftUI
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 // Data saved under the old name moves over before anything opens the default workspace.
-if !arguments.contains("--workspace") { LegacyName.migrate() }
-if arguments.first == "benchmark" { exit(TerminalBenchmark.run(arguments)) }
+if !arguments.contains("--workspace") {
+    LegacyName.migrate()
+}
+
+if arguments.first == "benchmark" {
+    exit(TerminalBenchmark.run(arguments))
+}
+
 if arguments.first.map({ CLICatalog.command($0) != nil || ["help", "--help", "-h", "--version"].contains($0) }) == true {
     exit(await ProductCLI.run(arguments))
 }
-if arguments.contains("--theme-flow-trace") { ThemeFlowProbe.start() }
-if arguments.contains("--verify-ssh") { SSHProbe.start(arguments) }
-if FeatureCheckCommand.handles(arguments) { exit(FeatureCheckCommand.run(arguments)) }
+
+if arguments.contains("--theme-flow-trace") {
+    ThemeFlowProbe.start()
+}
+
+if arguments.contains("--verify-ssh") {
+    SSHProbe.start(arguments)
+}
+
+if FeatureCheckCommand.handles(arguments) {
+    exit(FeatureCheckCommand.run(arguments))
+}
+
 // `gloam` is a short name for the same command.
 if ["gloamux", "gloam"].contains(URL(fileURLWithPath: CommandLine.arguments[0]).lastPathComponent) {
     exit(await ProductCLI.run(arguments))
 }
+
 GloamuxApplication.main()
 
 struct GloamuxApplication: SwiftUI.App {
@@ -31,23 +48,30 @@ struct GloamuxApplication: SwiftUI.App {
         WindowGroup("Gloamux", id: WorkspaceWindowID.main) {
             WorkspaceWindow(store: store, applicationDelegate: applicationDelegate).appTextSize()
         }
-            .defaultSize(width: 1320, height: 840)
-            .windowToolbarStyle(.unified(showsTitle: false))
-            .commands {
-                // Always present, so the app menu has exactly one Settings item from launch on.
-                CommandGroup(replacing: .appSettings) { SettingsCommand(store: store) }
-                CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
-                CommandGroup(replacing: .newItem) { NewWorkspaceWindowCommand() }
-                if let workspace = store.workspace {
-                    WorkspaceSplitCommands(model: workspace)
-                    TerminalCommands(model: workspace)
-                }
+        .defaultSize(width: 1320, height: 840)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .commands {
+            // Always present, so the app menu has exactly one Settings item from launch on.
+            CommandGroup(replacing: .appSettings) { SettingsCommand(store: store) }
+            CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
+            CommandGroup(replacing: .newItem) { NewWorkspaceWindowCommand() }
+            CommandGroup(replacing: .help) { HelpMenuItems() }
+            if let workspace = store.workspace {
+                WorkspaceSplitCommands(model: workspace)
+                TerminalCommands(model: workspace)
             }
-            .handlesExternalEvents(matching: ["*"])
+        }
+        .handlesExternalEvents(matching: ["*"])
         // The menu bar item reports its visibility back on every update; writing an unchanged value to UserDefaults would
         // redraw every view that reads a setting, which updates the item again, without end.
-        MenuBarExtra(isInserted: Binding(get: { showsMenuBarExtra },
-                                         set: { if $0 != showsMenuBarExtra { showsMenuBarExtra = $0 } })) {
+        MenuBarExtra(isInserted: Binding(
+            get: { showsMenuBarExtra },
+            set: {
+                if $0 != showsMenuBarExtra {
+                    showsMenuBarExtra = $0
+                }
+            }
+        )) {
             if let workspace = store.workspace { MenuBarPanel(model: workspace).appTextSize() }
             else { ProgressView().padding().task { await store.load() } }
         } label: {
@@ -63,10 +87,23 @@ struct GloamuxApplication: SwiftUI.App {
         .defaultPosition(.center)
         // Settings opens from the app menu with Command-comma; it is not a document window for the Window menu.
         .commandsRemoved()
+        Window(UIStrings.text("Send Feedback"), id: FeedbackWindow.feedbackID) {
+            FeedbackView(.feedback, model: store.workspace).appTextSize()
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .commandsRemoved()
+        Window(UIStrings.text("Report Problem"), id: FeedbackWindow.problemID) {
+            FeedbackView(.problem, model: store.workspace).appTextSize()
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .commandsRemoved()
     }
 }
 
-@MainActor final class GloamuxApplicationDelegate: NSObject, NSApplicationDelegate {
+@MainActor
+final class GloamuxApplicationDelegate: NSObject, NSApplicationDelegate {
     var newWindow: (() -> Void)?
     /// The open workspace windows, once the workspace has loaded.
     var workspaces: (() -> [WorkspaceModel])?
@@ -84,7 +121,9 @@ struct GloamuxApplication: SwiftUI.App {
         guard !quitting else { return .terminateCancel }
         let models = workspaces?() ?? []
         // The system quits an app it thinks Siri opened once the intent is done; the open window stays.
-        if QuitRequest.refusesCurrentEvent(workspaceIsOpen: !models.isEmpty) { return .terminateCancel }
+        if QuitRequest.refusesCurrentEvent(workspaceIsOpen: !models.isEmpty) {
+            return .terminateCancel
+        }
         guard !models.isEmpty else { return .terminateNow }
         quitting = true
         quitRound += 1
@@ -106,13 +145,16 @@ struct GloamuxApplication: SwiftUI.App {
         repliedToQuit = true
         var saved = true
         for model in models {
-            if await !model.finishRecordingsBeforeQuit() { saved = false }
+            if await !model.finishRecordingsBeforeQuit() {
+                saved = false
+            }
         }
         if !saved {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = UIStrings.text("Recording not saved")
-            alert.informativeText = UIStrings.text("Couldn’t save the recording. Gloamux keeps it until you try again or discard it.")
+            alert.informativeText = UIStrings
+                .text("Couldn’t save the recording. Gloamux keeps it until you try again or discard it.")
             alert.addButton(withTitle: UIStrings.text("Don’t Quit"))
             alert.addButton(withTitle: UIStrings.text("Quit Anyway"))
             if alert.runModal() == .alertFirstButtonReturn {
@@ -139,14 +181,20 @@ struct GloamuxApplication: SwiftUI.App {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        let item = NSMenuItem(title: UIStrings.text("New Window"),
-                              action: #selector(openWorkspaceWindow), keyEquivalent: "")
+        let item = NSMenuItem(
+            title: UIStrings.text("New Window"),
+            action: #selector(openWorkspaceWindow),
+            keyEquivalent: ""
+        )
         item.target = self
         menu.addItem(item)
         return menu
     }
 
-    @objc private func openWorkspaceWindow() { newWindow?() }
+    @objc
+    private func openWorkspaceWindow() {
+        newWindow?()
+    }
 }
 
 private struct NewWorkspaceWindowCommand: View {
@@ -160,10 +208,13 @@ private struct NewWorkspaceWindowCommand: View {
 
 struct SettingsCommand: View {
     @ObservedObject var store: ApplicationWorkspace
-    var body: some View { PreferencesMenuLink(model: store.workspace) }
+    var body: some View {
+        PreferencesMenuLink(model: store.workspace)
+    }
 }
 
-@MainActor final class ApplicationWorkspace: ObservableObject {
+@MainActor
+final class ApplicationWorkspace: ObservableObject {
     @Published var failure: String?
     @Published var workspace: WorkspaceModel?
     private var primary: WorkspaceModel?
@@ -172,7 +223,10 @@ struct SettingsCommand: View {
     private var windows: [ObjectIdentifier: WorkspaceModel] = [:]
     /// Workspace windows in the order they opened, for tab IDs from `gloamux tabs`.
     private var windowOrder: [ObjectIdentifier] = []
-    var openWindows: [WorkspaceModel] { windowOrder.compactMap { windows[$0] } }
+    var openWindows: [WorkspaceModel] {
+        windowOrder.compactMap { windows[$0] }
+    }
+
     private var openedPrimary = false
     private var closing = 0
     /// Links and Spotlight results that arrived before the workspace finished loading.
@@ -180,11 +234,19 @@ struct SettingsCommand: View {
     var pendingActivities: [NSUserActivity] = []
 
     func open(_ url: URL) {
-        if let workspace { workspace.open(url: url) } else { pendingURLs.append(url) }
+        if let workspace {
+            workspace.open(url: url)
+        } else {
+            pendingURLs.append(url)
+        }
     }
 
     func continueActivity(_ activity: NSUserActivity) {
-        if let workspace { workspace.continueActivity(activity) } else { pendingActivities.append(activity) }
+        if let workspace {
+            workspace.continueActivity(activity)
+        } else {
+            pendingActivities.append(activity)
+        }
     }
 
     func load() async {
@@ -217,8 +279,10 @@ struct SettingsCommand: View {
                 try await Task.sleep(for: .milliseconds(100))
             }
             let model = try WorkspaceModel(storage: storage)
-            try channel.serve(activeWorkspace: { [weak self] in self?.workspace },
-                              windows: { [weak self] in self?.openWindows ?? [] })
+            try channel.serve(
+                activeWorkspace: { [weak self] in self?.workspace },
+                windows: { [weak self] in self?.openWindows ?? [] }
+            )
             commandChannel = channel
             primary = model
             workspace = model
@@ -230,7 +294,9 @@ struct SettingsCommand: View {
             pendingActivities = []
             if let index = arguments.firstIndex(of: "--theme"), index + 1 < arguments.count {
                 do { try model.selectTheme(arguments[index + 1]) }
-                catch { failure = error.localizedDescription; model.error = error.localizedDescription }
+                catch { failure = error.localizedDescription
+                    model.error = error.localizedDescription
+                }
             }
         } catch {
             failure = error.localizedDescription
@@ -240,7 +306,9 @@ struct SettingsCommand: View {
 
     func attach(_ window: NSWindow) -> WorkspaceModel? {
         let id = ObjectIdentifier(window)
-        if let model = windows[id] { return model }
+        if let model = windows[id] {
+            return model
+        }
         guard let primary else { return nil }
         do {
             let model: WorkspaceModel
@@ -254,7 +322,9 @@ struct SettingsCommand: View {
             model.workspaceWindow = window
             windows[id] = model
             windowOrder.append(id)
-            if window.isKeyWindow { workspace = model }
+            if window.isKeyWindow {
+                workspace = model
+            }
             return model
         } catch {
             failure = error.localizedDescription
@@ -263,21 +333,29 @@ struct SettingsCommand: View {
     }
 
     func focus(_ window: NSWindow) {
-        if let model = windows[ObjectIdentifier(window)] { workspace = model }
+        if let model = windows[ObjectIdentifier(window)] {
+            workspace = model
+        }
     }
 
     func close(_ window: NSWindow) {
         windowOrder.removeAll { $0 == ObjectIdentifier(window) }
         guard let model = windows.removeValue(forKey: ObjectIdentifier(window)) else {
-            if windows.isEmpty { NSApp.terminate(nil) }
+            if windows.isEmpty {
+                NSApp.terminate(nil)
+            }
             return
         }
-        if workspace === model { workspace = windows.values.first }
+        if workspace === model {
+            workspace = windows.values.first
+        }
         closing += 1
         Task {
             await model.closeWorkspaceWindow(lockingVault: windows.isEmpty)
             closing -= 1
-            if windows.isEmpty, closing == 0 { NSApp.terminate(nil) }
+            if windows.isEmpty, closing == 0 {
+                NSApp.terminate(nil)
+            }
         }
     }
 }
@@ -292,8 +370,11 @@ struct WorkspaceWindow: View {
         Group {
             if let workspace { DesktopView(model: workspace) }
             else if let failure = store.failure {
-                ContentUnavailableView(UIStrings.text("Workspace could not be opened"), systemImage: "exclamationmark.triangle",
-                                       description: Text(UIStrings.text(failure))).frame(width: 600, height: 300)
+                ContentUnavailableView(
+                    UIStrings.text("Workspace could not be opened"),
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(UIStrings.text(failure))
+                ).frame(width: 600, height: 300)
             } else { ProgressView(UIStrings.text("Opening workspace")).frame(width: 600, height: 300) }
         }
         .background(WorkspaceWindowAttachment { attached in
@@ -313,6 +394,9 @@ struct WorkspaceWindow: View {
             self.window = nil
             workspace = nil
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            FeedbackPrompt.recordUse()
+        }
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         .onOpenURL { store.open($0) }
         .onContinueUserActivity(CSSearchableItemActionType) { store.continueActivity($0) }
@@ -325,18 +409,37 @@ struct WorkspaceWindow: View {
             applicationDelegate.workspaces = { [weak store] in store?.openWindows ?? [] }
             DropdownWindow.shared.openWindow = { openWindow(id: WorkspaceWindowID.main) }
             DropdownWindow.shared.adopt(attached)
-            if arguments.contains("--show-preferences") { openWindow(id: SettingsWindow.id) }
-            if arguments.contains("--show-command-palette") { store.workspace?.showCommandPalette() }
+            FeedbackPrompt.considerAfterLaunch(
+                window: attached,
+                workspaces: { store.openWindows },
+                openWindow: openWindow
+            )
+            if arguments.contains("--show-feedback-prompt") {
+                FeedbackPrompt.ask(on: attached, openWindow: openWindow)
+            }
+            if arguments.contains("--show-preferences") {
+                openWindow(id: SettingsWindow.id)
+            }
+            if arguments.contains("--show-command-palette") {
+                store.workspace?.showCommandPalette()
+            }
             if let index = arguments.firstIndex(of: "--preview-theme"), index + 1 < arguments.count, let model = store.workspace {
                 model.beginThemePreview()
                 do { try model.focusThemePreview(arguments[index + 1]) } catch { model.error = error.localizedDescription }
             }
-            PopoverProbe.scheduleIfRequested(touch: { store.workspace?.objectWillChange.send() },
-                                            changes: { store.workspace?.objectWillChange.map { _ in () }.eraseToAnyPublisher() })
+            PopoverProbe.scheduleIfRequested(
+                touch: { store.workspace?.objectWillChange.send() },
+                changes: { store.workspace?.objectWillChange.map { _ in () }.eraseToAnyPublisher() }
+            )
             SmokeCapture.scheduleIfRequested {
                 guard let model = store.workspace else { return [:] }
-                return ["savedTheme": model.themeID, "displayedTheme": model.displayedThemeID, "previewOpen": model.themePreview != nil,
-                        "localTerminalReady": model.selected?.terminalReady ?? false, "language": model.language.rawValue]
+                return [
+                    "savedTheme": model.themeID,
+                    "displayedTheme": model.displayedThemeID,
+                    "previewOpen": model.themePreview != nil,
+                    "localTerminalReady": model.selected?.terminalReady ?? false,
+                    "language": model.language.rawValue,
+                ]
             }
         }
     }
@@ -351,7 +454,9 @@ private struct WorkspaceWindowAttachment: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: View, context: Context) { view.attached = attached }
+    func updateNSView(_ view: View, context: Context) {
+        view.attached = attached
+    }
 
     final class View: NSView {
         var attached: ((NSWindow) -> Void)?
@@ -360,7 +465,9 @@ private struct WorkspaceWindowAttachment: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard let window else { return }
             DispatchQueue.main.async { [weak self, weak window] in
-                if let window, self?.window === window { self?.attached?(window) }
+                if let window, self?.window === window {
+                    self?.attached?(window)
+                }
             }
         }
     }

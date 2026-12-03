@@ -7,16 +7,27 @@ import AppKit
 ///
 /// macOS 26 draws a menu on Liquid Glass in a window of its own, whose `NSGlassEffectView` takes a tint. AppKit offers
 /// no menu color, so those views are found when a menu opens. Earlier systems get the theme's light or dark look only.
-@MainActor enum MenuTint {
+@MainActor
+enum MenuTint {
     struct Style: Equatable {
         var color: NSColor
         var dark: Bool
         /// Glass deepens a tint, so a light theme's cream would turn yellow at full strength.
-        var tint: NSColor { color.withAlphaComponent(0.7) }
-        var appearance: NSAppearance? { NSAppearance(named: dark ? .darkAqua : .aqua) }
+        var tint: NSColor {
+            color.withAlphaComponent(0.7)
+        }
+
+        var appearance: NSAppearance? {
+            NSAppearance(named: dark ? .darkAqua : .aqua)
+        }
     }
 
-    private final class Box { let style: Style; init(_ style: Style) { self.style = style } }
+    private final class Box { let style: Style
+        init(_ style: Style) {
+            self.style = style
+        }
+    }
+
     private static let styles = NSMapTable<NSWindow, Box>.weakToStrongObjects()
     private static var observers: [NSObjectProtocol] = []
     private static var timer: Timer?
@@ -26,17 +37,20 @@ import AppKit
         styles.setObject(Box(style), forKey: window)
         guard observers.isEmpty else { return }
         observers = [
-            NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
-                let menu = note.object as? NSMenu
-                MainActor.assumeIsolated { begin(menu) }
-            },
+            NotificationCenter.default
+                .addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+                    let menu = note.object as? NSMenu
+                    MainActor.assumeIsolated { begin(menu) }
+                },
             NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated { end() }
             },
         ]
     }
 
-    static func style(for window: NSWindow) -> Style? { styles.object(forKey: window)?.style }
+    static func style(for window: NSWindow) -> Style? {
+        styles.object(forKey: window)?.style
+    }
 
     private static func begin(_ menu: NSMenu?) {
         guard let menu else { return }
@@ -68,18 +82,26 @@ import AppKit
     /// Sets the text size of a right-click or pop-up menu and its submenus, and draws symbols that change with the
     /// Mac's language (the Font item's 格式 in Chinese) in their Latin form, as the Text pane in Settings does.
     static func prepare(_ menu: NSMenu, font: NSFont?) {
-        if let font, menu.font != font { menu.font = font }
+        if let font, menu.font != font {
+            menu.font = font
+        }
         let latin = Locale(identifier: "en")
         for item in menu.items {
-            if let image = item.image, image.locale == nil { item.image = image.withLocale(latin) }
-            if let submenu = item.submenu { prepare(submenu, font: font) }
+            if let image = item.image, image.locale == nil {
+                item.image = image.withLocale(latin)
+            }
+            if let submenu = item.submenu {
+                prepare(submenu, font: font)
+            }
         }
     }
 
     static func inMenuBar(_ menu: NSMenu) -> Bool {
         var current: NSMenu? = menu
         while let item = current {
-            if item === NSApp.mainMenu { return true }
+            if item === NSApp.mainMenu {
+                return true
+            }
             current = item.supermenu
         }
         return false
@@ -93,8 +115,11 @@ import AppKit
         for menu in menus where menu.appearance != style.appearance { menu.appearance = style.appearance }
         guard #available(macOS 26, *) else { return }
         for window in windows where String(describing: type(of: window)).contains("GlassEffectWindow")
-            && menus.contains(where: { $0.frame.intersects(window.frame) }) {
-            if window.appearance != style.appearance { window.appearance = style.appearance }
+            && menus.contains(where: { $0.frame.intersects(window.frame) })
+        {
+            if window.appearance != style.appearance {
+                window.appearance = style.appearance
+            }
             for glass in glassViews(in: window.contentView?.superview) where glass.tintColor != style.tint {
                 glass.tintColor = style.tint
             }

@@ -19,13 +19,21 @@ public struct SFTPCommand: Equatable, Sendable {
 
     /// The local folder the command changes to last.
     public var localFolder: String? {
-        steps.reversed().lazy.compactMap { if case .localFolder(let path) = $0 { return path } else { return nil } }.first
+        steps.reversed().lazy.compactMap {
+            if case .localFolder(let path) = $0 {
+                return path
+            } else {
+                return nil
+            }
+        }.first
     }
 
     /// Where the saved session should open: `cd`, the path after the host, or the folder of the first download.
     public var startFolder: String? {
         for case .remoteFolder(let path) in steps { return path }
-        if let remotePath { return remotePath }
+        if let remotePath {
+            return remotePath
+        }
         for case .get(let remote, _, _) in steps where remote.hasPrefix("/") {
             return (remote as NSString).deletingLastPathComponent
         }
@@ -33,15 +41,37 @@ public struct SFTPCommand: Equatable, Sendable {
     }
 
     public var transfers: [Step] {
-        steps.filter { if case .get = $0 { return true } else if case .put = $0 { return true } else { return false } }
+        steps.filter {
+            if case .get = $0 {
+                return true
+            } else if case .put = $0 {
+                return true
+            } else {
+                return false
+            }
+        }
     }
 
     /// Options that change where the connection goes or what runs on this Mac. Leaving one out would connect somewhere
     /// else than the command does, so they are refused rather than ignored.
-    private static let refusedOptions: Set<String> = ["proxycommand", "proxyjump", "proxyusefdpass", "hostname", "remotecommand",
-                                                      "localcommand", "permitlocalcommand", "knownhostscommand", "pkcs11provider",
-                                                      "securitykeyprovider", "certificatefile", "bindaddress", "bindinterface",
-                                                      "controlpath", "include", "match"]
+    private static let refusedOptions: Set<String> = [
+        "proxycommand",
+        "proxyjump",
+        "proxyusefdpass",
+        "hostname",
+        "remotecommand",
+        "localcommand",
+        "permitlocalcommand",
+        "knownhostscommand",
+        "pkcs11provider",
+        "securitykeyprovider",
+        "certificatefile",
+        "bindaddress",
+        "bindinterface",
+        "controlpath",
+        "include",
+        "match",
+    ]
     private static let lineCommands: Set<String> = ["lcd", "cd", "get", "reget", "put", "reput", "bye", "exit", "quit"]
 
     /// Whether `text` starts as an sftp command, so a field can offer to read it.
@@ -56,7 +86,9 @@ public struct SFTPCommand: Equatable, Sendable {
         guard text.utf8.count <= 64 * 1024 else { throw WorkspaceError.invalid("The sftp command is too long.") }
         var source = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .replacingOccurrences(of: "\u{a0}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        if source.hasPrefix("$ ") { source = String(source.dropFirst(2)) }
+        if source.hasPrefix("$ ") {
+            source = String(source.dropFirst(2))
+        }
         // A backslash at the end of a line continues it. A one-line field may have turned the line end into a space.
         source = source.replacingOccurrences(of: #"\\[ \t]*\n"#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"(?<=\s)\\\s+"#, with: " ", options: .regularExpression)
@@ -65,20 +97,31 @@ public struct SFTPCommand: Equatable, Sendable {
             throw WorkspaceError.invalid("Paste a command that starts with sftp.")
         }
         var words = try tokens(lines.removeFirst())
-        if words.first?.lowercased() == "sftp" { words.removeFirst() }
+        if words.first?.lowercased() == "sftp" {
+            words.removeFirst()
+        }
         let (command, rest) = try destination(words)
         var result = command
         // Lines that a one-line field joined to the first one.
         var current: [String] = []
         for word in rest {
-            if lineCommands.contains(word), !current.isEmpty { result.add(current); current = [] }
+            if lineCommands.contains(word), !current.isEmpty {
+                result.add(current)
+                current = []
+            }
             current.append(word)
         }
-        if !current.isEmpty { result.add(current) }
+        if !current.isEmpty {
+            result.add(current)
+        }
         for line in lines {
             let line = line.hasPrefix("sftp>") ? String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces) : line
             guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-            if let words = try? tokens(line) { result.add(words, line: line) } else { result.ignored.append(line) }
+            if let words = try? tokens(line) {
+                result.add(words, line: line)
+            } else {
+                result.ignored.append(line)
+            }
         }
         return result
     }
@@ -95,7 +138,9 @@ public struct SFTPCommand: Equatable, Sendable {
         var questions = false
         var index = 0
         func value(_ option: String, _ attached: Substring) throws -> String {
-            if !attached.isEmpty { return String(attached) }
+            if !attached.isEmpty {
+                return String(attached)
+            }
             index += 1
             guard index < words.count else { throw WorkspaceError.invalid("Missing value for \(option).") }
             return words[index]
@@ -126,9 +171,18 @@ public struct SFTPCommand: Equatable, Sendable {
                     questions = setting.lowercased().split(separator: ",").first == "keyboard-interactive"
                 default: break
                 }
-            case "J", "F", "S", "D", "b", "X", "s":
+            case "J",
+                 "F",
+                 "S",
+                 "D",
+                 "b",
+                 "X",
+                 "s":
                 throw WorkspaceError.invalid("Gloamux cannot follow the option -\(letter). Create the session by hand.")
-            case "B", "c", "l", "R": _ = try value("-\(letter)", attached)
+            case "B",
+                 "c",
+                 "l",
+                 "R": _ = try value("-\(letter)", attached)
             default: break
             }
             index += 1
@@ -159,7 +213,9 @@ public struct SFTPCommand: Equatable, Sendable {
             }
             if target.hasPrefix("["), let close = target.firstIndex(of: "]") {
                 let after = target[target.index(after: close)...]
-                if after.hasPrefix(":") { path = String(after.dropFirst()) }
+                if after.hasPrefix(":") {
+                    path = String(after.dropFirst())
+                }
             } else if let colon = target.firstIndex(of: ":") {
                 path = String(target[target.index(after: colon)...])
                 target = String(target[..<colon])
@@ -173,14 +229,27 @@ public struct SFTPCommand: Equatable, Sendable {
             throw WorkspaceError.invalid("The sftp command has no host.")
         }
         let account = user ?? ""
-        guard !account.hasPrefix("-"), account.utf8.count <= 1024,
-              !account.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.whitespacesAndNewlines.contains($0) }) else {
+        guard
+            !account.hasPrefix("-"), account.utf8.count <= 1024,
+            !account.unicodeScalars
+                .contains(where: {
+                    CharacterSet.controlCharacters.contains($0) || CharacterSet.whitespacesAndNewlines.contains($0)
+                })
+        else {
             throw WorkspaceError.invalid("The sftp command has an invalid user name.")
         }
         let expanded = identity.map { ($0 as NSString).expandingTildeInPath }
-        var connection = SavedConnection(host: target, port: port ?? 22, username: account, identityPath: expanded, opensFiles: true)
+        var connection = SavedConnection(
+            host: target,
+            port: port ?? 22,
+            username: account,
+            identityPath: expanded,
+            opensFiles: true
+        )
         connection.fileProtocol = .sftp
-        if expanded == nil, questions || SessionKey.looksLikeKey(account) { connection.signIn = .questions }
+        if expanded == nil, questions || SessionKey.looksLikeKey(account) {
+            connection.signIn = .questions
+        }
         return (SFTPCommand(connection: connection, remotePath: path.flatMap { $0.isEmpty ? nil : $0 }), Array(words[index...]))
     }
 
@@ -190,22 +259,32 @@ public struct SFTPCommand: Equatable, Sendable {
         var paths: [String] = []
         for word in words.dropFirst() {
             if word.hasPrefix("-"), word.count > 1, paths.isEmpty {
-                if word.lowercased().contains("r") { recursive = true }
-            } else { paths.append(word) }
+                if word.lowercased().contains("r") {
+                    recursive = true
+                }
+            } else {
+                paths.append(word)
+            }
         }
         switch (name, paths.count) {
         case ("lcd", 1): steps.append(.localFolder(paths[0]))
         case ("cd", 1): steps.append(.remoteFolder(paths[0]))
-        case ("get", 1...2) where !Self.hasWildcard(paths[0]), ("reget", 1...2) where !Self.hasWildcard(paths[0]):
+        case ("get", 1...2) where !Self.hasWildcard(paths[0]),
+             ("reget", 1...2) where !Self.hasWildcard(paths[0]):
             steps.append(.get(remote: paths[0], local: paths.count > 1 ? paths[1] : nil, recursive: recursive))
-        case ("put", 1...2) where !Self.hasWildcard(paths[0]), ("reput", 1...2) where !Self.hasWildcard(paths[0]):
+        case ("put", 1...2) where !Self.hasWildcard(paths[0]),
+             ("reput", 1...2) where !Self.hasWildcard(paths[0]):
             steps.append(.put(local: paths[0], remote: paths.count > 1 ? paths[1] : nil, recursive: recursive))
-        case ("bye", 0), ("exit", 0), ("quit", 0): break
+        case ("bye", 0),
+             ("exit", 0),
+             ("quit", 0): break
         default: ignored.append(line ?? words.joined(separator: " "))
         }
     }
 
-    private static func hasWildcard(_ path: String) -> Bool { path.contains("*") || path.contains("?") }
+    private static func hasWildcard(_ path: String) -> Bool {
+        path.contains("*") || path.contains("?")
+    }
 
     /// Splits one line as sftp does: spaces separate words, quotes keep them together, and a backslash keeps the next
     /// character. Curly quotes, which chat apps and documents put in place of straight ones, count as quotes.
@@ -215,27 +294,48 @@ public struct SFTPCommand: Equatable, Sendable {
         var characters = line.makeIterator()
         while let next = characters.next() {
             if let open = quote {
-                if next == open { quote = nil }
-                else if next == "\\", open == "\"" {
+                if next == open {
+                    quote = nil
+                } else if next == "\\", open == "\"" {
                     guard let escaped = characters.next() else { throw WorkspaceError.invalid("A quote is not closed.") }
-                    if escaped != "\"" && escaped != "\\" { word.append("\\") }
+                    if escaped != "\"" && escaped != "\\" {
+                        word.append("\\")
+                    }
                     word.append(escaped)
-                } else { word.append(next) }
+                } else {
+                    word.append(next)
+                }
                 continue
             }
             switch next {
-            case "\"", "'": quote = next; started = true
-            case "\u{201c}": quote = "\u{201d}"; started = true
-            case "\u{2018}": quote = "\u{2019}"; started = true
+            case "\"",
+                 "'": quote = next
+                started = true
+            case "\u{201c}": quote = "\u{201d}"
+                started = true
+            case "\u{2018}": quote = "\u{2019}"
+                started = true
             case "\\":
-                if let escaped = characters.next() { word.append(escaped); started = true }
-            case " ", "\t", "\n":
-                if started { words.append(word); word = ""; started = false }
-            default: word.append(next); started = true
+                if let escaped = characters.next() {
+                    word.append(escaped)
+                    started = true
+                }
+            case " ",
+                 "\t",
+                 "\n":
+                if started {
+                    words.append(word)
+                    word = ""
+                    started = false
+                }
+            default: word.append(next)
+                started = true
             }
         }
         guard quote == nil else { throw WorkspaceError.invalid("A quote is not closed.") }
-        if started { words.append(word) }
+        if started {
+            words.append(word)
+        }
         return words
     }
 }
@@ -244,7 +344,10 @@ public struct SFTPCommand: Equatable, Sendable {
 public enum SessionKey {
     /// Long, with letters and digits and nothing a person would type as a name.
     public static func looksLikeKey(_ user: String) -> Bool {
-        guard user.utf8.count >= 20, user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_=+.".contains($0)) }) else { return false }
+        guard
+            user.utf8.count >= 20,
+            user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_=+.".contains($0)) })
+        else { return false }
         return user.contains(where: \.isNumber) && user.contains(where: \.isLetter)
     }
 
@@ -257,21 +360,29 @@ public enum SessionKey {
     static func read(_ text: String, host: String, port: Int) throws -> (key: String, command: SFTPCommand?) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // A one-line field can drop line ends, which joins the host to the line after it.
-        var pasted = trimmed.replacingOccurrences(of: "(@" + NSRegularExpression.escapedPattern(for: host) + ")(?=(lcd|cd|get|put)\\s)",
-                                                  with: "$1 ", options: .regularExpression)
+        var pasted = trimmed.replacingOccurrences(
+            of: "(@" + NSRegularExpression.escapedPattern(for: host) + ")(?=(lcd|cd|get|put)\\s)",
+            with: "$1 ",
+            options: .regularExpression
+        )
         if !SFTPCommand.looksLike(trimmed), trimmed.contains("@"), !trimmed.contains(where: \.isWhitespace) {
             pasted = "sftp -P \(port) " + trimmed
         }
         if SFTPCommand.looksLike(pasted) {
             let command = try SFTPCommand.parse(pasted)
             guard command.connection.host.caseInsensitiveCompare(host) == .orderedSame, command.connection.port == port else {
-                throw WorkspaceError.invalid("This command is for another server: \(command.connection.host):\(command.connection.port)")
+                throw WorkspaceError
+                    .invalid("This command is for another server: \(command.connection.host):\(command.connection.port)")
             }
             guard !command.connection.username.isEmpty else { throw WorkspaceError.invalid("Enter the session key.") }
             return (command.connection.username, command)
         }
-        guard !trimmed.isEmpty, trimmed.utf8.count <= 1024,
-              !trimmed.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) })
+        guard
+            !trimmed.isEmpty, trimmed.utf8.count <= 1024,
+            !trimmed.unicodeScalars
+                .contains(where: {
+                    CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+                })
         else { throw WorkspaceError.invalid("Enter the session key.") }
         return (trimmed, nil)
     }

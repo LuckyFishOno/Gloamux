@@ -30,8 +30,11 @@ struct RemoteFilesPane: View {
                 Button { browse(pathDraft) } label: { Image(systemName: "arrow.clockwise") }
                     .help(T("Refresh")).accessibilityLabel(T("Refresh")).accessibilityIdentifier("refreshFilesButton")
                 Button(T("Upload…")) {
-                    let panel = NSOpenPanel(); panel.canChooseDirectories = false
-                    if panel.runModal() == .OK, let url = panel.url { upload(url) }
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = false
+                    if panel.runModal() == .OK, let url = panel.url {
+                        upload(url)
+                    }
                 }.accessibilityIdentifier("uploadButton").disabled(!tab.filesLoaded)
             }.disabled(!tab.connected || tab.busy)
             List(selection: $selectedFile) {
@@ -40,7 +43,12 @@ struct RemoteFilesPane: View {
                         Image(systemName: entry.isDirectory ? "folder" : "doc")
                         Text(entry.name)
                         Spacer()
-                        if let size = entry.size { Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: size), countStyle: .file)).foregroundStyle(.secondary) }
+                        if let size = entry.size {
+                            Text(ByteCountFormatter.string(
+                                fromByteCount: Int64(clamping: size),
+                                countStyle: .file
+                            )).foregroundStyle(.secondary)
+                        }
                     }.tag(entry.name)
                 }
             }
@@ -49,40 +57,66 @@ struct RemoteFilesPane: View {
             .contextMenu(forSelectionType: String.self) { names in
                 if let name = names.first, isFile(name) {
                     Button(T("Download…")) { download(name) }
-                    Button(T("Rename…")) { selectedFile = name; renameTo = name; renameVisible = true }
+                    Button(T("Rename…")) { selectedFile = name
+                        renameTo = name
+                        renameVisible = true
+                    }
                     Button(T("Delete…"), role: .destructive) { deleting = name }
                 }
             } primaryAction: { names in
                 guard let name = names.first, !tab.busy else { return }
-                if isFile(name) { download(name); return }
+                if isFile(name) {
+                    download(name)
+                    return
+                }
                 do { browse(try model.remoteFile(name, in: tab)) }
                 catch { tab.error = error.localizedDescription }
             }
-            .onDeleteCommand { if let name = selectedFile, isFile(name), !tab.busy { deleting = name } }
+            .onDeleteCommand {
+                if let name = selectedFile, isFile(name), !tab.busy {
+                    deleting = name
+                }
+            }
             .dropDestination(for: URL.self) { urls, _ in
                 guard tab.filesLoaded, !tab.busy, let url = urls.first(where: \.isFileURL) else { return false }
-                upload(url); return true
+                upload(url)
+                return true
             }
             .overlay {
                 if tab.entries.isEmpty {
-                    if tab.busy { ProgressView() }
-                    else if !tab.connected { ContentUnavailableView(T("Connect to browse files"), systemImage: "network") }
-                    else if tab.filesLoaded { ContentUnavailableView(T("This folder is empty"), systemImage: "folder") }
-                    else { ContentUnavailableView(T("No files loaded"), systemImage: "folder") }
+                    if tab.busy {
+                        ProgressView()
+                    } else if !tab.connected {
+                        ContentUnavailableView(T("Connect to browse files"), systemImage: "network")
+                    } else if tab.filesLoaded {
+                        ContentUnavailableView(T("This folder is empty"), systemImage: "folder")
+                    } else {
+                        ContentUnavailableView(T("No files loaded"), systemImage: "folder")
+                    }
                 }
             }
             HStack {
                 Group {
-                Button(T("Download…")) { if let name = selectedFile { download(name) } }
+                    Button(T("Download…")) {
+                        if let name = selectedFile {
+                            download(name)
+                        }
+                    }
                     .accessibilityIdentifier("downloadButton")
-                Button(T("Rename…")) { renameTo = selectedFile ?? ""; renameVisible = true }
-                Button(T("Delete…"), role: .destructive) { deleting = selectedFile }
+                    Button(T("Rename…")) { renameTo = selectedFile ?? ""
+                        renameVisible = true
+                    }
+                    Button(T("Delete…"), role: .destructive) { deleting = selectedFile }
                 }.disabled(!tab.connected || tab.busy || selectedFile == nil ||
                     tab.entries.first(where: { $0.name == selectedFile })?.isDirectory == true)
                 Spacer()
-                if !compact { entryCount }
+                if !compact {
+                    entryCount
+                }
             }
-            if compact { entryCount.frame(maxWidth: .infinity, alignment: .trailing) }
+            if compact {
+                entryCount.frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .controlSize(compact ? .small : .regular)
         .sheet(isPresented: $renameVisible) {
@@ -94,65 +128,116 @@ struct RemoteFilesPane: View {
                 }
                 DialogActions(cancel: { renameVisible = false }, title: T("Rename"), enabled: !renameTo.isEmpty) {
                     if let old = selectedFile, let new = FileNameCheck.confirm(original: old, chosen: renameTo) {
-                        Task { await model.rename(tab, from: old, to: new); if tab.error == nil { selectedFile = new } }
+                        Task { await model.rename(tab, from: old, to: new)
+                            if tab.error == nil {
+                                selectedFile = new
+                            }
+                        }
                     }
                     renameVisible = false
                 }
             }.padding(24).frame(width: 360)
         }
-        .alert(T("Delete remote file?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .alert(T("Delete remote file?"), isPresented: Binding(get: { deleting != nil }, set: {
+            if !$0 {
+                deleting = nil
+            }
+        })) {
             Button(T("Cancel"), role: .cancel) { deleting = nil }
-            Button(T("Delete"), role: .destructive) { if let file = deleting { Task { await model.remove(tab, name: file) } }; deleting = nil }
+            Button(T("Delete"), role: .destructive) {
+                if let file = deleting {
+                    Task { await model.remove(tab, name: file) }
+                }
+                deleting = nil
+            }
         } message: { Text(deleting ?? "") }
-        .alert(T("Replace the remote file?"), isPresented: Binding(get: { uploading != nil }, set: { if !$0 { uploading = nil } })) {
+        .alert(
+            T("Replace the remote file?"),
+            isPresented: Binding(get: { uploading != nil }, set: {
+                if !$0 {
+                    uploading = nil
+                }
+            })
+        ) {
             Button(T("Cancel"), role: .cancel) { uploading = nil }
-            Button(T("Replace"), role: .destructive) { if let url = uploading { startUpload(url, overwrite: true) }; uploading = nil }
-        } message: { Text(String(format: T("%@ already exists in %@. Uploading replaces it."), uploading?.lastPathComponent ?? "", tab.remotePath)) }
+            Button(T("Replace"), role: .destructive) {
+                if let url = uploading {
+                    startUpload(url, overwrite: true)
+                }
+                uploading = nil
+            }
+        } message: { Text(String(
+            format: T("%@ already exists in %@. Uploading replaces it."),
+            uploading?.lastPathComponent ?? "",
+            tab.remotePath
+        )) }
         .task(id: tab.connected) {
-            if tab.connected && !tab.filesLoaded { await model.refreshFiles(tab) }
+            if tab.connected && !tab.filesLoaded {
+                await model.refreshFiles(tab)
+            }
         }
-        .onChange(of: tab.remotePath) { _, path in selectedFile = nil; pathDraft = path }
+        .onChange(of: tab.remotePath) { _, path in selectedFile = nil
+            pathDraft = path
+        }
         .onChange(of: tab.entries.map(\.name)) { _, names in
-            if let selectedFile, !names.contains(selectedFile) { self.selectedFile = nil }
+            if let selectedFile, !names.contains(selectedFile) {
+                self.selectedFile = nil
+            }
         }
     }
 
     private var entryCount: some View {
         Text(String(format: T("%d entries"), tab.entries.count)).appFont(.caption).foregroundStyle(.secondary)
     }
+
     private func isFile(_ name: String) -> Bool {
         tab.entries.first(where: { $0.name == name }).map { !$0.isDirectory } ?? false
     }
+
     /// Uploads at once; asks only when a file with the same name would be replaced.
     private func upload(_ url: URL) {
-        if tab.entries.contains(where: { $0.name == url.lastPathComponent }) { uploading = url }
-        else { startUpload(url, overwrite: false) }
-    }
-    private func startUpload(_ url: URL, overwrite: Bool) {
-        Task {
-            await model.upload(tab, local: url, overwrite: overwrite)
-            if tab.error == nil { selectedFile = url.lastPathComponent }
-        }
-    }
-    private func download(_ name: String) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = name
-        // Show the whole remote name, extension included, so a changed extension is visible.
-        panel.isExtensionHidden = false; panel.canSelectHiddenExtension = false
-        guard panel.runModal() == .OK, let url = panel.url,
-              let chosen = FileNameCheck.confirm(original: name, chosen: url.lastPathComponent) else { return }
-        let local = url.deletingLastPathComponent().appendingPathComponent(chosen)
-        Task { await model.download(tab, name: name, local: local) }
-    }
-    private func browse(_ path: String) {
-        guard !path.isEmpty else { return }
-        let target = path.hasPrefix("/") || !tab.filesLoaded
-            ? path : (tab.remotePath as NSString).appendingPathComponent(path)
-        Task {
-            await model.refreshFiles(tab, navigateTo: target)
-            if tab.error == nil { pathDraft = tab.remotePath }
+        if tab.entries.contains(where: { $0.name == url.lastPathComponent }) {
+            uploading = url
+        } else {
+            startUpload(url, overwrite: false)
         }
     }
 
+    private func startUpload(_ url: URL, overwrite: Bool) {
+        Task {
+            await model.upload(tab, local: url, overwrite: overwrite)
+            if tab.error == nil {
+                selectedFile = url.lastPathComponent
+            }
+        }
+    }
+
+    private func download(_ name: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        // Show the whole remote name, extension included, so a changed extension is visible.
+        panel.isExtensionHidden = false
+        panel.canSelectHiddenExtension = false
+        guard
+            panel.runModal() == .OK, let url = panel.url,
+            let chosen = FileNameCheck.confirm(original: name, chosen: url.lastPathComponent)
+        else { return }
+        let local = url.deletingLastPathComponent().appendingPathComponent(chosen)
+        Task { await model.download(tab, name: name, local: local) }
+    }
+
+    private func browse(_ path: String) {
+        guard !path.isEmpty else { return }
+        let target = path.hasPrefix("/") || !tab.filesLoaded
+            ? path
+            : (tab.remotePath as NSString).appendingPathComponent(path)
+        Task {
+            await model.refreshFiles(tab, navigateTo: target)
+            if tab.error == nil {
+                pathDraft = tab.remotePath
+            }
+        }
+    }
 }
 
 /// Warns before a file is saved or renamed with a different extension.
@@ -169,14 +254,17 @@ enum FileNameCheck {
     }
 
     /// Returns the name to use: `chosen`, the name with the original extension restored, or nil to cancel.
-    @MainActor static func confirm(original: String, chosen: String) -> String? {
+    @MainActor
+    static func confirm(original: String, chosen: String) -> String? {
         guard let message = warning(original: original, chosen: chosen) else { return chosen }
         let alert = NSAlert()
         alert.messageText = T("Change the file extension?")
         alert.informativeText = message + " " + T("The file may open in a different app or stop opening.")
         alert.alertStyle = .warning
         let oldExt = (original as NSString).pathExtension
-        let restored = oldExt.isEmpty ? (chosen as NSString).deletingPathExtension : ((chosen as NSString).deletingPathExtension as NSString).appendingPathExtension(oldExt) ?? chosen
+        let restored = oldExt.isEmpty
+            ? (chosen as NSString).deletingPathExtension
+            : ((chosen as NSString).deletingPathExtension as NSString).appendingPathExtension(oldExt) ?? chosen
         alert.addButton(withTitle: String(format: T("Keep %@"), extensionLabel(original)))
         alert.addButton(withTitle: String(format: T("Use %@"), extensionLabel(chosen)))
         alert.addButton(withTitle: T("Cancel"))

@@ -1,9 +1,11 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 final class ReflowTests: XCTestCase {
     private func screen(rows: Int = 5, cols: Int = 10) -> TerminalScreen {
-        var options = TerminalOptions(); options.rows = rows; options.cols = cols
+        var options = TerminalOptions()
+        options.rows = rows
+        options.cols = cols
         return TerminalScreen(options: options)
     }
 
@@ -13,10 +15,12 @@ final class ReflowTests: XCTestCase {
         XCTAssertEqual(s.lines.prefix(3), ["abcdefghij", "12345", "end"])
         s.resize(rows: 5, cols: 6)
         XCTAssertEqual(s.lines.prefix(4), ["abcdef", "ghij12", "345", "end"])
-        XCTAssertEqual(s.cursorRow, 3); XCTAssertEqual(s.cursorCol, 3)
+        XCTAssertEqual(s.cursorRow, 3)
+        XCTAssertEqual(s.cursorCol, 3)
         s.resize(rows: 5, cols: 20)
         XCTAssertEqual(s.lines.prefix(2), ["abcdefghij12345", "end"])
-        XCTAssertEqual(s.cursorRow, 1); XCTAssertEqual(s.cursorCol, 3)
+        XCTAssertEqual(s.cursorRow, 1)
+        XCTAssertEqual(s.cursorCol, 3)
     }
 
     func testHardLineBreaksStaySeparate() {
@@ -49,10 +53,12 @@ final class ReflowTests: XCTestCase {
     func testCursorStaysWithTypedText() {
         let s = screen(rows: 4, cols: 10)
         s.feed("$ echo hello world")
-        XCTAssertEqual(s.cursorRow, 1); XCTAssertEqual(s.cursorCol, 8)
+        XCTAssertEqual(s.cursorRow, 1)
+        XCTAssertEqual(s.cursorCol, 8)
         s.resize(rows: 4, cols: 30)
         XCTAssertEqual(s.lines[0], "$ echo hello world")
-        XCTAssertEqual(s.cursorRow, 0); XCTAssertEqual(s.cursorCol, 18)
+        XCTAssertEqual(s.cursorRow, 0)
+        XCTAssertEqual(s.cursorCol, 18)
     }
 
     func testCommandMarksFollowTheirLines() {
@@ -81,16 +87,20 @@ final class ReflowTests: XCTestCase {
 final class BulkTextTests: XCTestCase {
     /// Output split at any byte draws the same screen as the same output in one piece.
     func testSplittingOutputAnywhereDrawsTheSameScreen() {
-        var options = TerminalOptions(); options.rows = 6; options.cols = 12
+        var options = TerminalOptions()
+        options.rows = 6
+        options.cols = 12
         let text = "plain \u{1B}[31mred\u{1B}[0m 中文 wide\r\noverwrite\u{1B}[3D***\ttab\u{1B}[2;11Habcdef 終端機 end\u{1B}[?7lno wrap here at all"
         let whole = TerminalScreen(options: options)
         whole.feed(text)
         for split in stride(from: 1, to: text.utf8.count, by: 3) {
             let bytes = Array(text.utf8)
             let parts = TerminalScreen(options: options)
-            parts.feed(Array(bytes[..<split])); parts.feed(Array(bytes[split...]))
+            parts.feed(Array(bytes[..<split]))
+            parts.feed(Array(bytes[split...]))
             XCTAssertEqual(parts.lines, whole.lines, "split at \(split)")
-            XCTAssertEqual(parts.cursorCol, whole.cursorCol); XCTAssertEqual(parts.cursorRow, whole.cursorRow)
+            XCTAssertEqual(parts.cursorCol, whole.cursorCol)
+            XCTAssertEqual(parts.cursorRow, whole.cursorRow)
         }
         let byByte = TerminalScreen(options: options)
         for b in text.utf8 { byByte.feed([b]) }
@@ -98,7 +108,9 @@ final class BulkTextTests: XCTestCase {
     }
 
     func testWritingOverHalfAWideCharacterBlanksTheOtherHalf() {
-        var options = TerminalOptions(); options.rows = 2; options.cols = 8
+        var options = TerminalOptions()
+        options.rows = 2
+        options.cols = 8
         let s = TerminalScreen(options: options)
         s.feed("中文字\r\u{1B}[1Cab")
         XCTAssertEqual(s.lines[0], " ab 字")
@@ -115,11 +127,30 @@ final class ParameterTests: XCTestCase {
     /// The byte-by-byte parser gives what splitting the string did.
     func testParametersMatchStringSplitting() {
         func split(_ params: String) -> [Int?] {
-            let body = params.hasPrefix("?") || params.hasPrefix(">") || params.hasPrefix("=") ? String(params.dropFirst()) : params
+            let body = params.hasPrefix("?") || params.hasPrefix(">") || params.hasPrefix("=")
+                ? String(params.dropFirst())
+                : params
             return body.split(separator: ";", omittingEmptySubsequences: false).map { Int($0.split(separator: ":").first ?? "") }
         }
-        for params in ["", "0", "1;31", "38;5;208", "38;2;10;20;30", "?1049", ">0;1", "=5", ";;3", "4:3", "38:2:1:2:3;1",
-                       "1<2", "12?", "007", ";", "1;", "999999999999999999999"] {
+        for params in [
+            "",
+            "0",
+            "1;31",
+            "38;5;208",
+            "38;2;10;20;30",
+            "?1049",
+            ">0;1",
+            "=5",
+            ";;3",
+            "4:3",
+            "38:2:1:2:3;1",
+            "1<2",
+            "12?",
+            "007",
+            ";",
+            "1;",
+            "999999999999999999999",
+        ] {
             XCTAssertEqual(TerminalScreen.parameters(params), split(params), params)
         }
     }

@@ -34,7 +34,8 @@ public enum DropdownHotkey: String, CaseIterable, Sendable {
 /// One workspace window that a global hotkey slides down from the top of the screen under the pointer and hides
 /// again. The first press opens it; it keeps its tabs while hidden, and closing it like any window ends them.
 /// The hotkey works while Gloamux is running and needs no Accessibility permission.
-@MainActor public final class DropdownWindow: ObservableObject {
+@MainActor
+public final class DropdownWindow: ObservableObject {
     public static let shared = DropdownWindow()
     public static let hotkeyKey = "dropdownHotkey"
 
@@ -60,15 +61,18 @@ public enum DropdownHotkey: String, CaseIterable, Sendable {
     public func start() {
         guard observer == nil else { return }
         update()
-        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { DropdownWindow.shared.update() }
-        }
+        observer = NotificationCenter.default
+            .addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { DropdownWindow.shared.update() }
+            }
     }
 
     private func update() {
         let wanted = Self.hotkey
         guard wanted != registered else { return }
-        if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let hotKey {
+            UnregisterEventHotKey(hotKey)
+        }
         hotKey = nil
         registered = wanted
         registrationFailed = false
@@ -82,20 +86,35 @@ public enum DropdownHotkey: String, CaseIterable, Sendable {
             }, 1, &event, nil, &handler)
         }
         var reference: EventHotKeyRef?
-        let status = RegisterEventHotKey(key.code, key.modifiers, EventHotKeyID(signature: OSType(0x476C_6D78), id: 1),
-                                         GetApplicationEventTarget(), 0, &reference)
-        if status == noErr { hotKey = reference } else { registrationFailed = true }
+        let status = RegisterEventHotKey(
+            key.code,
+            key.modifiers,
+            EventHotKeyID(signature: OSType(0x476C_6D78), id: 1),
+            GetApplicationEventTarget(),
+            0,
+            &reference
+        )
+        if status == noErr {
+            hotKey = reference
+        } else {
+            registrationFailed = true
+        }
     }
 
     /// Shows the window in front, or hides it when it already is. Returns whether it is shown afterwards.
-    @discardableResult public func toggle() -> Bool {
+    @discardableResult
+    public func toggle() -> Bool {
         guard let window else {
             guard let openWindow else { return false }
             awaitingWindow = true
             openWindow()
             return true
         }
-        if window.isVisible, window.isKeyWindow, NSApp.isActive { hide(window) } else { show(window) }
+        if window.isVisible, window.isKeyWindow, NSApp.isActive {
+            hide(window)
+        } else {
+            show(window)
+        }
         return isShown
     }
 
@@ -144,7 +163,9 @@ public enum DropdownHotkey: String, CaseIterable, Sendable {
                 window.orderOut(nil)
                 window.alphaValue = 1
                 // With no other Gloamux window left on screen, the app that was in front before comes back.
-                if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) { NSApp.hide(nil) }
+                if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                    NSApp.hide(nil)
+                }
             }
         })
     }

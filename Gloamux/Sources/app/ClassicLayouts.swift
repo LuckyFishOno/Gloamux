@@ -6,15 +6,23 @@ import SwiftUI
 
 /// The panels behind the Workbench layout's vertical side rail.
 enum SideRailPanel: String {
-    case sessions, files, commands
+    case sessions
+    case files
+    case commands
 }
 
 extension DesktopView {
     /// Classic: icon toolbar, address bar, session manager on the left, boxed tabs, compose bar, and status bar.
     var classicLayout: some View {
         VStack(spacing: 0) {
-            ClassicToolbar(model: model, showsTree: $showsTree, showsCompose: $showsCompose, sidebar: sidebar,
-                          toggleSidebar: toggleSidebar, newConnectionItems: { newConnectionItems })
+            ClassicToolbar(
+                model: model,
+                showsTree: $showsTree,
+                showsCompose: $showsCompose,
+                sidebar: sidebar,
+                toggleSidebar: toggleSidebar,
+                newConnectionItems: { newConnectionItems }
+            )
             AddressField(model: model, theme: model.theme, prominent: true)
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(model.theme.header.color)
@@ -42,13 +50,23 @@ extension DesktopView {
     /// and macros, numbered rounded tabs, and a host monitoring bar under the terminal.
     var workbenchLayout: some View {
         VStack(spacing: 0) {
-            MobaRibbon(model: model, sidebar: sidebar, toggleSidebar: toggleSidebar, showPanel: showRailPanel,
-                       newConnectionItems: { newConnectionItems })
+            MobaRibbon(
+                model: model,
+                sidebar: sidebar,
+                toggleSidebar: toggleSidebar,
+                showPanel: showRailPanel,
+                newConnectionItems: { newConnectionItems }
+            )
             classicRule
             HStack(spacing: 0) {
                 SideRail(selection: showsTree ? railPanel : nil, theme: model.theme) { panel in
                     withAnimation(.easeOut(duration: 0.18)) {
-                        if showsTree && railPanel == panel { showsTree = false } else { railPanel = panel; showsTree = true }
+                        if showsTree && railPanel == panel {
+                            showsTree = false
+                        } else {
+                            railPanel = panel
+                            showsTree = true
+                        }
                     }
                 }
                 workspaceDivider
@@ -68,10 +86,13 @@ extension DesktopView {
     }
 
     func showRailPanel(_ panel: SideRailPanel) {
-        withAnimation(.easeOut(duration: 0.18)) { railPanel = panel; showsTree = true }
+        withAnimation(.easeOut(duration: 0.18)) { railPanel = panel
+            showsTree = true
+        }
     }
 
-    @ViewBuilder private var railContent: some View {
+    @ViewBuilder
+    private var railContent: some View {
         switch railPanel {
         case .sessions:
             VStack(alignment: .leading, spacing: 10) {
@@ -117,7 +138,10 @@ private struct ToolIcon: View {
                 .appFont(.system(size: 14))
                 .foregroundStyle(enabled ? color : Color.secondary.opacity(0.5))
                 .frame(width: 28, height: 26)
-                .background(Color.primary.opacity(active ? 0.14 : hovering && enabled ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 5))
+                .background(
+                    Color.primary.opacity(active ? 0.14 : hovering && enabled ? 0.08 : 0),
+                    in: RoundedRectangle(cornerRadius: 5)
+                )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -154,7 +178,9 @@ private struct ToolMenu<Items: View>: View {
 }
 
 private struct ToolSeparator: View {
-    var body: some View { Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1, height: 18).padding(.horizontal, 4) }
+    var body: some View {
+        Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1, height: 18).padding(.horizontal, 4)
+    }
 }
 
 /// The address bar (Classic) and quick connect field (Workbench): `ssh://user@host:port`, `user@host`, or a host.
@@ -186,14 +212,18 @@ struct AddressField: View {
         .padding(.horizontal, 8)
         .frame(height: prominent ? 26 : 28)
         .background(theme.background.color.opacity(0.7), in: RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(focused ? theme.accent.color.opacity(0.8) : theme.foreground.color.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(focused
+                ? theme.accent.color.opacity(0.8)
+                : theme.foreground.color.opacity(0.14)))
     }
 
     private func open() {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         if model.openAddress(text) == nil {
             model.error = "Enter a host, user@host, or ssh://user@host:port."
-        } else { text = "" }
+        } else {
+            text = ""
+        }
     }
 }
 
@@ -214,37 +244,82 @@ private struct ClassicToolbar<NewItems: View>: View {
         let remote = tab.map { !$0.isLocal } ?? false
         HStack(spacing: 1) {
             ToolMenu(symbol: "plus.rectangle.on.folder", help: "New connection", color: .green) { newConnectionItems() }
-            ToolIcon(symbol: "folder", help: showsTree ? "Hide connection tree" : "Show connection tree", color: .yellow, active: showsTree) {
+            ToolIcon(
+                symbol: "folder",
+                help: showsTree ? "Hide connection tree" : "Show connection tree",
+                color: .yellow,
+                active: showsTree
+            ) {
                 withAnimation(.easeOut(duration: 0.18)) { showsTree.toggle() }
             }
             ToolSeparator()
-            ToolIcon(symbol: "arrow.clockwise.circle", help: "Reconnect", color: .green,
-                     enabled: remote && tab?.connected == false && tab?.busy == false && tab?.host.isEmpty == false) {
-                if let tab { Task { await model.connect(tab) } }
+            ToolIcon(
+                symbol: "arrow.clockwise.circle",
+                help: "Reconnect",
+                color: .green,
+                enabled: remote && tab?.connected == false && tab?.busy == false && tab?.host.isEmpty == false
+            ) {
+                if let tab {
+                    Task { await model.connect(tab) }
+                }
             }
-            ToolIcon(symbol: "stop.circle", help: "Disconnect", color: .red, enabled: remote && (tab?.connected == true || tab?.busy == true)) {
-                if let tab { Task { await model.disconnect(tab) } }
+            ToolIcon(
+                symbol: "stop.circle",
+                help: "Disconnect",
+                color: .red,
+                enabled: remote && (tab?.connected == true || tab?.busy == true)
+            ) {
+                if let tab {
+                    Task { await model.disconnect(tab) }
+                }
             }
             ToolSeparator()
-            ToolIcon(symbol: "doc.on.doc", help: "Copy", color: .blue) { NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil) }
-            ToolIcon(symbol: "doc.on.clipboard", help: "Paste", color: .blue) { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
+            ToolIcon(symbol: "doc.on.doc", help: "Copy", color: .blue) { NSApp.sendAction(
+                #selector(NSText.copy(_:)),
+                to: nil,
+                from: nil
+            ) }
+            ToolIcon(symbol: "doc.on.clipboard", help: "Paste", color: .blue) { NSApp.sendAction(
+                #selector(NSText.paste(_:)),
+                to: nil,
+                from: nil
+            ) }
             ToolSeparator()
             // The New File Transfer button opens Gloamux's two-pane transfer window in its own window.
-            ToolIcon(symbol: "arrow.up.arrow.down.square", help: "File Transfer", color: .orange) { model.openFileTransfer(for: tab) }
+            ToolIcon(symbol: "arrow.up.arrow.down.square", help: "File Transfer", color: .orange) {
+                model.openFileTransfer(for: tab)
+            }
             ToolIcon(symbol: "arrow.left.arrow.right", help: "Port forwarding", color: .purple, enabled: remote) {
                 forwarding = tab
             }
             ToolSeparator()
             ToolMenu(symbol: "rectangle.split.2x1", help: "Split", color: .teal) { SplitItems(model: model) }
-            ToolIcon(symbol: "dot.radiowaves.left.and.right", help: model.broadcastInput ? "Stop typing into all panes" : "Type into all panes",
-                     color: .orange, active: model.broadcastInput, enabled: model.split != nil) { model.toggleBroadcastInput() }
-            ToolIcon(symbol: "keyboard", help: showsCompose ? "Hide compose bar" : "Show compose bar", color: .indigo, active: showsCompose) {
+            ToolIcon(
+                symbol: "dot.radiowaves.left.and.right",
+                help: model.broadcastInput
+                    ? "Stop typing into all panes"
+                    : "Type into all panes",
+                color: .orange,
+                active: model.broadcastInput,
+                enabled: model.split != nil
+            ) { model.toggleBroadcastInput() }
+            ToolIcon(
+                symbol: "keyboard",
+                help: showsCompose ? "Hide compose bar" : "Show compose bar",
+                color: .indigo,
+                active: showsCompose
+            ) {
                 withAnimation(.easeOut(duration: 0.15)) { showsCompose.toggle() }
             }
             ToolSeparator()
             SessionLogIcon(model: model, logs: model.logs)
             ToolIcon(symbol: "clock.arrow.circlepath", help: "Session Log", color: .brown) { model.showConnectionHistory() }
-            ToolIcon(symbol: "highlighter", help: "Import highlight set", color: .yellow, enabled: tab.map { $0.desktop == nil } ?? false) {
+            ToolIcon(
+                symbol: "highlighter",
+                help: "Import highlight set",
+                color: .yellow,
+                enabled: tab.map { $0.desktop == nil } ?? false
+            ) {
                 model.chooseHighlightSet()
             }
             ToolIcon(symbol: "bolt.badge.clock", help: "Triggers", color: .orange) {
@@ -253,9 +328,15 @@ private struct ClassicToolbar<NewItems: View>: View {
             }
             ToolSeparator()
             ToolIcon(symbol: "globe", help: "Browser", color: .blue, active: sidebar == .browser) { toggleSidebar(.browser) }
-            ToolIcon(symbol: "command", help: "Quick commands", color: .cyan, active: sidebar == .commands) { toggleSidebar(.commands) }
-            ToolIcon(symbol: "paintpalette", help: "Color theme", color: .pink, active: sidebar == .themes) { toggleSidebar(.themes) }
-            ToolIcon(symbol: "arrow.up.left.and.arrow.down.right", help: "Full screen", color: .secondary) { NSApp.keyWindow?.toggleFullScreen(nil) }
+            ToolIcon(symbol: "command", help: "Quick commands", color: .cyan, active: sidebar == .commands) {
+                toggleSidebar(.commands)
+            }
+            ToolIcon(symbol: "paintpalette", help: "Color theme", color: .pink, active: sidebar == .themes) {
+                toggleSidebar(.themes)
+            }
+            ToolIcon(symbol: "arrow.up.left.and.arrow.down.right", help: "Full screen", color: .secondary) {
+                NSApp.keyWindow?.toggleFullScreen(nil)
+            }
             ToolSeparator()
             ToolIcon(symbol: "lock", help: "Lock workspace", color: .secondary) { model.lockWorkspace() }
             ToolIcon(symbol: "gearshape", help: "Settings", color: .secondary) { openWindow(id: SettingsWindow.id) }
@@ -276,8 +357,13 @@ private struct SessionLogIcon: View {
     var body: some View {
         let tab = model.selected
         let logging = tab.map(logs.isLogging) ?? false
-        ToolIcon(symbol: "doc.text", help: logging ? "Stop session log" : "Start session log", color: .brown, active: logging,
-                 enabled: tab.map { $0.desktop == nil } ?? false) { model.toggleLogging() }
+        ToolIcon(
+            symbol: "doc.text",
+            help: logging ? "Stop session log" : "Start session log",
+            color: .brown,
+            active: logging,
+            enabled: tab.map { $0.desktop == nil } ?? false
+        ) { model.toggleLogging() }
     }
 }
 
@@ -341,7 +427,9 @@ private struct ComposeBar: View {
         if model.sendCompose(draft, toAll: toAll) > 0 {
             draft = ""
             flash = true
-            Task { try? await Task.sleep(nanoseconds: 250_000_000); flash = false }
+            Task { try? await Task.sleep(nanoseconds: 250_000_000)
+                flash = false
+            }
         } else {
             model.error = "Open a terminal before sending text."
         }
@@ -356,7 +444,11 @@ private struct ClassicStatusBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if let tab = model.selected { TabStatus(tab: tab) } else { Spacer() }
+            if let tab = model.selected {
+                TabStatus(tab: tab)
+            } else {
+                Spacer()
+            }
             StatusCell(text: String(format: T("%d sessions"), model.tabs.count))
             StatusCell(text: "CAP", dim: !keys.capsLock)
         }
@@ -380,6 +472,7 @@ private struct ClassicStatusBar: View {
                     .help(T("Received and sent in this session"))
             }
         }
+
         private static func bytes(_ count: Int) -> String {
             ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .binary)
         }
@@ -399,12 +492,17 @@ private struct ClassicStatusBar: View {
                 StatusCell(text: tab.isLocal ? "xterm-256color" : TerminalPreferences.terminalType)
                 StatusCell(text: "⇲ \(tab.screen.cols)×\(tab.screen.rows)")
                 OutputStatus(tab: tab, output: tab.output, cursor: true)
-                if tab.selectedLines > 0 { StatusCell(text: String(format: T("%d lines selected"), tab.selectedLines)) }
+                if tab.selectedLines > 0 {
+                    StatusCell(text: String(format: T("%d lines selected"), tab.selectedLines))
+                }
                 OutputStatus(tab: tab, output: tab.output, cursor: false)
             }
         }
+
         private var address: String {
-            if tab.isLocal { return T("Local shell") + "  \(tab.username)" }
+            if tab.isLocal {
+                return T("Local shell") + "  \(tab.username)"
+            }
             guard !tab.host.isEmpty else { return T("Not connected.") }
             let endpoint = "ssh://\(tab.account):\(tab.port)"
             return tab.connected ? endpoint : endpoint + "  ·  " + T(tab.status)
@@ -437,13 +535,19 @@ private struct RibbonButton: View {
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) { RibbonLabel(symbol: symbol, title: title, color: enabled ? color : .secondary, active: active, hovering: hovering && enabled) }
-            .buttonStyle(.plain)
-            .disabled(!enabled)
-            .opacity(enabled ? 1 : 0.45)
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
-            .help(T(title))
+        Button(action: action) { RibbonLabel(
+            symbol: symbol,
+            title: title,
+            color: enabled ? color : .secondary,
+            active: active,
+            hovering: hovering && enabled
+        ) }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(T(title))
     }
 }
 
@@ -504,24 +608,42 @@ private struct MobaRibbon<NewItems: View>: View {
             RibbonButton(symbol: "dot.radiowaves.left.and.right", title: "MultiExec", color: .orange, active: model.multiExec) {
                 model.toggleMultiExec()
             }
-            RibbonButton(symbol: "point.3.connected.trianglepath.dotted", title: "Tunneling", color: .purple) { showingTunnels = true }
+            RibbonButton(symbol: "point.3.connected.trianglepath.dotted", title: "Tunneling", color: .purple) {
+                showingTunnels = true
+            }
             RibbonButton(symbol: "keyboard.fill", title: "Macros", color: .cyan) { showPanel(.commands) }
             RibbonButton(symbol: "x.square.fill", title: "X server", color: .indigo, active: xServerRunning) {
-                if let problem = XQuartz.open() { model.error = problem }
+                if let problem = XQuartz.open() {
+                    model.error = problem
+                }
             }
             RibbonButton(symbol: "clock.arrow.circlepath", title: "Session Log", color: .brown) { model.showConnectionHistory() }
             RibbonButton(symbol: "key.fill", title: "Saved passwords", color: .yellow) {
-                Task { if await model.authorizeSavedSignIns() { showingSignIns = true } }
+                Task {
+                    if await model.authorizeSavedSignIns() {
+                        showingSignIns = true
+                    }
+                }
             }
             ToolSeparator().frame(height: 40)
             RibbonButton(symbol: "globe", title: "Browser", color: .blue, active: sidebar == .browser) { toggleSidebar(.browser) }
-            RibbonButton(symbol: "paintpalette.fill", title: "Theme", color: .pink, active: sidebar == .themes) { toggleSidebar(.themes) }
-            RibbonButton(symbol: "arrow.up.left.and.arrow.down.right", title: "Full screen", color: .secondary) { NSApp.keyWindow?.toggleFullScreen(nil) }
+            RibbonButton(symbol: "paintpalette.fill", title: "Theme", color: .pink, active: sidebar == .themes) {
+                toggleSidebar(.themes)
+            }
+            RibbonButton(symbol: "arrow.up.left.and.arrow.down.right", title: "Full screen", color: .secondary) {
+                NSApp.keyWindow?.toggleFullScreen(nil)
+            }
             RibbonButton(symbol: "gearshape.fill", title: "Settings", color: .gray) { openWindow(id: SettingsWindow.id) }
             Spacer(minLength: 0)
-            RibbonButton(symbol: "xmark.octagon.fill", title: "Disconnect", color: .red,
-                         enabled: tab.map { !$0.isLocal && ($0.connected || $0.busy) } ?? false) {
-                if let tab { Task { await model.disconnect(tab) } }
+            RibbonButton(
+                symbol: "xmark.octagon.fill",
+                title: "Disconnect",
+                color: .red,
+                enabled: tab.map { !$0.isLocal && ($0.connected || $0.busy) } ?? false
+            ) {
+                if let tab {
+                    Task { await model.disconnect(tab) }
+                }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
@@ -551,8 +673,12 @@ public enum XQuartz {
     }
 
     /// Starts XQuartz, or brings it forward when it runs. Returns a message key when it is not installed.
-    @MainActor static func open() -> String? {
-        if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier.map(bundleIDs.contains) == true }) {
+    @MainActor
+    static func open() -> String? {
+        if
+            let running = NSWorkspace.shared.runningApplications
+                .first(where: { $0.bundleIdentifier.map(bundleIDs.contains) == true })
+        {
             running.activate()
             return nil
         }
@@ -563,7 +689,9 @@ public enum XQuartz {
 
     /// For `gloamux xserver start`: waits until XQuartz has launched, so the command can exit right after.
     public static func start() async throws {
-        if isRunning { return }
+        if isRunning {
+            return
+        }
         guard let url = installedURL else { throw WorkspaceError.invalid(missing) }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
@@ -602,8 +730,15 @@ private struct SideRail: View {
             }
             .padding(.vertical, 8)
             .frame(width: 26)
-            .background(selected ? theme.sidebar.color : Color.clear, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5))
-            .overlay(alignment: .leading) { if selected { Rectangle().fill(theme.accent.color).frame(width: 2) } }
+            .background(
+                selected ? theme.sidebar.color : Color.clear,
+                in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5)
+            )
+            .overlay(alignment: .leading) {
+                if selected {
+                    Rectangle().fill(theme.accent.color).frame(width: 2)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -625,7 +760,8 @@ private struct SideRailFiles: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "folder.fill").foregroundStyle(.orange)
-                Text(tab.isLocal || tab.host.isEmpty ? "SFTP" : "SFTP · \(tab.host)").appFont(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(tab.isLocal || tab.host.isEmpty ? "SFTP" : "SFTP · \(tab.host)")
+                    .appFont(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 if !tab.isLocal && tab.connected {
                     Button { tab.followsFolder.toggle() } label: {
@@ -633,11 +769,13 @@ private struct SideRailFiles: View {
                             .foregroundStyle(tab.followsFolder ? Color.accentColor : Color.secondary)
                     }
                     .buttonStyle(.borderless).controlSize(.small)
-                    .help(T(tab.followsFolder ? "Stop following the terminal folder" : "Follow terminal folder") + "\n" + T("Show the folder the remote shell is in after each command"))
+                    .help(T(tab.followsFolder ? "Stop following the terminal folder" : "Follow terminal folder") + "\n" +
+                        T("Show the folder the remote shell is in after each command"))
                     .accessibilityLabel(T("Follow terminal folder"))
                     .accessibilityAddTraits(tab.followsFolder ? .isSelected : [])
                     Button { model.openFileTransfer(for: tab) } label: {
-                        Label(T("Two-pane"), systemImage: "arrow.left.arrow.right").labelStyle(.titleAndIcon).appFont(.system(size: 11))
+                        Label(T("Two-pane"), systemImage: "arrow.left.arrow.right").labelStyle(.titleAndIcon)
+                            .appFont(.system(size: 11))
                     }
                     .buttonStyle(.app).controlSize(.small)
                     .help(T("Open these files in the two-pane File Transfer view"))
@@ -655,24 +793,43 @@ private struct SideRailFiles: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onChange(of: tab.followsFolder) { _, on in if on { hookIfNeeded(); followed = nil; follow() } }
-        .onChange(of: tab.terminalReady) { _, ready in if ready && tab.followsFolder { hookIfNeeded() } }
+        .onChange(of: tab.followsFolder) {
+            _, on in if on {
+                hookIfNeeded()
+                followed = nil
+                follow()
+            }
+        }
+        .onChange(of: tab.terminalReady) {
+            _, ready in if ready && tab.followsFolder {
+                hookIfNeeded()
+            }
+        }
         .onReceive(tab.output.$revision.dropFirst()) { _ in follow() }
-        .onAppear { if tab.followsFolder { hookIfNeeded() }; follow() }
+        .onAppear {
+            if tab.followsFolder {
+                hookIfNeeded()
+            }
+            follow()
+        }
     }
 
     /// Without a folder report from the shell, installs a prompt hook once per terminal.
     private func hookIfNeeded() {
-        guard !tab.isLocal, tab.terminalReady, tab.screen.workingDirectory == nil,
-              TerminalFolder.fromTitle(tab.screen.title) == nil, !hooked.contains(tab.terminalID) else { return }
+        guard
+            !tab.isLocal, tab.terminalReady, tab.screen.workingDirectory == nil,
+            TerminalFolder.fromTitle(tab.screen.title) == nil, !hooked.contains(tab.terminalID)
+        else { return }
         hooked.insert(tab.terminalID)
         model.reportTerminalFolder(tab)
     }
 
     private func follow() {
-        guard tab.followsFolder, !tab.isLocal, tab.connected, !tab.busy,
-              let folder = TerminalFolder.current(screenDirectory: tab.screen.workingDirectory, title: tab.screen.title),
-              folder != followed else { return }
+        guard
+            tab.followsFolder, !tab.isLocal, tab.connected, !tab.busy,
+            let folder = TerminalFolder.current(screenDirectory: tab.screen.workingDirectory, title: tab.screen.title),
+            folder != followed
+        else { return }
         followed = folder
         Task { await model.refreshFiles(tab, navigateTo: folder) }
     }
@@ -685,7 +842,9 @@ private struct MonitorBar: View {
 
     var body: some View {
         Group {
-            if let tab = model.selected { MonitorContent(tab: tab, monitor: monitor, theme: model.theme) }
+            if let tab = model.selected {
+                MonitorContent(tab: tab, monitor: monitor, theme: model.theme)
+            }
         }
         .frame(height: 24)
         .frame(maxWidth: .infinity)
@@ -730,7 +889,8 @@ private struct MonitorBar: View {
             .task(id: "\(tab.id)-\(tab.connected)") { monitor.watch(tab) }
         }
 
-        @ViewBuilder private func metric(_ symbol: String, _ color: Color, _ value: String?) -> some View {
+        @ViewBuilder
+        private func metric(_ symbol: String, _ color: Color, _ value: String?) -> some View {
             if let value {
                 HStack(spacing: 4) {
                     Image(systemName: symbol).appFont(.system(size: 10)).foregroundStyle(color)

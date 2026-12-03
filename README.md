@@ -4,11 +4,11 @@
 
 **A native macOS workspace for SSH, file transfer, and remote desktops.**
 
-Current release: **Gloamux 1.8.5 (build 24)**.
+Current release: **Gloamux 1.9 (build 25)**.
 
 Gloamux keeps your servers in one window: saved connections in folders, terminals side by side, the server's files next to the shell, and Windows or Mac desktops in a tab. It is built with Swift, SwiftUI, and AppKit, keeps everything on your Mac, and provides the `gloamux` command line for session management, terminal control, file transfers, and workspace settings. Remote desktop keyboard and pointer input uses the app. Vault setup, unlocking, and secret display also stay in the app.
 
-> **Currently free to try.** The source is published for inspection and has not adopted an open-source license. Future paid versions may be offered. [Licensing details](#licensing-status).
+> **Free to download.** Gloamux 1.9 is the final feature release of the free version; it stays free and keeps receiving 1.9.x fix releases. The source is published for inspection and has not adopted an open-source license. Future paid versions may be offered. [Licensing details](#licensing-status).
 
 <p align="center">
   <a href="https://github.com/LuckyFishOno/Gloamux/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LuckyFishOno/Gloamux?display_name=tag"></a>
@@ -51,7 +51,8 @@ Gloamux is for people who look after servers from a Mac and would rather not jug
 | **Files next to the shell** | A Finder-style file sidebar that follows the focused pane, plus a two-pane transfer view. |
 | **Sign in once** | Passwords stay on this Mac behind the Secure Enclave, with an optional master-password vault. |
 | **Guard rails for production** | Tag environments, and confirm risky commands before they run on a production server. |
-| **Scriptable** | The `gloamux` command line provides session, terminal, and file operations. The local MCP server gives AI agents access to approved sessions. |
+| **Scriptable** | The `gloamux` command line provides session, terminal, and file operations. |
+| **AI agents, with your review** | Through the local MCP server, an agent such as Claude Code works only in the sessions you allow. Its commands wait for your review in Gloamux unless you let plain read-only ones run on their own, and it never sees a password or key. |
 | **Private by default** | No account or telemetry. Saved-host reachability probes and update checks can each be turned off in Settings. |
 
 ## See it
@@ -75,6 +76,12 @@ For a gateway that only allows `sftp` with a session key, paste the command once
 Every connection leaves a record: when, where, through which jump hosts, the commands run in it, the files copied or changed, and how it ended. Search it, read it, or download it as a log.
 
 <p align="center">
+  <img src="docs/assets/gloamux-agents.gif" width="1000" alt="An agent's read-only grep runs on its own, then a gzip command waits in a review sheet with the agent, session, destination, and reason until Run is clicked" />
+</p>
+
+An AI agent such as Claude Code works only in the sessions you allow. A plain read-only command can run on its own and shows a note in the pane; anything else waits for **Run**, and its output and exit status go back to the agent.
+
+<p align="center">
   <img src="docs/assets/gloamux-new-connection.png" width="1320" alt="The New connection tab with the RDP section open, showing resolution, Retina, connection quality, and clipboard options" />
 </p>
 
@@ -82,7 +89,7 @@ New connection lists Local, SSH, RDP, VNC, and Other connection. A remote deskto
 
 ## Features
 
-- **Terminal** · Tabs, drag-to-split panes, local shell, shell integration (prompt marks, command status, notifications), find, logs, text recordings with secrets masked, window videos (MP4 or MOV), and 73 themes. Keyboard copy mode, paste history, line timestamps, sixel, iTerm2, and kitty inline images, `sz` and `rz` (ZMODEM), and a dropdown window on a hotkey.
+- **Terminal** · Tabs, drag-to-split panes, local shell, click to move the cursor in a command, shell integration (prompt marks, command status, notifications), find, logs, text recordings with secrets masked, window videos (MP4 or MOV), and 73 themes. Keyboard copy mode, paste history, line timestamps, sixel, iTerm2, and kitty inline images, `sz` and `rz` (ZMODEM), and a dropdown window on a hotkey.
 - **SSH** · Passwords, Ed25519, ECDSA, and RSA keys, `ssh-agent`, Secure Enclave keys, keyboard-interactive (PAM) sign-in, gateways that take a session key in place of the user name, up to eight jump hosts listed in order with a route that shows each hop, SOCKS and HTTP proxies, port forwarding, agent forwarding, X11 through XQuartz, and a Compatible key exchange setting for older servers and network devices.
 - **Files** · A file sidebar that follows the focused pane, a two-pane transfer view with a resumable queue, Quick Look, and editing remote files in Mac apps, over SFTP, SCP, FTP, and FTPS. Paste an `sftp` command once to keep it as a session.
 - **Remote desktop** · RDP with Network Level Authentication and VNC, including macOS Screen Sharing, in a Gloamux tab, with an optional SSH tunnel and a shared clipboard.
@@ -92,6 +99,7 @@ New connection lists Local, SSH, RDP, VNC, and Other connection. A remote deskto
 - **Safety** · Production, Staging, Test, and Development tags, confirmation of risky commands, host key review and history, and a workspace lock.
 - **Bring your sessions** · Import from Xshell, MobaXterm, PuTTY or KiTTY, OpenSSH, and CSV, and export without passwords. Find hosts with Bonjour, Tailscale, and AWS.
 - **Automation** · Quick commands, output triggers, Markdown runbooks, the command palette, Spotlight, Shortcuts, and `gloamux://` links.
+- **AI agents** · `gloamux mcp` lets an agent list and open the sessions you allow, read the output you share, and run commands that return their output and exit status after you review them. Plain read-only commands can run on their own in a session you choose, never in production, and every request is kept in an activity list.
 - **Make it yours** · Default, Classic, and Workbench layouts, an adjustable app text size, and an interface in English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish.
 
 The [user guide](docs/en/USER-GUIDE.md) explains every feature step by step and lists every menu item, keyboard shortcut, setting, and command.
@@ -184,7 +192,7 @@ For shell completion, run `source <(gloamux completion zsh)` in Zsh (after `auto
 claude mcp add gloamux -- /Applications/Gloamux.app/Contents/Resources/bin/gloamux mcp
 ```
 
-The agent can list and open allowed sessions, read output you share, and propose commands. A proposed command runs only after you review it in Gloamux, and agents never receive passwords or keys. `gloamux agents status|history|clear-history|revoke|off` shows and revokes access.
+The agent can list and open allowed sessions, read output you share, and run commands on SSH sessions, getting their output and exit status. A command runs only after you review it in Gloamux, unless you let plain read-only commands such as `ls` or `df` run on their own in a session; production sessions always ask. Agents never receive passwords or keys. `gloamux agents status|history|clear-history|review|revoke|off` shows and narrows access.
 
 ## Build from source
 
@@ -212,7 +220,7 @@ swift test --package-path Gloamux
 cd Gloamux/RDP && cargo test --release
 ```
 
-The Swift suite has about 500 tests, including loopback SSH, SFTP, FTP, and forwarding servers. A few checks against configured remote hosts and sample Xshell files are skipped when those are not present.
+The Swift suite has about 690 tests, including loopback SSH, SFTP, FTP, and forwarding servers. A few checks against configured remote hosts and sample Xshell files are skipped when those are not present.
 
 ## Local data and privacy
 
@@ -228,7 +236,7 @@ Gloamux was called Termac, and MShell before that. The first launch moves data a
 
 ## Documentation
 
-Local architecture changes completed automated and stress verification on November 24, 2026. See the [verification record](docs/en/VERIFICATION.md) for coverage and remaining checks.
+Gloamux 1.9 passed the full Swift suite, the feature check of every command group, and the stress test on December 3, 2026. See the [verification record](docs/en/VERIFICATION.md) for coverage and remaining checks.
 
 Every document has an English and a Traditional Chinese version, in [`docs/en`](docs/en) and [`docs/zh-TW`](docs/zh-TW).
 
@@ -243,13 +251,13 @@ Every document has an English and a Traditional Chinese version, in [`docs/en`](
 
 ## Licensing status
 
-Gloamux is currently available to download and try for free. It has not adopted an open-source license, including MIT. The source is published for inspection; please contact the author for permission to modify, redistribute, or commercially use it. Third-party components remain under their own licenses; see the [third-party notices](docs/en/DEVELOPMENT.md#third-party-notices).
+Gloamux is currently available to download and try for free. Version 1.9 is the final feature release of the free version, and later fixes for it ship as 1.9.x releases. It has not adopted an open-source license, including MIT. The source is published for inspection; please contact the author for permission to modify, redistribute, or commercially use it. Third-party components remain under their own licenses; see the [third-party notices](docs/en/DEVELOPMENT.md#third-party-notices).
 
 Future paid versions may be considered based on community feedback. Pricing and licensing terms have not been decided, and the current free availability is not a promise of permanent free access or free updates.
 
 ## Contributing
 
-Bug reports and feature suggestions are welcome. Before submitting code, please open an issue to discuss the proposed change and agree on contribution terms, including its use in a possible future paid version. Useful reports include your macOS version, Mac model, the kind of connection (SSH, SFTP, RDP, VNC, and so on), the server software if you know it, and a screenshot or short recording for interface issues. Leave out hostnames, user names, and keys you do not want to share.
+Bug reports and feature suggestions are welcome, on GitHub or, from 1.9, in the app: **Help › Report Problem** sends a report with an optional email for a reply, and **Help › Send Feedback** takes a star rating and a comment. Neither attaches anything from your terminals, hosts, or files. Before submitting code, please open an issue to discuss the proposed change and agree on contribution terms, including its use in a possible future paid version. Useful reports include your macOS version, Mac model, the kind of connection (SSH, SFTP, RDP, VNC, and so on), the server software if you know it, and a screenshot or short recording for interface issues. Leave out hostnames, user names, and keys you do not want to share.
 
 If Gloamux is useful to you, starring the repository helps other Mac users find it.
 

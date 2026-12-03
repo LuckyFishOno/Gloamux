@@ -3,7 +3,8 @@ import Foundation
 
 /// Ctrl-C and SIGTERM for long CLI work: the work is cancelled so its cleanup runs, and the command exits with 130.
 /// If the work has not stopped after three seconds, the command removes the local partial file and exits anyway.
-@MainActor enum Interruption {
+@MainActor
+enum Interruption {
     /// A local temporary file to remove if the command has to stop before the work's own cleanup runs.
     nonisolated(unsafe) static var partial: URL?
 
@@ -18,7 +19,9 @@ import Foundation
                 task.cancel()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     MainActor.assumeIsolated {
-                        if let partial { try? FileManager.default.removeItem(at: partial) }
+                        if let partial {
+                            try? FileManager.default.removeItem(at: partial)
+                        }
                         ProductCLI.writeError("Cancelled.")
                         exit(130)
                     }
@@ -34,10 +37,14 @@ import Foundation
         }
         do {
             let result = try await task.value.value
-            if task.isCancelled { throw CancellationError() }
+            if task.isCancelled {
+                throw CancellationError()
+            }
             return result
         } catch {
-            if task.isCancelled { throw CancellationError() }
+            if task.isCancelled {
+                throw CancellationError()
+            }
             throw error
         }
     }

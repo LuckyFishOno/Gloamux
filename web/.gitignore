@@ -1,0 +1,18 @@
+# Development dependencies and tool output, not deployable website source.
+node_modules/
+__pycache__/
+.cache/
+.eslintcache
+.prettiercache
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.log
+
+# Local hosting state, account records and operator scripts.
+.deploy/
+/deploy/
+/infra/
+/scripts/deploy-lan.sh
+/scripts/deploy.py

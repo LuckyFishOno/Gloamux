@@ -22,21 +22,28 @@ pub fn response(
     let server_key = BigUint::from_bytes_be(server_key);
     let one = BigUint::from(1u8);
     ensure!(generator > 1 && prime > one, "Invalid Mac sign-in request.");
-    ensure!(server_key > one && server_key < &prime - &one, "Invalid Mac sign-in request.");
+    ensure!(
+        server_key > one && server_key < &prime - &one,
+        "Invalid Mac sign-in request."
+    );
     let private = BigUint::from_bytes_be(private);
     let public = BigUint::from(generator).modpow(&private, &prime);
     let shared = server_key.modpow(&private, &prime);
 
     let mut credentials = filler;
     for (field, value) in [(0, username), (64, password)] {
-        ensure!(value.len() < 64 && !value.contains('\0'), "The Mac user name or password is too long.");
+        ensure!(
+            value.len() < 64 && !value.contains('\0'),
+            "The Mac user name or password is too long."
+        );
         credentials[field..field + value.len()].copy_from_slice(value.as_bytes());
         credentials[field + value.len()] = 0;
     }
     let cipher = Aes128::new_from_slice(&Md5::digest(padded(&shared, size)))
         .map_err(|_| anyhow::anyhow!("Cannot prepare Mac sign-in."))?;
-    for chunk in credentials.chunks_exact_mut(16) {
-        let mut block = aes::Block::try_from(&*chunk).map_err(|_| anyhow::anyhow!("Cannot prepare Mac sign-in."))?;
+    for chunk in credentials.as_chunks_mut::<16>().0 {
+        let mut block = aes::Block::try_from(chunk.as_slice())
+            .map_err(|_| anyhow::anyhow!("Cannot prepare Mac sign-in."))?;
         cipher.encrypt_block(&mut block);
         chunk.copy_from_slice(&block);
     }
@@ -64,7 +71,8 @@ mod tests {
         let mut server_key = [0u8; 16];
         server_key[15] = 19;
         let filler = [0xAA; 128];
-        let (secret, public) = response(5, &prime, &server_key, &[6], "cipher", "pa55", filler).unwrap();
+        let (secret, public) =
+            response(5, &prime, &server_key, &[6], "cipher", "pa55", filler).unwrap();
         let mut expected_public = vec![0; 15];
         expected_public.push(8);
         assert_eq!(public, expected_public);
@@ -73,8 +81,8 @@ mod tests {
         shared[15] = 2;
         let cipher = Aes128::new_from_slice(&Md5::digest(shared)).unwrap();
         let mut plain = secret;
-        for chunk in plain.chunks_exact_mut(16) {
-            let mut block = aes::Block::try_from(&*chunk).unwrap();
+        for chunk in plain.as_chunks_mut::<16>().0 {
+            let mut block = aes::Block::try_from(chunk.as_slice()).unwrap();
             cipher.decrypt_block(&mut block);
             chunk.copy_from_slice(&block);
         }
@@ -87,10 +95,26 @@ mod tests {
     #[test]
     fn refuses_bad_requests() {
         let prime = [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 23];
-        let key = |value: u8| { let mut key = [0u8; 16]; key[15] = value; key };
-        assert!(response(5, &prime, &key(1), &[6], "a", "b", [0; 128]).is_err(), "trivial server key");
-        assert!(response(5, &prime, &key(22), &[6], "a", "b", [0; 128]).is_err(), "p - 1 server key");
-        assert!(response(1, &prime, &key(19), &[6], "a", "b", [0; 128]).is_err(), "generator 1");
-        assert!(response(5, &prime, &key(19), &[6], &"a".repeat(64), "b", [0; 128]).is_err(), "long user name");
+        let key = |value: u8| {
+            let mut key = [0u8; 16];
+            key[15] = value;
+            key
+        };
+        assert!(
+            response(5, &prime, &key(1), &[6], "a", "b", [0; 128]).is_err(),
+            "trivial server key"
+        );
+        assert!(
+            response(5, &prime, &key(22), &[6], "a", "b", [0; 128]).is_err(),
+            "p - 1 server key"
+        );
+        assert!(
+            response(1, &prime, &key(19), &[6], "a", "b", [0; 128]).is_err(),
+            "generator 1"
+        );
+        assert!(
+            response(5, &prime, &key(19), &[6], &"a".repeat(64), "b", [0; 128]).is_err(),
+            "long user name"
+        );
     }
 }

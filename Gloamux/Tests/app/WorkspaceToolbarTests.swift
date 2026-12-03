@@ -1,7 +1,7 @@
+@testable import App
 import AppKit
 import SwiftUI
 import XCTest
-@testable import App
 
 @MainActor
 final class WorkspaceToolbarTests: XCTestCase {
@@ -11,13 +11,19 @@ final class WorkspaceToolbarTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-toolbar-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let model = try WorkspaceModel(storage: root)
-        let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 1400, height: 900),
-                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 1400, height: 900),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.contentViewController = NSHostingController(rootView: DesktopView(model: model))
         window.orderBack(nil)
         addTeardownBlock { window.orderOut(nil) }
         let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline, (window.toolbar?.items.count ?? 0) < 4 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        while
+            Date() < deadline,
+            (window.toolbar?.items.count ?? 0) < 4 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         let items = try XCTUnwrap(window.toolbar?.items)
 
         // Each button's tooltip belongs to exactly one item, and that item shows no other tooltip.
@@ -35,10 +41,14 @@ final class WorkspaceToolbarTests: XCTestCase {
     private static func tooltips(_ item: NSToolbarItem) -> [String] {
         var tips = [item.toolTip].compactMap { $0 }.filter { !$0.isEmpty }
         func walk(_ view: NSView) {
-            if let tip = view.toolTip, !tip.isEmpty { tips.append(tip) }
+            if let tip = view.toolTip, !tip.isEmpty {
+                tips.append(tip)
+            }
             view.subviews.forEach(walk)
         }
-        if let view = item.view { walk(view) }
+        if let view = item.view {
+            walk(view)
+        }
         return tips
     }
 }

@@ -1,11 +1,14 @@
+@testable import App
 import AppKit
 import XCTest
-@testable import App
 
 /// Local terminal output reaches the screen in order, and a program that prints without pause waits for the screen
 /// instead of piling its output up in memory.
-@MainActor final class TerminalOutputPumpTests: XCTestCase {
-    override func setUp() async throws { _ = NSApplication.shared }
+@MainActor
+final class TerminalOutputPumpTests: XCTestCase {
+    override func setUp() async throws {
+        _ = NSApplication.shared
+    }
 
     func testAFastProgramArrivesInOrderAndWaitsForASlowScreen() async throws {
         var received: [UInt8] = []
@@ -16,10 +19,16 @@ import XCTest
             largestBatch = max(largestBatch, bytes.count)
             // A screen slower than the program.
             usleep(300_000)
-            if done { ended.fulfill() }
+            if done {
+                ended.fulfill()
+            }
         }
-        let launch = LocalLaunch(executable: "/usr/bin/seq", arguments: ["seq", "-f", "%.0f", "1", "1000000"],
-                                 directory: NSTemporaryDirectory(), environment: ["PATH": "/usr/bin:/bin"])
+        let launch = LocalLaunch(
+            executable: "/usr/bin/seq",
+            arguments: ["seq", "-f", "%.0f", "1", "1000000"],
+            directory: NSTemporaryDirectory(),
+            environment: ["PATH": "/usr/bin:/bin"]
+        )
         let shell = try LocalShell(rows: 24, columns: 80, launch: launch) { pump.push(Array($0)) }
         pump.attach(shell)
         await fulfillment(of: [ended], timeout: 60)

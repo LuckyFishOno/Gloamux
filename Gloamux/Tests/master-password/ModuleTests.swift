@@ -1,16 +1,27 @@
-import XCTest
 import GloamuxShared
 @testable import MasterPassword
+import XCTest
 
 final class MasterPasswordFeatureTests: XCTestCase {
-    func testDeclaresPlannedInterface() { XCTAssertEqual(MasterPasswordFeature.id, "master-password"); XCTAssertEqual(MasterPasswordFeature.contractSha256, "32e908cfddce634f246928838ba4ca6831cd2a3b97e05d91ec1f68f79a551de2") }
+    func testDeclaresPlannedInterface() {
+        XCTAssertEqual(MasterPasswordFeature.id, "master-password")
+        XCTAssertEqual(MasterPasswordFeature.contractSha256, "32e908cfddce634f246928838ba4ca6831cd2a3b97e05d91ec1f68f79a551de2")
+    }
 
     // Fewer iterations keep the test fast; production uses MasterVault.defaultIterations.
     let iters = 1000
 
     func testPasswordLengthRule() {
-        XCTAssertThrowsError(try MasterVault.create(password: "12345", iterations: iters)) { XCTAssertEqual($0 as? VaultError, .passwordLength) }
-        XCTAssertThrowsError(try MasterVault.create(password: String(repeating: "x", count: 51), iterations: iters)) { XCTAssertEqual($0 as? VaultError, .passwordLength) }
+        XCTAssertThrowsError(try MasterVault.create(password: "12345", iterations: iters)) { XCTAssertEqual(
+            $0 as? VaultError,
+            .passwordLength
+        ) }
+        XCTAssertThrowsError(try MasterVault.create(password: String(repeating: "x", count: 51), iterations: iters)) {
+            XCTAssertEqual(
+                $0 as? VaultError,
+                .passwordLength
+            )
+        }
         XCTAssertNoThrow(try MasterVault.create(password: "123456", iterations: iters))
     }
 
@@ -38,7 +49,10 @@ final class MasterPasswordFeatureTests: XCTestCase {
     func testWrongPasswordIsRejectedAndSecretsStayUnreadable() throws {
         let v = try (try MasterVault.create(password: "right-one", iterations: iters)).storing(id: "a", secret: "s")
         let data = try v.serialized()
-        XCTAssertThrowsError(try MasterVault.load(data).unlocked(password: "wrong-one")) { XCTAssertEqual($0 as? VaultError, .wrongPassword) }
+        XCTAssertThrowsError(try MasterVault.load(data).unlocked(password: "wrong-one")) { XCTAssertEqual(
+            $0 as? VaultError,
+            .wrongPassword
+        ) }
         XCTAssertThrowsError(try MasterVault.load(data).retrieve(id: "a")) { XCTAssertEqual($0 as? VaultError, .locked) }
     }
 
@@ -69,12 +83,18 @@ final class MasterPasswordFeatureTests: XCTestCase {
     }
 
     func testCorruptVaultRejected() {
-        XCTAssertThrowsError(try MasterVault.load(Data("{}".utf8))) { XCTAssertEqual($0 as? VaultError, .corruptVault("not a vault file")) }
+        XCTAssertThrowsError(try MasterVault.load(Data("{}".utf8))) { XCTAssertEqual(
+            $0 as? VaultError,
+            .corruptVault("not a vault file")
+        ) }
     }
 
     func testFeatureEntryCreateStoreRetrieve() throws {
         func call(_ obj: [String: Any]) throws -> [String: Any] {
-            let r = try MasterPasswordFeature.run(FeatureRequest(payload: String(decoding: try JSONSerialization.data(withJSONObject: obj), as: UTF8.self)), dependencies: FeatureOutputs([:]))
+            let r = try MasterPasswordFeature.run(
+                FeatureRequest(payload: String(decoding: try JSONSerialization.data(withJSONObject: obj), as: UTF8.self)),
+                dependencies: FeatureOutputs([:])
+            )
             return try JSONSerialization.jsonObject(with: Data(r.payload.utf8)) as! [String: Any]
         }
         let created = try call(["op": "create", "password": "feature-pw"])

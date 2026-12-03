@@ -5,7 +5,8 @@ import Foundation
 /// The catalog holds no passwords, and none are written: passwords stay in this Mac's keychain and the vault. Key
 /// files are referred to by path only, and paths under the home folder are written as `~/…` so the file names no
 /// user's own folder.
-@MainActor enum SessionExport {
+@MainActor
+enum SessionExport {
     enum Format: CaseIterable {
         /// Every setting, folders and jump hosts included, for importing into Gloamux.
         case gloamux
@@ -43,7 +44,11 @@ import Foundation
                 }
             }
         }
-        if let top, !top.isFolder { collected.sessions = [([], top)] } else { walk(root, path: []) }
+        if let top, !top.isFolder {
+            collected.sessions = [([], top)]
+        } else {
+            walk(root, path: [])
+        }
         return collected
     }
 
@@ -56,7 +61,9 @@ import Foundation
         for session in collected.sessions { paths[session.node.id] = session.folder + [session.node.name] }
         func jump(_ connection: SavedConnection) -> (path: [String]?, address: String?) {
             guard let id = connection.jumpSessionID else { return (nil, nil) }
-            if let path = paths[id] { return (path, nil) }
+            if let path = paths[id] {
+                return (path, nil)
+            }
             guard let target = store.node(id)?.connection else { return (nil, nil) }
             return (nil, "\(target.username)@\(target.host)" + (target.port == 22 ? "" : ":\(target.port)"))
         }
@@ -70,8 +77,14 @@ import Foundation
                 connection.setJumpPath([])
                 connection.identityPath = shareable(connection.identityPath)
                 connection.agentSocket = shareable(connection.agentSocket)
-                return SessionsFile.Item(folder: session.folder, name: session.node.name, connection: connection,
-                                         jump: path, jumpAddress: address, earlierJumps: earlier.isEmpty ? nil : earlier)
+                return SessionsFile.Item(
+                    folder: session.folder,
+                    name: session.node.name,
+                    connection: connection,
+                    jump: path,
+                    jumpAddress: address,
+                    earlierJumps: earlier.isEmpty ? nil : earlier
+                )
             }
             let file = SessionsFile(name: collected.name, exported: now, folders: collected.folders, items: items)
             let encoder = JSONEncoder()
@@ -84,10 +97,19 @@ import Foundation
                 guard let connection = session.node.connection else { continue }
                 let (path, address) = jump(connection)
                 let proxyKind = connection.proxyHost == nil ? "" : (connection.proxyKind ?? .socks5).rawValue
-                let row = [session.folder.joined(separator: "/"), session.node.name, connection.host, String(connection.port),
-                           connection.username, connection.opensFiles == true ? "sftp" : "ssh",
-                           shareable(connection.identityPath) ?? "", proxyKind, connection.proxyHost ?? "",
-                           connection.proxyPort.map(String.init) ?? "", path?.joined(separator: "/") ?? address ?? ""]
+                let row = [
+                    session.folder.joined(separator: "/"),
+                    session.node.name,
+                    connection.host,
+                    String(connection.port),
+                    connection.username,
+                    connection.opensFiles == true ? "sftp" : "ssh",
+                    shareable(connection.identityPath) ?? "",
+                    proxyKind,
+                    connection.proxyHost ?? "",
+                    connection.proxyPort.map(String.init) ?? "",
+                    path?.joined(separator: "/") ?? address ?? "",
+                ]
                 lines.append(row.map(field).joined(separator: ","))
             }
             // A byte order mark lets Excel open names in Chinese and other scripts correctly.
@@ -118,36 +140,63 @@ import Foundation
         out += "# No passwords are included. Add these blocks to ~/.ssh/config, or Include this file from it.\n"
         for session in collected.sessions {
             // FTP servers have no place in an SSH config.
-            guard let connection = session.node.connection, !connection.isFTP, let alias = aliases[session.node.id] else { continue }
+            guard
+                let connection = session.node.connection, !connection.isFTP,
+                let alias = aliases[session.node.id]
+            else { continue }
             out += "\n# \((session.folder + [session.node.name]).joined(separator: " / ").replacingOccurrences(of: "\n", with: " "))\n"
             out += "Host \(alias)\n"
             out += "    HostName \(configValue(connection.host))\n"
-            if connection.port != 22 { out += "    Port \(connection.port)\n" }
-            if !connection.username.isEmpty { out += "    User \(configValue(connection.username))\n" }
+            if connection.port != 22 {
+                out += "    Port \(connection.port)\n"
+            }
+            if !connection.username.isEmpty {
+                out += "    User \(configValue(connection.username))\n"
+            }
             if let identity = shareable(connection.identityPath) {
                 out += "    IdentityFile \(configValue(identity))\n    IdentitiesOnly yes\n"
             }
-            if let socket = shareable(connection.agentSocket) { out += "    IdentityAgent \(configValue(socket))\n" }
-            if connection.forwardsAgent == true { out += "    ForwardAgent yes\n" }
+            if let socket = shareable(connection.agentSocket) {
+                out += "    IdentityAgent \(configValue(socket))\n"
+            }
+            if connection.forwardsAgent == true {
+                out += "    ForwardAgent yes\n"
+            }
             if !connection.jumpPath.isEmpty {
                 // Several listed jump hosts become one comma-separated ProxyJump, first dialed first.
                 let hops = connection.jumpPath.compactMap { id -> String? in
-                    if let jump = aliases[id] { return jump }
+                    if let jump = aliases[id] {
+                        return jump
+                    }
                     guard let target = store.node(id)?.connection else { return nil }
                     return "\(target.username.isEmpty ? "" : target.username + "@")\(target.host)\(target.port == 22 ? "" : ":\(target.port)")"
                 }
-                if !hops.isEmpty { out += "    ProxyJump \(hops.joined(separator: ","))\n" }
+                if !hops.isEmpty {
+                    out += "    ProxyJump \(hops.joined(separator: ","))\n"
+                }
             } else if let host = connection.proxyHost, let port = connection.proxyPort {
                 let kind = connection.proxyKind ?? .socks5
                 let flag = kind == .http ? "connect" : kind == .socks4 ? "4" : "5"
-                if kind != .none { out += "    ProxyCommand nc -X \(flag) -x \(host):\(port) %h %p\n" }
+                if kind != .none {
+                    out += "    ProxyCommand nc -X \(flag) -x \(host):\(port) %h %p\n"
+                }
             }
             for rule in connection.forwardingRules ?? [] {
                 switch rule.kind {
                 case .local:
-                    if let host = rule.host, let port = rule.port { out += "    LocalForward \(rule.listenPort) \(bracketed(host)):\(port)\n" }
+                    if
+                        let host = rule.host,
+                        let port = rule.port
+                    {
+                        out += "    LocalForward \(rule.listenPort) \(bracketed(host)):\(port)\n"
+                    }
                 case .remote:
-                    if let host = rule.host, let port = rule.port { out += "    RemoteForward \(rule.listenPort) \(bracketed(host)):\(port)\n" }
+                    if
+                        let host = rule.host,
+                        let port = rule.port
+                    {
+                        out += "    RemoteForward \(rule.listenPort) \(bracketed(host)):\(port)\n"
+                    }
                 case .dynamic:
                     out += "    DynamicForward \(rule.listenPort)\n"
                 }
@@ -160,7 +209,9 @@ import Foundation
     static func alias(_ path: [String]) -> String {
         let joined = path.joined(separator: "-").lowercased()
         var alias = String(joined.unicodeScalars.map { scalar -> Character in
-            CharacterSet.alphanumerics.contains(scalar) || scalar == "." || scalar == "_" || scalar == "-" ? Character(scalar) : "-"
+            CharacterSet.alphanumerics.contains(scalar) || scalar == "." || scalar == "_" || scalar == "-"
+                ? Character(scalar)
+                : "-"
         })
         while alias.contains("--") { alias = alias.replacingOccurrences(of: "--", with: "-") }
         alias = alias.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
@@ -173,21 +224,31 @@ import Foundation
         return clean.contains(" ") ? "\"\(clean)\"" : clean
     }
 
-    private static func bracketed(_ host: String) -> String { host.contains(":") ? "[\(host)]" : host }
+    private static func bracketed(_ host: String) -> String {
+        host.contains(":") ? "[\(host)]" : host
+    }
 
     /// `~/…` for a path in the home folder.
-    static func shareable(_ path: String?, home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path) -> String? {
+    static func shareable(
+        _ path: String?,
+        home: String = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+    ) -> String? {
         guard let path else { return nil }
-        if path == home { return "~" }
+        if path == home {
+            return "~"
+        }
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
     /// A CSV field, quoted when needed. Text a spreadsheet would run as a formula gets a leading apostrophe.
     static func field(_ value: String) -> String {
         var value = value
-        if let first = value.first, "=+@".contains(first) { value = "'" + value }
+        if let first = value.first, "=+@".contains(first) {
+            value = "'" + value
+        }
         // Scalars: "\r\n" is a single Character and would not match "\n" or "\r".
-        guard value.unicodeScalars.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" || $0 == ";" }) else { return value }
+        guard value.unicodeScalars.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" || $0 == ";" })
+        else { return value }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }

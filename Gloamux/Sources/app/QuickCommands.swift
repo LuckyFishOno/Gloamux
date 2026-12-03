@@ -16,8 +16,10 @@ struct QuickCommand: Codable, Equatable, Identifiable {
         guard !name.isEmpty, name.utf8.count <= 240, Self.isSingleLine(name) else {
             return "Enter a short name on one line."
         }
-        guard text.utf8.count <= 4096, Self.isSingleLine(text),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard
+            text.utf8.count <= 4096, Self.isSingleLine(text),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
             return "Enter a single-line command of up to 4 KiB without control characters."
         }
         return nil
@@ -28,7 +30,8 @@ struct QuickCommand: Codable, Equatable, Identifiable {
     }
 }
 
-@MainActor final class QuickCommandStore: ObservableObject {
+@MainActor
+final class QuickCommandStore: ObservableObject {
     private static let maximumCommands = 256
     private static let maximumFileBytes = 8 * 1024 * 1024
     private let url: URL
@@ -43,8 +46,10 @@ struct QuickCommand: Codable, Equatable, Identifiable {
             let data = try file.read(upToCount: Self.maximumFileBytes + 1) ?? Data()
             guard data.count <= Self.maximumFileBytes else { throw WorkspaceError.invalid("Quick command file is too large.") }
             let commands = try JSONDecoder().decode([QuickCommand].self, from: data)
-            guard commands.count <= Self.maximumCommands, Set(commands.map(\.id)).count == commands.count,
-                  commands.allSatisfy({ $0.validationError == nil }) else { throw WorkspaceError.invalid("Invalid quick command file.") }
+            guard
+                commands.count <= Self.maximumCommands, Set(commands.map(\.id)).count == commands.count,
+                commands.allSatisfy({ $0.validationError == nil })
+            else { throw WorkspaceError.invalid("Invalid quick command file.") }
             entries = commands
             loadError = nil
         } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
@@ -61,12 +66,15 @@ struct QuickCommand: Codable, Equatable, Identifiable {
     }
 
     func save(_ command: QuickCommand) throws {
-        if let error = command.validationError { throw WorkspaceError.invalid(error) }
+        if let error = command.validationError {
+            throw WorkspaceError.invalid(error)
+        }
         var updated = entries
         if let index = updated.firstIndex(where: { $0.id == command.id }) {
             updated[index] = command
         } else {
-            guard updated.count < Self.maximumCommands else { throw WorkspaceError.invalid("You can save up to 256 quick commands.") }
+            guard updated.count < Self.maximumCommands
+            else { throw WorkspaceError.invalid("You can save up to 256 quick commands.") }
             updated.append(command)
         }
         try persist(updated)
@@ -77,7 +85,9 @@ struct QuickCommand: Codable, Equatable, Identifiable {
     }
 
     private func persist(_ commands: [QuickCommand]) throws {
-        if let loadError { throw WorkspaceError.invalid(loadError) }
+        if let loadError {
+            throw WorkspaceError.invalid(loadError)
+        }
         try writePrivate(JSONEncoder().encode(commands), to: url)
         entries = commands
     }
@@ -101,15 +111,25 @@ extension WorkspaceModel {
 
     func prepareQuickCommand(_ command: QuickCommand, for tab: SessionTab) -> QuickCommandRequest? {
         guard command.validationError == nil, selection == tab.id, tab.canReceiveQuickCommands(in: layout) else { return nil }
-        return QuickCommandRequest(command: command, tabID: tab.id, epoch: tab.epoch, terminalID: tab.terminalID,
-                                   destination: quickCommandDestination(for: tab))
+        return QuickCommandRequest(
+            command: command,
+            tabID: tab.id,
+            epoch: tab.epoch,
+            terminalID: tab.terminalID,
+            destination: quickCommandDestination(for: tab)
+        )
     }
 
-    @discardableResult func sendQuickCommand(_ request: QuickCommandRequest, run: Bool) -> Bool {
-        guard let tab = selected, tab.id == request.tabID, tab.epoch == request.epoch,
-              tab.canReceiveQuickCommands(in: layout), tab.terminalID == request.terminalID,
-              var bytes = TerminalKeyboard.pasteBytes(request.command.text, bracketed: tab.screen.bracketedPaste) else { return false }
-        if run { bytes.append(0x0D) }
+    @discardableResult
+    func sendQuickCommand(_ request: QuickCommandRequest, run: Bool) -> Bool {
+        guard
+            let tab = selected, tab.id == request.tabID, tab.epoch == request.epoch,
+            tab.canReceiveQuickCommands(in: layout), tab.terminalID == request.terminalID,
+            var bytes = TerminalKeyboard.pasteBytes(request.command.text, bracketed: tab.screen.bracketedPaste)
+        else { return false }
+        if run {
+            bytes += tab.returnKey
+        }
         guard enqueueTerminalInput(tab, bytes: bytes) else { return false }
         selectTab(tab.id)
         return true
@@ -120,5 +140,11 @@ extension SessionTab {
     func canReceiveQuickCommands(in layout: WorkspaceLayout) -> Bool {
         // Files no longer replace the terminal in any layout, so a ready shell can always take a command.
         terminalReady && (isLocal ? localShell != nil : shell != nil)
+    }
+
+    /// What the Return key sends: a carriage return, followed by a line feed while the program has newline mode (LNM)
+    /// on. Commands that Gloamux runs for the user press Return the same way.
+    var returnKey: [UInt8] {
+        screen.newlineMode ? [0x0D, 0x0A] : [0x0D]
     }
 }

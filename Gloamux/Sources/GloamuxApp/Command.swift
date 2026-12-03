@@ -17,24 +17,41 @@ enum FeatureCheckCommand {
         if arguments.contains("--flow") {
             let target = value(after: "--flow", in: arguments) ?? FeatureRegistry.defaultFlow
             guard FeatureRegistry.features.contains(where: { $0.id == target }) else {
-                print("GLOAMUX-FLOW " + FeatureRunner.json(["schema": "gloamux/feature-flow@1", "error": "unknown feature \(target)"]))
+                print("GLOAMUX-FLOW " + FeatureRunner.json([
+                    "schema": "gloamux/feature-flow@1",
+                    "error": "unknown feature \(target)",
+                ]))
                 return 1
             }
             let results = FeatureRunner.evaluate(FeatureRunner.closure(of: target, in: FeatureRegistry.features), input: input)
             let last = results.last { $0.id == target }
-            var report: [String: Any] = ["schema": "gloamux/feature-flow@1", "planId": FeatureRegistry.planId, "flow": target,
-                                         "steps": results.map(FeatureRunner.describe), "completed": last?.status == "implemented-ok"]
-            if let output = last?.output { report["output"] = output.payload }
+            var report: [String: Any] = [
+                "schema": "gloamux/feature-flow@1",
+                "planId": FeatureRegistry.planId,
+                "flow": target,
+                "steps": results.map(FeatureRunner.describe),
+                "completed": last?.status == "implemented-ok",
+            ]
+            if let output = last?.output {
+                report["output"] = output.payload
+            }
             print("GLOAMUX-FLOW " + FeatureRunner.json(report))
             return results.contains { $0.status == "contract-mismatch" } ? 2 : 0
         }
         if arguments.contains("--self-test") {
             let results = FeatureRunner.evaluate(FeatureRegistry.features, input: input)
-            print("GLOAMUX-SELF-TEST " + FeatureRunner.json(["schema": "gloamux/feature-self-test@1", "planId": FeatureRegistry.planId,
-                "features": results.map(FeatureRunner.describe), "implemented": results.filter { $0.status == "implemented-ok" }.count, "total": results.count]))
+            print("GLOAMUX-SELF-TEST " + FeatureRunner.json([
+                "schema": "gloamux/feature-self-test@1",
+                "planId": FeatureRegistry.planId,
+                "features": results.map(FeatureRunner.describe),
+                "implemented": results.filter { $0.status == "implemented-ok" }.count,
+                "total": results.count,
+            ]))
             return results.contains { $0.status == "contract-mismatch" } ? 2 : 0
         }
-        print("Feature checks for plan \(FeatureRegistry.planId). Options: --self-test [--input TEXT], --flow FEATURE [--input TEXT]. Default flow: \(FeatureRegistry.defaultFlow).")
+        print(
+            "Feature checks for plan \(FeatureRegistry.planId). Options: --self-test [--input TEXT], --flow FEATURE [--input TEXT]. Default flow: \(FeatureRegistry.defaultFlow)."
+        )
         return 0
     }
 }

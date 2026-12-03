@@ -35,14 +35,26 @@ private struct DesktopLogin: Encodable {
     let quality: String
 
     enum CodingKeys: String, CodingKey {
-        case host, port, username, password, fingerprint, width, height, scale, quality
+        case host
+        case port
+        case username
+        case password
+        case fingerprint
+        case width
+        case height
+        case scale
+        case quality
         case viaPort = "via_port"
         case protocolName = "protocol"
     }
 }
 
 private enum DesktopMessage: Sendable {
-    case connected, frame(CGImage), certificate(String), failed(String), closed
+    case connected
+    case frame(CGImage)
+    case certificate(String)
+    case failed(String)
+    case closed
     /// Text the remote desktop put on its clipboard.
     case clipboard(String)
     /// The connection broke after sign-in, so connecting again may work.
@@ -60,11 +72,23 @@ private enum DesktopMessage: Sendable {
             guard data.count >= 4 else { throw Self.invalid }
             let width = Int(data[0]) | Int(data[1]) << 8
             let height = Int(data[2]) | Int(data[3]) << 8
-            guard width > 0, height > 0, width * height * 4 + 4 == data.count,
-                  let provider = CGDataProvider(data: Data(data.dropFirst(4)) as CFData),
-                  let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-                                      provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw Self.invalid }
+            guard
+                width > 0, height > 0, width * height * 4 + 4 == data.count,
+                let provider = CGDataProvider(data: Data(data.dropFirst(4)) as CFData),
+                let image = CGImage(
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bitsPerPixel: 32,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                    provider: provider,
+                    decode: nil,
+                    shouldInterpolate: true,
+                    intent: .defaultIntent
+                )
+            else { throw Self.invalid }
             return .frame(image)
         case 3:
             guard let value = String(data: data, encoding: .ascii), Self.isFingerprint(value) else { throw Self.invalid }
@@ -91,7 +115,9 @@ private enum DesktopMessage: Sendable {
         return data
     }
 
-    private static var invalid: WorkspaceError { .invalid("The remote desktop engine returned invalid data.") }
+    private static var invalid: WorkspaceError {
+        .invalid("The remote desktop engine returned invalid data.")
+    }
 }
 
 private final class DesktopWorker: @unchecked Sendable {
@@ -120,16 +146,20 @@ private final class DesktopWorker: @unchecked Sendable {
     }
 
     func stop() {
-        if process.isRunning { process.terminate() }
+        if process.isRunning {
+            process.terminate()
+        }
         writes.async { [input] in try? input.close() }
     }
 }
 
-@MainActor final class RemoteDesktopSession: ObservableObject {
+@MainActor
+final class RemoteDesktopSession: ObservableObject {
     @Published private(set) var image: CGImage?
     @Published private(set) var phase: Phase = .idle {
         didSet { tab?.connected = phase == .connected }
     }
+
     @Published private(set) var error: String?
     @Published private(set) var pendingFingerprint: String?
     private(set) var profile: ContainerSession
@@ -162,23 +192,41 @@ private final class DesktopWorker: @unchecked Sendable {
     nonisolated static let clipboardLimit = 256 * 1024
     /// Settings key: share text on the clipboard with VNC desktops. On by default.
     nonisolated static let clipboardKey = "Gloamux.desktop.sharesClipboard"
-    nonisolated static var sharesClipboard: Bool { UserDefaults.standard.object(forKey: clipboardKey) as? Bool ?? true }
+    nonisolated static var sharesClipboard: Bool {
+        UserDefaults.standard.object(forKey: clipboardKey) as? Bool ?? true
+    }
+
     /// This desktop's clipboard choice, or the app's setting.
-    var clipboardShared: Bool { profile.sharesClipboard ?? Self.sharesClipboard }
+    var clipboardShared: Bool {
+        profile.sharesClipboard ?? Self.sharesClipboard
+    }
+
     /// The desktop asks for twice the view's pixels: Retina is on and the size follows the view.
-    var retina: Bool { profile.tool == .rdp && profile.desktopRetina == true && profile.desktopResolution == nil }
+    var retina: Bool {
+        profile.tool == .rdp && profile.desktopRetina == true && profile.desktopResolution == nil
+    }
+
     static let reconnectDelays = [2, 5, 10, 30, 60]
 
     enum Phase { case idle, connecting, connected }
 
-    init(profile: ContainerSession, tab: SessionTab) { self.profile = profile; self.tab = tab }
+    init(profile: ContainerSession, tab: SessionTab) {
+        self.profile = profile
+        self.tab = tab
+    }
 
-    nonisolated static func isFingerprint(_ value: String) -> Bool { DesktopMessage.isFingerprint(value) }
+    nonisolated static func isFingerprint(_ value: String) -> Bool {
+        DesktopMessage.isFingerprint(value)
+    }
 
     /// Takes the saved session's edited settings, so the next Connect uses them. A desktop that is connecting,
     /// connected, or waiting for a certificate answer keeps the settings it started with. Returns whether it changed.
-    @discardableResult func useSavedProfile(_ saved: ContainerSession) -> Bool {
-        guard phase == .idle, worker == nil, pendingFingerprint == nil, saved.tool == profile.tool, saved != profile else { return false }
+    @discardableResult
+    func useSavedProfile(_ saved: ContainerSession) -> Bool {
+        guard
+            phase == .idle, worker == nil, pendingFingerprint == nil, saved.tool == profile.tool,
+            saved != profile
+        else { return false }
         objectWillChange.send()
         profile = saved
         return true
@@ -187,7 +235,8 @@ private final class DesktopWorker: @unchecked Sendable {
     func connect(username: String, password: String) {
         guard phase == .idle, worker == nil, pendingFingerprint == nil else { return }
         error = nil
-        reconnectTask?.cancel(); reconnectTask = nil
+        reconnectTask?.cancel()
+        reconnectTask = nil
         lastSignIn = (username, password)
         let runID = id
         phase = .connecting
@@ -201,7 +250,9 @@ private final class DesktopWorker: @unchecked Sendable {
                     guard let openTunnel = self.openTunnel else { throw WorkspaceError.invalid("Cannot open the SSH tunnel.") }
                     viaPort = try await openTunnel(gateway, address.host, self.profile.effectivePort)
                     // Disconnected while the tunnel opened.
-                    guard self.id == runID, self.phase == .connecting else { self.closeGateway(); return }
+                    guard self.id == runID, self.phase == .connecting else { self.closeGateway()
+                        return
+                    }
                 }
                 try self.start(address: address, viaPort: viaPort, username: username, password: password)
             } catch {
@@ -231,10 +282,19 @@ private final class DesktopWorker: @unchecked Sendable {
             } else {
                 size = Self.pixels(viewSize, scale: retina ? 2 : 1)
             }
-            worker.send(DesktopLogin(host: address.host, port: profile.effectivePort, username: username,
-                                     password: password, fingerprint: profile.rdpFingerprint, protocolName: profile.tool.rawValue,
-                                     width: size.width, height: size.height, viaPort: viaPort, scale: retina ? 200 : 100,
-                                     quality: (profile.desktopQuality ?? .lan).rawValue))
+            worker.send(DesktopLogin(
+                host: address.host,
+                port: profile.effectivePort,
+                username: username,
+                password: password,
+                fingerprint: profile.rdpFingerprint,
+                protocolName: profile.tool.rawValue,
+                width: size.width,
+                height: size.height,
+                viaPort: viaPort,
+                scale: retina ? 200 : 100,
+                quality: (profile.desktopQuality ?? .lan).rawValue
+            ))
             Task.detached { [weak self, worker] in
                 defer { try? worker.output.close() }
                 while !Task.isCancelled {
@@ -248,7 +308,9 @@ private final class DesktopWorker: @unchecked Sendable {
     }
 
     func send(_ input: DesktopInput) {
-        if phase == .connected { worker?.send(input) }
+        if phase == .connected {
+            worker?.send(input)
+        }
     }
 
     /// The view changed size. Sign-in uses the latest size; a connected RDP desktop is asked to match it once
@@ -295,7 +357,10 @@ private final class DesktopWorker: @unchecked Sendable {
     private func receiveClipboard(_ text: String) {
         guard clipboardShared, !text.isEmpty else { return }
         let pasteboard = NSPasteboard.general
-        if pasteboard.string(forType: .string) == text { clipboardChange = pasteboard.changeCount; return }
+        if pasteboard.string(forType: .string) == text {
+            clipboardChange = pasteboard.changeCount
+            return
+        }
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         clipboardChange = pasteboard.changeCount
@@ -307,14 +372,19 @@ private final class DesktopWorker: @unchecked Sendable {
         self.pendingFingerprint = nil
     }
 
-    func dismissFingerprint() { pendingFingerprint = nil }
+    func dismissFingerprint() {
+        pendingFingerprint = nil
+    }
 
     /// The account that signed in, so the header and the next sign-in show it.
-    func useUser(_ user: String) { profile.user = user.isEmpty ? nil : user }
+    func useUser(_ user: String) {
+        profile.user = user.isEmpty ? nil : user
+    }
 
     /// Ends the session at the user's request: no reconnecting, and the kept sign-in is forgotten.
     func disconnect() {
-        reconnectTask?.cancel(); reconnectTask = nil
+        reconnectTask?.cancel()
+        reconnectTask = nil
         reconnectAttempts = 0
         lastSignIn = nil
         stop()
@@ -323,7 +393,8 @@ private final class DesktopWorker: @unchecked Sendable {
     private func stop() {
         id = UUID()
         closeGateway()
-        resizeTask?.cancel(); resizeTask = nil
+        resizeTask?.cancel()
+        resizeTask = nil
         worker?.stop()
         worker = nil
         image = nil
@@ -332,7 +403,8 @@ private final class DesktopWorker: @unchecked Sendable {
     }
 
     private func closeGateway() {
-        closeTunnel?(); closeTunnel = nil
+        closeTunnel?()
+        closeTunnel = nil
         gateway = nil
     }
 
@@ -370,7 +442,12 @@ private final class DesktopWorker: @unchecked Sendable {
             let wasConnected = phase == .connected || reconnectAttempts > 0
             historyEvent?(phase == .connected ? .lost : .failed, reason)
             stop()
-            if wasConnected { scheduleReconnect(reason) } else { self.error = reason; lastSignIn = nil }
+            if wasConnected {
+                scheduleReconnect(reason)
+            } else {
+                self.error = reason
+                lastSignIn = nil
+            }
             return false
         case .certificate(let fingerprint):
             pendingFingerprint = fingerprint

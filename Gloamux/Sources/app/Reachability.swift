@@ -1,13 +1,16 @@
-import Foundation
 import Darwin
+import Foundation
 import SwiftUI
 
 /// Whether saved hosts answer on their SSH port. Each check opens a TCP connection and closes it as soon as it is
 /// accepted; nothing is sent and no sign-in is attempted. Sessions through a proxy or a jump host, and container
 /// sessions, are not checked: a direct connection would say nothing about the route they take.
-@MainActor final class Reachability: ObservableObject {
+@MainActor
+final class Reachability: ObservableObject {
     static let key = "Gloamux.reachability"
-    static var enabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+    static var enabled: Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    }
 
     enum State: Equatable { case checking, reachable, unreachable }
 
@@ -25,10 +28,16 @@ import SwiftUI
 
     /// Checks the given sessions that are due, a few at a time.
     func refresh(_ nodes: [SessionTreeNode]) async {
-        guard Self.enabled else { states = [:]; checked = [:]; return }
+        guard Self.enabled else { states = [:]
+            checked = [:]
+            return
+        }
         let now = Date()
         let due = nodes.compactMap { node -> (UUID, String, Int)? in
-            guard let connection = Self.checkable(node), now.timeIntervalSince(checked[node.id] ?? .distantPast) >= Self.interval else { return nil }
+            guard
+                let connection = Self.checkable(node),
+                now.timeIntervalSince(checked[node.id] ?? .distantPast) >= Self.interval
+            else { return nil }
             return (node.id, connection.host, connection.port)
         }.prefix(200)
         guard !due.isEmpty else { return }
@@ -50,7 +59,9 @@ import SwiftUI
     }
 
     /// Forgets a result, so the next refresh checks that session again (after its settings change, say).
-    func invalidate(_ id: UUID) { checked[id] = nil }
+    func invalidate(_ id: UUID) {
+        checked[id] = nil
+    }
 
     /// Resolves `host` and tries each address with a non-blocking connect until one is accepted or time runs out.
     /// (The package's own Network module shadows Apple's, so this uses sockets directly.)
@@ -78,13 +89,17 @@ import SwiftUI
             var on: Int32 = 1
             setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
             _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL, 0) | O_NONBLOCK)
-            if connect(descriptor, info.pointee.ai_addr, info.pointee.ai_addrlen) == 0 { return true }
+            if connect(descriptor, info.pointee.ai_addr, info.pointee.ai_addrlen) == 0 {
+                return true
+            }
             guard errno == EINPROGRESS else { continue }
             var poller = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
             guard poll(&poller, 1, Int32(remaining * 1000)) == 1 else { continue }
             var failure: Int32 = 0
             var length = socklen_t(MemoryLayout<Int32>.size)
-            if getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &failure, &length) == 0 && failure == 0 { return true }
+            if getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &failure, &length) == 0 && failure == 0 {
+                return true
+            }
         }
         return false
     }

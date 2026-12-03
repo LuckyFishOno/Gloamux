@@ -1,13 +1,19 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
 import Terminal
+import XCTest
 
 /// The terminal view's input method composition, find, mouse reports, and cursor, in a real window.
-@MainActor final class TerminalViewBehaviorTests: XCTestCase {
+@MainActor
+final class TerminalViewBehaviorTests: XCTestCase {
     private func makeTerminal(lines: [String], rows: Int) -> (NSWindow, TerminalTextView, TerminalScreen) {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         addTeardownBlock { window.close() }
         let scroll = TerminalScrollView(frame: window.contentView!.bounds)
@@ -17,11 +23,16 @@ import Terminal
         view.textContainer?.containerSize = NSSize(width: 100000, height: CGFloat.greatestFiniteMagnitude)
         scroll.documentView = view
         window.contentView?.addSubview(scroll)
-        var options = TerminalOptions(); options.rows = rows; options.cols = 40
+        var options = TerminalOptions()
+        options.rows = rows
+        options.cols = 40
         let screen = TerminalScreen(options: options)
         view.screen = screen
         view.inputEnabled = true
-        var renderer = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(repeating: .gray, count: 16)) { _, fallback, _ in fallback }
+        var renderer = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(
+            repeating: .gray,
+            count: 16
+        )) { _, fallback, _ in fallback }
         let rendered = lines.map { text -> NSAttributedString in
             var cells = Array(repeating: Cell.blank, count: 40)
             for (index, character) in text.enumerated() { cells[index].character = character }
@@ -37,14 +48,28 @@ import Terminal
         var sent: [UInt8] = []
         view.input = { sent += $0 }
         let before = view.string
-        view.setMarkedText("ㄓㄨㄥ", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        view.setMarkedText(
+            "ㄓㄨㄥ",
+            selectedRange: NSRange(location: 3, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0)
+        )
         XCTAssertTrue(view.hasMarkedText())
         XCTAssertEqual(view.markedRange().length, 3)
         XCTAssertEqual(view.string, before, "composition is drawn over the terminal, not typed into it")
         XCTAssertFalse(view.firstRect(forCharacterRange: view.markedRange(), actualRange: nil).isEmpty)
         // Return belongs to the input method while it composes.
-        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                                                   characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        let enter = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ))
         view.keyDown(with: enter)
         XCTAssertFalse(sent.contains(13))
         view.insertText("中", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -56,7 +81,12 @@ import Terminal
 
     func testTheScreenStaysInViewBelowTheScrollbackAndTypingReturnsToIt() throws {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         addTeardownBlock { window.close() }
         let scroll = TerminalScrollView(frame: window.contentView!.bounds)
@@ -72,17 +102,38 @@ import Terminal
         let clip = scroll.contentView
         let above = scroll.isFlipped ? clip.frame.minY - scroll.bounds.minY : scroll.bounds.maxY - clip.frame.maxY
         let below = scroll.isFlipped ? scroll.bounds.maxY - clip.frame.maxY : clip.frame.minY - scroll.bounds.minY
-        XCTAssertEqual(above, TerminalScrollView.padding, "The padding above is outside the scrolling area, and no more than that.")
+        XCTAssertEqual(
+            above,
+            TerminalScrollView.padding,
+            "The padding above is outside the scrolling area, and no more than that."
+        )
         XCTAssertGreaterThanOrEqual(below, TerminalScrollView.padding, "Below it gets what is left over.")
-        XCTAssertEqual((clip.frame.height / lineHeight).truncatingRemainder(dividingBy: 1), 0, accuracy: 0.001, "It is a whole number of lines tall.")
-        var prompt = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(repeating: .gray, count: 16)) { _, fallback, _ in fallback }
+        XCTAssertEqual(
+            (clip.frame.height / lineHeight).truncatingRemainder(dividingBy: 1),
+            0,
+            accuracy: 0.001,
+            "It is a whole number of lines tall."
+        )
+        var prompt = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(
+            repeating: .gray,
+            count: 16
+        )) { _, fallback, _ in fallback }
         var cells = Array(repeating: Cell.blank, count: 40)
         for (index, character) in "$ ".enumerated() { cells[index].character = character }
-        view.showTerminalLines([prompt.line(cells, cursorColumn: nil, cursorColor: nil)], dropped: 0, firstChanged: 0, cursorLine: 0, cursorColumnOffset: 2)
+        view.showTerminalLines(
+            [prompt.line(cells, cursorColumn: nil, cursorColor: nil)],
+            dropped: 0,
+            firstChanged: 0,
+            cursorLine: 0,
+            cursorColumnOffset: 2
+        )
         view.scrollToScreen()
         XCTAssertEqual(clip.bounds.minY, 0, "A short screen stays at the top, its first line whole.")
         let rows = Int(clip.bounds.height / lineHeight)
-        var renderer = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(repeating: .gray, count: 16)) { _, fallback, _ in fallback }
+        var renderer = TerminalLineRenderer(background: .black, foreground: .white, ansi: Array(
+            repeating: .gray,
+            count: 16
+        )) { _, fallback, _ in fallback }
         let lines = (0..<(200 + rows)).map { number -> NSAttributedString in
             var cells = Array(repeating: Cell.blank, count: 40)
             for (index, character) in "line \(number)".enumerated() { cells[index].character = character }
@@ -96,20 +147,42 @@ import Terminal
         view.input = { sent += $0 }
 
         view.scrollToScreen()
-        XCTAssertEqual(clip.bounds.minY, CGFloat(200) * lineHeight, accuracy: 1, "The screen's first row is at the top; no scrollback line shows above it.")
-        XCTAssertEqual(clip.bounds.maxY, CGFloat(200 + rows) * lineHeight, accuracy: 1, "And its last row is whole at the bottom.")
+        XCTAssertEqual(
+            clip.bounds.minY,
+            CGFloat(200) * lineHeight,
+            accuracy: 1,
+            "The screen's first row is at the top; no scrollback line shows above it."
+        )
+        XCTAssertEqual(
+            clip.bounds.maxY,
+            CGFloat(200 + rows) * lineHeight,
+            accuracy: 1,
+            "And its last row is whole at the bottom."
+        )
 
         XCTAssertTrue(view.showsScreenBottom, "At the bottom, new output is followed, even with text selected")
         view.setSelectedRange(NSRange(location: 0, length: 4))
         XCTAssertTrue(view.showsScreenBottom)
-        clip.scroll(to: NSPoint(x: 0, y: CGFloat(200) * lineHeight - lineHeight * 3)); scroll.reflectScrolledClipView(clip)
+        clip.scroll(to: NSPoint(x: 0, y: CGFloat(200) * lineHeight - lineHeight * 3))
+        scroll.reflectScrolledClipView(clip)
         XCTAssertFalse(view.showsScreenBottom, "Scrolled up a few lines, the view stays where it is")
 
         // Scrolled up into the scrollback, with text selected, Return still brings the screen back.
-        clip.scroll(to: NSPoint(x: 0, y: 0)); scroll.reflectScrolledClipView(clip)
+        clip.scroll(to: NSPoint(x: 0, y: 0))
+        scroll.reflectScrolledClipView(clip)
         view.setSelectedRange(NSRange(location: 0, length: 4))
-        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                                                   characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        let enter = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ))
         view.keyDown(with: enter)
         XCTAssertEqual(sent, [13])
         XCTAssertEqual(clip.bounds.minY, CGFloat(200) * lineHeight, accuracy: 1)
@@ -143,7 +216,11 @@ import Terminal
         XCTAssertEqual(view.find(TerminalSearch(query: "error", caseSensitive: true), mode: .latest).total, 2)
         XCTAssertEqual(view.find(TerminalSearch(query: "e(rr|x)or (one|two)", regex: true), mode: .latest).total, 2)
         XCTAssertEqual(view.find(TerminalSearch(query: "(", regex: true), mode: .latest), TerminalSearchStatus(invalid: true))
-        XCTAssertEqual(view.find(TerminalSearch(query: "(", regex: false), mode: .latest).total, 0, "literal text is not a pattern")
+        XCTAssertEqual(
+            view.find(TerminalSearch(query: "(", regex: false), mode: .latest).total,
+            0,
+            "literal text is not a pattern"
+        )
         view.find(TerminalSearch(query: "one"), mode: .latest)
         view.clearFind()
         XCTAssertFalse(view.hasFindResult)
@@ -163,8 +240,17 @@ import Terminal
         rect = rect.offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
         let point = view.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
         func event(_ type: NSEvent.EventType, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
-                               context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            NSEvent.mouseEvent(
+                with: type,
+                location: point,
+                modifierFlags: flags,
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            )!
         }
         // Clicks that select text run AppKit's own tracking loop, so only the decision is checked for them.
         XCTAssertFalse(view.sendsMouse(event(.leftMouseDown)), "without a request, clicks select text")
@@ -173,7 +259,10 @@ import Terminal
         view.mouseDown(with: event(.leftMouseDown))
         view.mouseUp(with: event(.leftMouseUp))
         XCTAssertEqual(replies, ["\u{1b}[<0;4;2M", "\u{1b}[<0;4;2m"])
-        XCTAssertFalse(view.sendsMouse(event(.leftMouseDown, .option)), "Option selects text even while a program takes the mouse")
+        XCTAssertFalse(
+            view.sendsMouse(event(.leftMouseDown, .option)),
+            "Option selects text even while a program takes the mouse"
+        )
         view.reportsMouse = false
         XCTAssertFalse(view.sendsMouse(event(.leftMouseDown)), "the setting turns reporting off")
     }

@@ -309,6 +309,20 @@ LogLevel ERROR
         except OSError:
             return False
 
+    def add_session(self, cli, name="Fixture"):
+        """Saves a session for this server that signs in with the client key. `sessions add` starts a session with
+        Confirm each connection on, which needs Touch ID to turn off; a Gloamux sessions file keeps it off."""
+        sessions = self.folder / "fixture.gloamuxsessions"
+        sessions.write_text(json.dumps({
+            "format": "gloamux-sessions", "version": 1, "name": "Test fixture",
+            "exported": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "folders": [],
+            "items": [{"folder": [], "name": name, "connection": {
+                "host": "127.0.0.1", "port": self.port, "username": self.user,
+                "identityPath": str(self.client_key), "confirmsEachConnection": False}}],
+        }))
+        cli("sessions", "import", "gloamux", sessions, "Test fixture")
+
     def stop(self):
         if self.process.poll() is None:
             self.process.terminate()
@@ -398,6 +412,58 @@ class PageServer(threading.Thread):
     def stop(self):
         self.server.shutdown()
         self.server.server_close()
+
+
+def escape_noise(seed, megabytes):
+    """Seeded output that mixes text with the escape sequences a terminal has to survive: cursor moves, erasing,
+    inserting and deleting, scrolling regions, horizontal scrolling, REP, the G0 and G1 character sets, modes, the
+    alternate screen, titles, cut-off sequences, and invalid UTF-8. It leaves out everything that makes the terminal
+    answer (the answer would reach the shell as typed input), rings the bell, writes the clipboard, posts
+    notifications, or starts a file transfer."""
+    rng = random.Random(seed)
+    text = ["status ", "ok ", "中文字 ", "日本語 ", "한국어 ", "🙂 ", "e\u0301 ", "a\u200bb ", "┃━ ", "W" * 70]
+    modes = ["4", "20", "?1", "?6", "?7", "?25", "?3", "?47", "?1049", "?2004"]
+
+    def number():
+        return str(rng.choice([0, 1, 2, 3, 5, 9, 24, 80, 200, 9999]))
+
+    def csi():
+        final = rng.choice("ABCDEFGHfJKX@PLMSTbd`IZgr")
+        count = rng.randrange(0, 3)
+        return "\x1b[" + ";".join(number() for _ in range(count)) + final
+
+    def piece():
+        kind = rng.randrange(100)
+        if kind < 40:
+            return rng.choice(text)
+        if kind < 55:
+            return csi()
+        if kind < 62:
+            return rng.choice(["\r", "\n", "\t", "\b", "\x0e", "\x0f", "\r\n"])
+        if kind < 68:
+            return "\x1b[" + ";".join(str(rng.choice([0, 1, 4, 5, 7, 22, 31, 42, 38, 48, 5, 2, 196, 255]))
+                                      for _ in range(rng.randrange(1, 6))) + "m"
+        if kind < 73:
+            return "\x1b[" + rng.choice(modes) + rng.choice("hl")
+        if kind < 78:
+            return "\x1b" + rng.choice(["(0", "(A", "(B", ")0", ")B", "7", "8", "D", "M", "E", "H"])
+        if kind < 82:
+            return "\x1b[" + number() + rng.choice([" @", " A"])
+        if kind < 84:
+            return rng.choice(["\x1b[!p", "\x1bc"])
+        if kind < 88:
+            return "\x1b]" + rng.choice("02") + ";title " + str(rng.randrange(1000)) + "\x1b\\"
+        if kind < 94:
+            return "\x1b[" + number() + ";"   # cut off by whatever follows
+        return rng.choice(["\udcff", "\udcc3", "\udce4\udcb8"])  # invalid UTF-8, written as surrogate escapes
+
+    limit = megabytes << 20
+    chunks, size = [], 0
+    while size < limit:
+        block = "".join(piece() for _ in range(2000)).encode("utf-8", "surrogateescape")
+        chunks.append(block)
+        size += len(block)
+    return b"".join(chunks)
 
 
 def webkit_processes():
@@ -560,8 +626,7 @@ class StressRun:
         self.sshd = LocalSSHD(self.scratch / "sshd")
         self.sampler.sshd_pid = self.sshd.process.pid
         self.cli("hosts", "trust", f"[127.0.0.1]:{self.sshd.port}", self.sshd.host_key, self.sshd.fingerprint)
-        self.cli("sessions", "add", "Fixture", "ssh", "127.0.0.1", self.sshd.user, self.sshd.port)
-        self.cli("sessions", "auth", "Fixture", "key", self.sshd.client_key)
+        self.sshd.add_session(self.cli)
         return {"port": self.sshd.port}
 
     def files_big(self, protocol):
@@ -632,9 +697,11 @@ class StressRun:
         return figures
 
     def start_app(self):
-        access = {"enabled": True, "sessions": []}
+        access = {"enabled": True, "sessions": [], "readOnlyRuns": []}
         fixture = next(item for item in self.cli.json("sessions", "list") if item["name"] == "Fixture")
         access["sessions"].append(fixture["id"])
+        # Read-only commands such as uname or cat run without review on this session, as the user can allow.
+        access["readOnlyRuns"].append(fixture["id"])
         # Only this throwaway workspace: the run turns agent access on here, as a user would in Settings › Agents.
         (self.workspace / "agent-access.json").write_text(json.dumps(access))
         self.app = subprocess.Popen([str(APP_BINARY), "--workspace", str(self.workspace)],
@@ -822,6 +889,32 @@ class StressRun:
         return {"lines": lines, "images": images, "seconds": round(seconds, 1),
                 "megabytes_per_s": round(text.stat().st_size / (1 << 20) / seconds, 1), "app_memory_mb": memory}
 
+    def escape_sequences(self):
+        megabytes = self.n(32, 8)
+        noise = self.scratch / "noise.bin"
+        noise.write_bytes(escape_noise(self.options.seed, megabytes))
+        tab = self.cli.json("tabs", "local")["id"]
+        deadline = time.monotonic() + 60
+        while not self.cli.json("tabs", "show", tab).get("terminalReady"):
+            if time.monotonic() > deadline:
+                raise RuntimeError("the local tab did not start")
+            time.sleep(0.3)
+        time.sleep(1.5)
+        marker = uuid.uuid4().hex[:8]
+        start = time.monotonic()
+        # A reset afterwards leaves whatever modes the noise turned on; the marker shows the terminal reads text again.
+        self.cli("tabs", "run", tab, f"cat {noise}; printf '\\033c'; echo DONE_{marker}_$((2+3))")
+        self.wait_for(tab, f"DONE_{marker}_5", seconds=600, lines=5)
+        seconds = time.monotonic() - start
+        if not self.cli.json("tabs", "show", tab).get("terminalReady"):
+            raise RuntimeError("the tab stopped taking input after the noise")
+        self.cli("tabs", "run", tab, "echo after-$((6*7))")
+        self.wait_for(tab, "after-42", seconds=60, lines=5)
+        memory = footprint_mb(self.app.pid)
+        self.cli("tabs", "close", tab)
+        return {"seed": self.options.seed, "megabytes": megabytes, "seconds": round(seconds, 1),
+                "megabytes_per_s": round(megabytes / seconds, 1), "app_memory_mb": memory}
+
     def live_forward(self):
         tab = self.cli.json("tabs", "open", "Fixture")["id"]
         deadline = time.monotonic() + 60
@@ -917,6 +1010,61 @@ class StressRun:
         finally:
             client.close()
 
+    def mcp_runs(self):
+        """Read-only run_command calls, one after another and from several agents at once, on the session's own
+        channels beside its terminal; a large output is cut at the limit, and shell syntax still waits for review."""
+        opener = MCPClient(self.workspace)
+        clients = []
+        try:
+            def start(client, name):
+                client.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                              "clientInfo": {"name": name, "version": "1"}})
+                client.notify("notifications/initialized")
+                return client
+            start(opener, "gloamux-stress-runs")
+            tab = opener.tool("open_session", {"session": "Fixture"})["tab"]
+            deadline = time.monotonic() + 60
+            while not self.cli.json("tabs", "show", tab).get("terminalReady"):
+                if time.monotonic() > deadline:
+                    raise RuntimeError("the session did not connect")
+                time.sleep(0.3)
+
+            def one(client):
+                begin = time.monotonic()
+                ran = client.tool("run_command", {"session": "Fixture", "command": "uname -s", "reason": "stress test"})
+                if ran.get("status") != "finished" or ran.get("exit_status") != 0 or ran.get("output") != "Darwin\n" \
+                        or ran.get("reviewed") is not False:
+                    raise RuntimeError(f"read-only run_command: {ran}")
+                return time.monotonic() - begin
+
+            serial = [one(opener) for _ in range(self.n(60, 10))]
+            agents = 4
+            clients = [start(MCPClient(self.workspace), f"gloamux-stress-agent-{index}") for index in range(agents)]
+            each = self.n(15, 3)
+            begin = time.monotonic()
+            with concurrent.futures.ThreadPoolExecutor(agents) as pool:
+                parallel = [seconds for chunk in pool.map(lambda client: [one(client) for _ in range(each)], clients)
+                            for seconds in chunk]
+            parallel_wall = time.monotonic() - begin
+
+            large = opener.tool("run_command", {"session": "Fixture", "command": "cat /usr/share/dict/words"})
+            if large.get("status") != "finished" or not large.get("truncated") or len(large.get("output", "")) > (1 << 20):
+                raise RuntimeError(f"a large output was not cut at the limit: truncated={large.get('truncated')}, "
+                                   f"{len(large.get('output', ''))} characters")
+            marker = self.scratch / "agent-wrote-this"
+            held = opener.tool("run_command", {"session": "Fixture", "command": f"uname -s && touch {marker}"})
+            if held.get("status") != "waiting" or marker.exists():
+                raise RuntimeError(f"a command with shell syntax was not held for review: {held}")
+            self.cli("tabs", "close", tab)
+            return {"serial_runs": len(serial), "serial_ms_p50": round(percentile(serial, 0.5) * 1000),
+                    "serial_ms_p95": round(percentile(serial, 0.95) * 1000), "parallel_agents": agents,
+                    "parallel_runs": len(parallel), "parallel_ms_p95": round(percentile(parallel, 0.95) * 1000),
+                    "parallel_runs_per_s": round(len(parallel) / parallel_wall, 1),
+                    "large_output_kb": round(len(large["output"]) / 1024), "held_for_review": True}
+        finally:
+            for client in [opener, *clients]:
+                client.close()
+
     # MARK: Driving it
 
     def execute(self):
@@ -945,7 +1093,9 @@ class StressRun:
                         self.phase("Tabs and terminal output", self.live_tabs)
                         self.phase("Port forwarding", self.live_forward)
                         self.phase("MCP agents", self.mcp)
+                        self.phase("MCP read-only commands", self.mcp_runs)
                     self.phase("Wide text and inline images", self.wide_text_and_images)
+                    self.phase("Escape sequences (seeded noise)", self.escape_sequences)
                     self.phase("Browser panel", self.browser_panel)
                     self.phase("App idle after load", lambda: (time.sleep(10), {})[1])
         finally:
@@ -1020,6 +1170,8 @@ def main():
     parser.add_argument("--out", help="folder for report.md, report.json, and samples.csv")
     parser.add_argument("--keep", action="store_true", help="keep the throwaway workspace and server files")
     parser.add_argument("--app", help="the Gloamux app to test, such as a renamed copy (default: build/Gloamux.app)")
+    parser.add_argument("--seed", type=int, default=random.randrange(1 << 32),
+                        help="seed for the escape-sequence noise, to repeat a run (default: a new one, shown in the report)")
     options = parser.parse_args()
     if options.app:
         use_app(options.app)

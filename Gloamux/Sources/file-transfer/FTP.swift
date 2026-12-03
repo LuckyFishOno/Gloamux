@@ -14,7 +14,9 @@ public enum FTPSecurity: String, Codable, CaseIterable, Sendable {
     /// FTPS that is encrypted from the first byte, usually on port 990.
     case implicitTLS
 
-    public var defaultPort: Int { self == .implicitTLS ? 990 : 21 }
+    public var defaultPort: Int {
+        self == .implicitTLS ? 990 : 21
+    }
 }
 
 public struct FTPSettings: Sendable {
@@ -26,13 +28,27 @@ public struct FTPSettings: Sendable {
     /// A SHA-256 certificate fingerprint the user confirmed, for servers with self-signed certificates. When set, only
     /// a certificate with this fingerprint is accepted; otherwise the system's trust store and the host name decide.
     public var trustedFingerprint: String?
-    public static func isFingerprint(_ text: String) -> Bool { FTPTransfer.normalizedFingerprint(text) != nil }
+    public static func isFingerprint(_ text: String) -> Bool {
+        FTPTransfer.normalizedFingerprint(text) != nil
+    }
+
     /// Extra trust roots, for tests.
     var trustRoots: [NIOSSLCertificate] = []
 
-    public init(host: String, port: Int, username: String, password: String, security: FTPSecurity, trustedFingerprint: String? = nil) {
-        self.host = host; self.port = port; self.username = username.isEmpty ? "anonymous" : username; self.password = password
-        self.security = security; self.trustedFingerprint = trustedFingerprint.flatMap { FTPTransfer.normalizedFingerprint($0) }
+    public init(
+        host: String,
+        port: Int,
+        username: String,
+        password: String,
+        security: FTPSecurity,
+        trustedFingerprint: String? = nil
+    ) {
+        self.host = host
+        self.port = port
+        self.username = username.isEmpty ? "anonymous" : username
+        self.password = password
+        self.security = security
+        self.trustedFingerprint = trustedFingerprint.flatMap { FTPTransfer.normalizedFingerprint($0) }
     }
 }
 
@@ -65,14 +81,22 @@ public actor FTPTransfer: RemoteFileSystem {
     private var running = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
-    public nonisolated var protocolName: String { settings.security == .none ? "FTP" : "FTPS" }
+    public nonisolated var protocolName: String {
+        settings.security == .none ? "FTP" : "FTPS"
+    }
 
     private init(settings: FTPSettings, control: Channel, replies: ByteQueue, tls: NIOSSLContext?) {
-        self.settings = settings; self.control = control; self.replies = replies; self.tls = tls
+        self.settings = settings
+        self.control = control
+        self.replies = replies
+        self.tls = tls
     }
 
     public static func connect(_ settings: FTPSettings, timeoutSeconds: Int64 = 20) async throws -> FTPTransfer {
-        guard (1...65535).contains(settings.port), !settings.host.isEmpty else { throw FTPError.protocolError("Enter a host and a valid port.") }
+        guard
+            (1...65535).contains(settings.port),
+            !settings.host.isEmpty
+        else { throw FTPError.protocolError("Enter a host and a valid port.") }
         let context: NIOSSLContext? = settings.security == .none ? nil : try makeContext(settings)
         let replies = ByteQueue()
         let channel: Channel
@@ -80,7 +104,9 @@ public actor FTPTransfer: RemoteFileSystem {
             channel = try await bootstrap(timeoutSeconds) { channel in
                 var handlers: [ChannelHandler] = []
                 if settings.security == .implicitTLS, let context {
-                    do { handlers.append(try clientHandler(context, settings)) } catch { return channel.eventLoop.makeFailedFuture(error) }
+                    do { handlers.append(try clientHandler(context, settings)) } catch {
+                        return channel.eventLoop.makeFailedFuture(error)
+                    }
                 }
                 handlers.append(QueueFeeder(queue: replies, data: false))
                 return channel.pipeline.addHandlers(handlers)
@@ -91,8 +117,10 @@ public actor FTPTransfer: RemoteFileSystem {
         let transfer = FTPTransfer(settings: settings, control: channel, replies: replies, tls: context)
         do { try await transfer.signIn() } catch {
             channel.close(promise: nil)
-            if settings.security != .none, settings.trustedFingerprint == nil, Self.isCertificateFailure(error),
-               let fingerprint = await probeFingerprint(settings, timeoutSeconds: timeoutSeconds) {
+            if
+                settings.security != .none, settings.trustedFingerprint == nil, Self.isCertificateFailure(error),
+                let fingerprint = await probeFingerprint(settings, timeoutSeconds: timeoutSeconds)
+            {
                 throw FTPError.untrustedCertificate(fingerprint: fingerprint)
             }
             throw Self.wrap(error)
@@ -110,7 +138,9 @@ public actor FTPTransfer: RemoteFileSystem {
             }.get()
         }
         var reply = try await command("USER " + settings.username)
-        if reply.code == 331 { reply = try await command("PASS " + settings.password, secret: true) }
+        if reply.code == 331 {
+            reply = try await command("PASS " + settings.password, secret: true)
+        }
         try expect(reply, 230)
         if settings.security != .none {
             try expect(try await command("PBSZ 0"), 200)
@@ -125,18 +155,28 @@ public actor FTPTransfer: RemoteFileSystem {
 
     // MARK: Replies
 
-    struct Reply { var code: Int; var text: String }
+    struct Reply { var code: Int
+        var text: String
+    }
 
     private func read() async throws -> Reply {
         guard let first = try await replies.readLine() else { throw FTPError.protocolError("The server closed the connection.") }
-        guard first.count >= 3, let code = Int(first.prefix(3)) else { throw FTPError.protocolError("The server sent an unexpected reply: \(first.prefix(200))") }
+        guard
+            first.count >= 3,
+            let code = Int(first.prefix(3))
+        else { throw FTPError.protocolError("The server sent an unexpected reply: \(first.prefix(200))") }
         var lines = [String(first.dropFirst(4))]
         if first.dropFirst(3).first == "-" {
             // A multi-line reply ends with the same code and a space.
             while let line = try await replies.readLine() {
-                if line.hasPrefix("\(code) ") { lines.append(String(line.dropFirst(4))); break }
+                if line.hasPrefix("\(code) ") {
+                    lines.append(String(line.dropFirst(4)))
+                    break
+                }
                 lines.append(line)
-                if lines.count > 2000 { throw FTPError.protocolError("The server's reply is too long.") }
+                if lines.count > 2000 {
+                    throw FTPError.protocolError("The server's reply is too long.")
+                }
             }
         }
         return Reply(code: code, text: lines.joined(separator: "\n"))
@@ -159,7 +199,11 @@ public actor FTPTransfer: RemoteFileSystem {
     private func exclusive<T>(_ body: () async throws -> T) async throws -> T {
         while running { await withCheckedContinuation { waiting.append($0) } }
         running = true
-        defer { running = false; if !waiting.isEmpty { waiting.removeFirst().resume() } }
+        defer { running = false
+            if !waiting.isEmpty {
+                waiting.removeFirst().resume()
+            }
+        }
         do { return try await body() } catch { throw Self.wrap(error) }
     }
 
@@ -189,7 +233,9 @@ public actor FTPTransfer: RemoteFileSystem {
             if let tls {
                 do {
                     let handler = try Self.clientHandler(tls, settings)
-                    if let session { handler.offerSession(session) }
+                    if let session {
+                        handler.offerSession(session)
+                    }
                     handlers.append(handler)
                 } catch { return channel.eventLoop.makeFailedFuture(error) }
             }
@@ -210,14 +256,24 @@ public actor FTPTransfer: RemoteFileSystem {
 
     /// Opens a data connection, sends `line`, and runs `body` with it. The final reply is read afterwards. With
     /// `restart`, `REST` comes right before `line`, as the command it applies to must follow it.
-    private func withData<T>(_ line: String, restart: UInt64 = 0, _ body: (Channel, ByteQueue) async throws -> T) async throws -> T {
+    private func withData<T>(
+        _ line: String,
+        restart: UInt64 = 0,
+        _ body: (Channel, ByteQueue) async throws -> T
+    ) async throws -> T {
         let (channel, queue) = try await openData()
         let start: Reply
         do {
-            if restart > 0 { try expect(try await command("REST \(restart)"), 350) }
+            if restart > 0 {
+                try expect(try await command("REST \(restart)"), 350)
+            }
             start = try await command(line)
-        } catch { channel.close(promise: nil); throw error }
-        guard start.code == 150 || start.code == 125 else { channel.close(promise: nil); throw FTPError.reply(code: start.code, text: start.text) }
+        } catch { channel.close(promise: nil)
+            throw error
+        }
+        guard start.code == 150 || start.code == 125 else { channel.close(promise: nil)
+            throw FTPError.reply(code: start.code, text: start.text)
+        }
         let result: T
         do { result = try await body(channel, queue) } catch {
             channel.close(promise: nil)
@@ -231,15 +287,19 @@ public actor FTPTransfer: RemoteFileSystem {
 
     /// Returns once an encrypted data connection has finished its TLS handshake; at once for a plain one.
     private static func waitForHandshake(_ channel: Channel) async throws {
-        guard let feeder = try? await channel.pipeline.handler(type: QueueFeeder.self).get(),
-              let handshake = feeder.handshake else { return }
+        guard
+            let feeder = try? await channel.pipeline.handler(type: QueueFeeder.self).get(),
+            let handshake = feeder.handshake
+        else { return }
         try await handshake.wait()
     }
 
     private func withTimeout<T: Sendable>(_ seconds: UInt64, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask { try await body() }
-            group.addTask { try await Task.sleep(nanoseconds: seconds * 1_000_000_000); throw CancellationError() }
+            group.addTask { try await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+                throw CancellationError()
+            }
             defer { group.cancelAll() }
             return try await group.next()!
         }
@@ -254,9 +314,13 @@ public actor FTPTransfer: RemoteFileSystem {
                 var bytes: [UInt8] = []
                 while true {
                     let chunk = try await queue.read(upTo: 65536)
-                    if chunk.isEmpty { break }
+                    if chunk.isEmpty {
+                        break
+                    }
                     bytes += chunk
-                    if bytes.count > 32 << 20 { throw FTPError.protocolError("The folder listing is too large.") }
+                    if bytes.count > 32 << 20 {
+                        throw FTPError.protocolError("The folder listing is too large.")
+                    }
                 }
                 return bytes
             }
@@ -274,22 +338,32 @@ public actor FTPTransfer: RemoteFileSystem {
         var facts: [String: String] = [:]
         for fact in trimmed[..<space].split(separator: ";") {
             let pair = fact.split(separator: "=", maxSplits: 1)
-            if pair.count == 2 { facts[pair[0].lowercased()] = String(pair[1]) }
+            if pair.count == 2 {
+                facts[pair[0].lowercased()] = String(pair[1])
+            }
         }
         let type = facts["type"]?.lowercased() ?? "file"
         guard type != "cdir", type != "pdir", !name.isEmpty else { return nil }
         let directory = type == "dir" || type.hasPrefix("os.unix=slink:") && facts["size"] == nil
         var permissions = facts["unix.mode"].flatMap { UInt32($0, radix: 8) }
-        if let mode = permissions { permissions = mode | (directory ? 0o040000 : 0o100000) }
+        if let mode = permissions {
+            permissions = mode | (directory ? 0o040000 : 0o100000)
+        }
         var modified: Date?
         if let stamp = facts["modify"], stamp.count >= 14 {
             let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "UTC")
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "UTC")
             formatter.dateFormat = "yyyyMMddHHmmss"
             modified = formatter.date(from: String(stamp.prefix(14)))
         }
-        return RemoteEntry(name: name, size: facts["size"].flatMap { UInt64($0) }, isDirectory: directory,
-                           permissions: permissions, modified: modified)
+        return RemoteEntry(
+            name: name,
+            size: facts["size"].flatMap { UInt64($0) },
+            isDirectory: directory,
+            permissions: permissions,
+            modified: modified
+        )
     }
 
     public func download(remotePath: String, to localURL: URL, progress: ProgressHandler?) async throws {
@@ -301,11 +375,15 @@ public actor FTPTransfer: RemoteFileSystem {
 
     public func resumeDownload(remotePath: String, to localURL: URL, offset: UInt64, progress: ProgressHandler?) async throws {
         try await exclusive {
-            if offset > 0, !restarts { throw TransferError.remoteError("The server cannot continue a copy.") }
+            if offset > 0, !restarts {
+                throw TransferError.remoteError("The server cannot continue a copy.")
+            }
             let size = try? await command("SIZE " + remotePath)
             let total = size?.code == 213 ? UInt64(size!.text.trimmingCharacters(in: .whitespaces)) : nil
-            guard let out = try? FileHandle(forWritingTo: localURL), (try? out.truncate(atOffset: offset)) != nil,
-                  (try? out.seek(toOffset: offset)) != nil else { throw TransferError.localFileError("cannot write \(localURL.path)") }
+            guard
+                let out = try? FileHandle(forWritingTo: localURL), (try? out.truncate(atOffset: offset)) != nil,
+                (try? out.seek(toOffset: offset)) != nil
+            else { throw TransferError.localFileError("cannot write \(localURL.path)") }
             defer { try? out.close() }
             try await withData("RETR " + remotePath, restart: offset) { _, queue in
                 var received = offset
@@ -313,7 +391,9 @@ public actor FTPTransfer: RemoteFileSystem {
                 while true {
                     try Task.checkCancellation()
                     let chunk = try await queue.read(upTo: 256 * 1024)
-                    if chunk.isEmpty { break }
+                    if chunk.isEmpty {
+                        break
+                    }
                     try out.write(contentsOf: chunk)
                     received += UInt64(chunk.count)
                     progress?(TransferProgress(bytesTransferred: received, totalBytes: total))
@@ -329,8 +409,11 @@ public actor FTPTransfer: RemoteFileSystem {
     /// A resumed upload appends with `APPE` after the bytes the server already has.
     public func resumeUpload(localURL: URL, to remotePath: String, offset: UInt64, progress: ProgressHandler?) async throws {
         try await exclusive {
-            if offset > 0, !restarts { throw TransferError.remoteError("The server cannot continue a copy.") }
-            guard let input = try? FileHandle(forReadingFrom: localURL) else { throw TransferError.localFileError("cannot read \(localURL.path)") }
+            if offset > 0, !restarts {
+                throw TransferError.remoteError("The server cannot continue a copy.")
+            }
+            guard let input = try? FileHandle(forReadingFrom: localURL)
+            else { throw TransferError.localFileError("cannot read \(localURL.path)") }
             defer { try? input.close() }
             let total = (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? NSNumber)?.uint64Value
             if offset > 0 {
@@ -361,14 +444,19 @@ public actor FTPTransfer: RemoteFileSystem {
             if machineListings {
                 let reply = try await command("MLST " + path)
                 guard reply.code == 250 else { return nil }
-                let line = reply.text.split(separator: "\n").map(String.init).first { $0.hasPrefix(" ") || $0.contains("=") && $0.contains(";") }
+                let line = reply.text.split(separator: "\n").map(String.init)
+                    .first { $0.hasPrefix(" ") || $0.contains("=") && $0.contains(";") }
                 guard var entry = line.flatMap(Self.machineEntry) else { return nil }
                 entry.name = (path as NSString).lastPathComponent
                 return entry
             }
             let size = try await command("SIZE " + path)
             if size.code == 213 {
-                return RemoteEntry(name: (path as NSString).lastPathComponent, size: UInt64(size.text.trimmingCharacters(in: .whitespaces)), isDirectory: false)
+                return RemoteEntry(
+                    name: (path as NSString).lastPathComponent,
+                    size: UInt64(size.text.trimmingCharacters(in: .whitespaces)),
+                    isDirectory: false
+                )
             }
             let current = try await resolveLocked(".")
             guard try await command("CWD " + path).code == 250 else { return nil }
@@ -377,30 +465,56 @@ public actor FTPTransfer: RemoteFileSystem {
         }
     }
 
-    public func resolve(_ path: String) async throws -> String { try await exclusive { try await resolveLocked(path) } }
+    public func resolve(_ path: String) async throws -> String {
+        try await exclusive { try await resolveLocked(path) }
+    }
 
     private func resolveLocked(_ path: String) async throws -> String {
-        if !(path.isEmpty || path == "." || path == "~") { try expect(try await command("CWD " + path), 250) }
+        if !(path.isEmpty || path == "." || path == "~") {
+            try expect(try await command("CWD " + path), 250)
+        }
         let reply = try await command("PWD")
         try expect(reply, 257)
         // 257 "/the/path" is current; quotes inside the path are doubled.
-        guard let open = reply.text.firstIndex(of: "\"") else { throw FTPError.protocolError("The server did not say which folder is current.") }
+        guard let open = reply.text.firstIndex(of: "\"")
+        else { throw FTPError.protocolError("The server did not say which folder is current.") }
         var result = "", index = reply.text.index(after: open)
         while index < reply.text.endIndex {
             let character = reply.text[index]
             if character == "\"" {
                 let next = reply.text.index(after: index)
-                if next < reply.text.endIndex, reply.text[next] == "\"" { result.append("\""); index = reply.text.index(after: next); continue }
+                if next < reply.text.endIndex, reply.text[next] == "\"" {
+                    result.append("\"")
+                    index = reply.text.index(after: next)
+                    continue
+                }
                 break
             }
-            result.append(character); index = reply.text.index(after: index)
+            result.append(character)
+            index = reply.text.index(after: index)
         }
         return result
     }
 
-    public func makeDirectory(_ path: String) async throws { try await exclusive { try expect(try await command("MKD " + path), 257, 250) } }
-    public func removeFile(_ path: String) async throws { try await exclusive { try expect(try await command("DELE " + path), 250) } }
-    public func removeDirectory(_ path: String) async throws { try await exclusive { try expect(try await command("RMD " + path), 250) } }
+    public func makeDirectory(_ path: String) async throws {
+        try await exclusive { try expect(
+            try await command("MKD " + path),
+            257,
+            250
+        ) }
+    }
+
+    public func removeFile(_ path: String) async throws {
+        try await exclusive { try expect(try await command("DELE " + path), 250) }
+    }
+
+    public func removeDirectory(_ path: String) async throws {
+        try await exclusive { try expect(
+            try await command("RMD " + path),
+            250
+        ) }
+    }
+
     public func rename(from: String, to: String) async throws {
         try await exclusive {
             try expect(try await command("RNFR " + from), 350)
@@ -412,8 +526,13 @@ public actor FTPTransfer: RemoteFileSystem {
         try await exclusive { try expect(try await command("SITE CHMOD \(octalMode(mode)) " + path), 200) }
     }
 
-    public func canResume() -> Bool { restarts }
-    public nonisolated var isOpen: Bool { control.isActive }
+    public func canResume() -> Bool {
+        restarts
+    }
+
+    public nonisolated var isOpen: Bool {
+        control.isActive
+    }
 
     public func close() async throws {
         _ = try? await withTimeout(3) { try await self.command("QUIT") }
@@ -422,7 +541,10 @@ public actor FTPTransfer: RemoteFileSystem {
 
     // MARK: TLS
 
-    private static func bootstrap(_ timeoutSeconds: Int64, _ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) -> ClientBootstrap {
+    private static func bootstrap(
+        _ timeoutSeconds: Int64,
+        _ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>
+    ) -> ClientBootstrap {
         ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .connectTimeout(.seconds(timeoutSeconds))
             .channelOption(ChannelOptions.allowRemoteHalfClosure, value: false)
@@ -434,14 +556,21 @@ public actor FTPTransfer: RemoteFileSystem {
         configuration.minimumTLSVersion = .tlsv12
         // Pinning checks the exact certificate in the custom verifier, including for an IP
         // profile whose pinned certificate only names a DNS host.
-        if settings.trustedFingerprint != nil { configuration.certificateVerification = .noHostnameVerification }
-        if !settings.trustRoots.isEmpty { configuration.trustRoots = .certificates(settings.trustRoots) }
+        if settings.trustedFingerprint != nil {
+            configuration.certificateVerification = .noHostnameVerification
+        }
+        if !settings.trustRoots.isEmpty {
+            configuration.trustRoots = .certificates(settings.trustRoots)
+        }
         return try NIOSSLContext(configuration: configuration)
     }
 
     private static func clientHandler(_ context: NIOSSLContext, _ settings: FTPSettings) throws -> NIOSSLClientHandler {
         let name = settings.host.isIPAddress ? nil : settings.host
-        guard let pinned = settings.trustedFingerprint else { return try NIOSSLClientHandler(context: context, serverHostname: name) }
+        guard let pinned = settings.trustedFingerprint else { return try NIOSSLClientHandler(
+            context: context,
+            serverHostname: name
+        ) }
         return try NIOSSLClientHandler(context: context, serverHostname: name) { certificates, promise in
             let matches = certificates.first.flatMap { try? fingerprint($0) } == pinned
             promise.succeed(matches ? NIOSSLVerificationResult.certificateVerified : NIOSSLVerificationResult.failed)
@@ -467,31 +596,47 @@ public actor FTPTransfer: RemoteFileSystem {
         guard let context = try? NIOSSLContext(configuration: TLSConfiguration.makeClientConfiguration()) else { return nil }
         let replies = ByteQueue()
         let handler: () throws -> NIOSSLClientHandler = {
-            try NIOSSLClientHandler(context: context, serverHostname: settings.host.isIPAddress ? nil : settings.host) { certificates, promise in
+            try NIOSSLClientHandler(
+                context: context,
+                serverHostname: settings.host.isIPAddress ? nil : settings.host
+            ) { certificates, promise in
                 captured.value = certificates.first.flatMap { try? fingerprint($0) }
                 promise.succeed(NIOSSLVerificationResult.failed)
             }
         }
-        guard let channel = try? await bootstrap(timeoutSeconds, { channel in
-            var handlers: [ChannelHandler] = []
-            if settings.security == .implicitTLS { do { handlers.append(try handler()) } catch { return channel.eventLoop.makeFailedFuture(error) } }
-            handlers.append(QueueFeeder(queue: replies, data: false))
-            return channel.pipeline.addHandlers(handlers)
-        }).connect(host: settings.host, port: settings.port).get() else { return nil }
+        guard
+            let channel = try? await bootstrap(timeoutSeconds, { channel in
+                var handlers: [ChannelHandler] = []
+                if
+                    settings
+                        .security ==
+                        .implicitTLS
+                {
+                    do { handlers.append(try handler()) } catch { return channel.eventLoop.makeFailedFuture(error) }
+                }
+                handlers.append(QueueFeeder(queue: replies, data: false))
+                return channel.pipeline.addHandlers(handlers)
+            }).connect(host: settings.host, port: settings.port).get()
+        else { return nil }
         defer { channel.close(promise: nil) }
         if settings.security == .explicitTLS {
             _ = try? await replies.readLine()
             _ = try? await channel.writeAndFlush(channel.allocator.buffer(string: "AUTH TLS\r\n")).get()
             guard let line = try? await replies.readLine(), line.hasPrefix("234") else { return nil }
-            _ = try? await channel.eventLoop.submit { try channel.pipeline.syncOperations.addHandler(handler(), position: .first) }.get()
+            _ = try? await channel.eventLoop
+                .submit { try channel.pipeline.syncOperations.addHandler(handler(), position: .first) }.get()
         }
         for _ in 0..<100 where captured.value == nil { try? await Task.sleep(nanoseconds: 20_000_000) }
         return captured.value
     }
 
     private static func isCertificateFailure(_ error: Error) -> Bool {
-        if let ssl = error as? NIOSSLError, case .handshakeFailed = ssl { return true }
-        if let ssl = error as? BoringSSLError, case .sslError = ssl { return true }
+        if let ssl = error as? NIOSSLError, case .handshakeFailed = ssl {
+            return true
+        }
+        if let ssl = error as? BoringSSLError, case .sslError = ssl {
+            return true
+        }
         return String(describing: error).contains("CERTIFICATE_VERIFY_FAILED")
     }
 
@@ -501,9 +646,13 @@ public actor FTPTransfer: RemoteFileSystem {
 
     private static func wrap(_ error: Error) -> Error {
         switch error {
-        case is TransferError, is FTPError, is CancellationError: return error
+        case is TransferError,
+             is FTPError,
+             is CancellationError: return error
         default:
-            if isCertificateFailure(error) { return FTPError.protocolError("The TLS connection failed: \(describe(error))") }
+            if isCertificateFailure(error) {
+                return FTPError.protocolError("The TLS connection failed: \(describe(error))")
+            }
             return TransferError.remoteError(describe(error))
         }
     }
@@ -527,24 +676,41 @@ private final class QueueFeeder: ChannelInboundHandler, @unchecked Sendable {
     /// Set on an encrypted data connection; done once its TLS handshake has finished or failed.
     let handshake: HandshakeSignal?
 
-    init(queue: ByteQueue, data: Bool, handshake: HandshakeSignal? = nil) { self.queue = queue; self.data = data; self.handshake = handshake }
+    init(queue: ByteQueue, data: Bool, handshake: HandshakeSignal? = nil) {
+        self.queue = queue
+        self.data = data
+        self.handshake = handshake
+    }
 
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) { queue.push(Array(unwrapInboundIn(data).readableBytesView)) }
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        queue.push(Array(unwrapInboundIn(data).readableBytesView))
+    }
+
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if let tls = event as? TLSUserEvent {
-            if case .handshakeCompleted = tls { handshake?.finish(nil) }
-            if data, tls == .shutdownCompleted { queue.finish() }
+            if case .handshakeCompleted = tls {
+                handshake?.finish(nil)
+            }
+            if data, tls == .shutdownCompleted {
+                queue.finish()
+            }
         }
         context.fireUserInboundEventTriggered(event)
     }
+
     func channelInactive(context: ChannelHandlerContext) {
         handshake?.finish(FTPError.protocolError("The server closed the data connection before encrypting it."))
-        queue.finish(); context.fireChannelInactive()
+        queue.finish()
+        context.fireChannelInactive()
     }
+
     func errorCaught(context: ChannelHandlerContext, error: Error) {
-        if data, let ssl = error as? NIOSSLError, ssl == .uncleanShutdown { return }
+        if data, let ssl = error as? NIOSSLError, ssl == .uncleanShutdown {
+            return
+        }
         handshake?.finish(error)
-        queue.finish(error); context.close(promise: nil)
+        queue.finish(error)
+        context.close(promise: nil)
     }
 }
 
@@ -556,10 +722,13 @@ private final class HandshakeSignal: @unchecked Sendable {
 
     func finish(_ error: Error?) {
         lock.lock()
-        guard outcome == nil else { lock.unlock(); return }
+        guard outcome == nil else { lock.unlock()
+            return
+        }
         let result: Result<Void, Error> = error.map { .failure($0) } ?? .success(())
         outcome = result
-        let waiting = waiters; waiters = []
+        let waiting = waiters
+        waiters = []
         lock.unlock()
         waiting.forEach { $0.resume(with: result) }
     }
@@ -567,7 +736,11 @@ private final class HandshakeSignal: @unchecked Sendable {
     func wait() async throws {
         try await withCheckedThrowingContinuation { continuation in
             lock.lock()
-            if let outcome { lock.unlock(); continuation.resume(with: outcome); return }
+            if let outcome {
+                lock.unlock()
+                continuation.resume(with: outcome)
+                return
+            }
             waiters.append(continuation)
             lock.unlock()
         }

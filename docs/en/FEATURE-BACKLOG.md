@@ -45,7 +45,7 @@ Baseline reviewed on November 20, 2026. The backlog covers documented product fe
 - [x] Choose the terminal font and size, zoom with ⌘+ and ⌘− and reset with ⌘0, pick a block, underline, or bar cursor that can blink (programs can change it with DECSCUSR), and lower the background's opacity over a blurred desktop.
 - [x] Choose a session's encoding (UTF-8, Big5, GB18030, Shift JIS, EUC-JP, EUC-KR, ISO Latin 1), set the scrollback length, compose with input methods over the cursor, and report mouse clicks, drags, motion, the wheel (X10 and SGR), and focus to programs. Option-drag still selects text.
 - [x] Rewrap the main screen and scrollback when the width changes, keeping the cursor and shell integration marks with their text.
-- [ ] Expand automated compatibility checks with tmux, Vim, and full-screen console apps. Manual Vim/tmux and current Zhuyin workflows passed on November 30; this item tracks repeatable automation.
+- [x] Automated compatibility checks run Vim and tmux on a real pseudo-terminal (`ProgramCompatibilityTests`): alternate screen, scrolling, line edits, wide characters, resizing, tmux status line, splits and detaching. Manual Vim/tmux and current Zhuyin workflows passed on November 30.
 - [x] Double-click a word or triple-click a line to select it. Search the terminal and its scrollback with ⌘F, as text or a regular expression, with or without case, with every match highlighted and ⌘G and ⇧⌘G to step through them.
 - [x] Preview and edit a multiline paste before it is sent, and let programs write the clipboard with OSC 52 when the user turns it on. Clipboard reads are never answered.
 - [x] Copy on select, middle-click paste, word characters for double-click, and trimming or joining pasted lines. Copy joins lines the terminal wrapped. **Terminal › Paste from history** lists recent copied and pasted text, without text that holds a recognized secret.
@@ -149,6 +149,7 @@ These items come from a November 20, 2026 brainstorm. They cover macOS-native, m
 ### Quality and distribution
 
 - [ ] Add GitHub Actions CI on a macOS runner for build and Swift tests. Run AppKit interaction tests in a separate job that has an active window session.
-- [ ] Add automated terminal compatibility tests based on vttest, and fuzz the escape-sequence parser.
+- [x] Fuzz the escape-sequence parser with seeded random output (`ParserFuzzTests`).
+- [x] Add automated terminal compatibility tests based on vttest (`VTTestTests`).
 - [x] Add Sparkle updates: **Gloamux › Check for Updates** and a daily check, using a feed carrying the DMG's EdDSA signature, uploaded with each GitHub release.
 - [ ] Sign releases with Developer ID, notarize them, and publish a Homebrew cask.

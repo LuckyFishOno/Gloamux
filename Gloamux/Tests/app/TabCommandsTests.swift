@@ -1,10 +1,11 @@
-import AppKit
-import XCTest
-import Terminal
 @testable import App
+import AppKit
+import Terminal
+import XCTest
 
 /// Tab numbering and moving with split groups, closing checks, Option as Meta, and saving output.
-@MainActor final class TabCommandsTests: XCTestCase {
+@MainActor
+final class TabCommandsTests: XCTestCase {
     private func model() throws -> WorkspaceModel {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tabs-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -29,7 +30,9 @@ import Terminal
     func testMovingToAWindowAndBackKeepsTheSession() async throws {
         _ = NSApplication.shared
         let model = try model()
-        let tab = model.addTab(); tab.title = "server"; tab.connected = true
+        let tab = model.addTab()
+        tab.title = "server"
+        tab.connected = true
         model.moveTabToWindow(tab)
         XCTAssertFalse(model.tabs.contains { $0.id == tab.id })
         XCTAssertNotNil(model.sessionWindows[tab.id])
@@ -56,20 +59,27 @@ import Terminal
         let model = try model()
         let first = model.tabs[0]
         let second = model.addTab()
-        let left = model.addTab(); left.isLocal = true
-        let right = model.addTab(); right.isLocal = true
+        let left = model.addTab()
+        left.isLocal = true
+        let right = model.addTab()
+        right.isLocal = true
         model.selectTab(left.id)
         model.splitWorkspace(.sideBySide)
         XCTAssertNotNil(model.group(containing: right.id))
         XCTAssertEqual(model.stripTabIDs, [first.id, second.id, left.id])
 
-        model.selectTab(number: 2); XCTAssertEqual(model.selection, second.id)
-        model.selectTab(number: 9); XCTAssertEqual(model.selection, left.id, "⌘9 is the last tab")
-        model.selectTab(number: 7); XCTAssertEqual(model.selection, left.id, "a number past the end does nothing")
+        model.selectTab(number: 2)
+        XCTAssertEqual(model.selection, second.id)
+        model.selectTab(number: 9)
+        XCTAssertEqual(model.selection, left.id, "⌘9 is the last tab")
+        model.selectTab(number: 7)
+        XCTAssertEqual(model.selection, left.id, "a number past the end does nothing")
 
         model.selectTab(right.id)
-        model.selectAdjacentTab(1); XCTAssertEqual(model.selection, first.id, "next wraps past the split")
-        model.selectAdjacentTab(-1); XCTAssertEqual(model.selection, left.id)
+        model.selectAdjacentTab(1)
+        XCTAssertEqual(model.selection, first.id, "next wraps past the split")
+        model.selectAdjacentTab(-1)
+        XCTAssertEqual(model.selection, left.id)
 
         model.moveTab(second.id, by: 1)
         XCTAssertEqual(model.tabs.map(\.id), [first.id, left.id, right.id, second.id], "moves past the whole group")
@@ -88,7 +98,9 @@ import Terminal
         remote.connected = true
         XCTAssertTrue(model.closingInterrupts(remote))
 
-        let local = model.addTab(); local.isLocal = true; local.terminalReady = true
+        let local = model.addTab()
+        local.isLocal = true
+        local.terminalReady = true
         XCTAssertFalse(model.closingInterrupts(local), "no shell integration: an idle prompt is assumed")
         local.screen.feed("\u{1b}]133;A\u{07}$ \u{1b}]133;B\u{07}sleep 9\r\n\u{1b}]133;C\u{07}")
         XCTAssertTrue(model.closingInterrupts(local), "a command is running")
@@ -98,14 +110,19 @@ import Terminal
 
     func testOptionAsMetaSendsEscapeFirst() {
         XCTAssertEqual(TerminalKeyboard.metaBytes(keyCode: 11, characters: "b", control: false), [0x1B, 0x62])
-        XCTAssertEqual(TerminalKeyboard.metaBytes(keyCode: 51, characters: "\u{7f}", control: false), [0x1B, 0x7F], "Option-Delete deletes a word")
+        XCTAssertEqual(
+            TerminalKeyboard.metaBytes(keyCode: 51, characters: "\u{7f}", control: false),
+            [0x1B, 0x7F],
+            "Option-Delete deletes a word"
+        )
         XCTAssertNil(TerminalKeyboard.metaBytes(keyCode: 0, characters: "", control: false))
     }
 
     func testOutputTextDropsTrailingSpacesAndBlankLines() throws {
         let model = try model()
         let tab = model.tabs[0]
-        tab.screen = TerminalPreferences.newScreen(); tab.screen.resize(rows: 5, cols: 20)
+        tab.screen = TerminalPreferences.newScreen()
+        tab.screen.resize(rows: 5, cols: 20)
         tab.screen.feed("one   \r\ntwo\r\n")
         XCTAssertEqual(model.outputText(tab), "one\ntwo\n")
     }
@@ -119,7 +136,8 @@ import Terminal
         XCTAssertThrowsError(try model.importColors(file, tab: tab))
         let revision = tab.screenRevision
         model.resetTerminalColors(tab)
-        XCTAssertNil(tab.colorScheme); XCTAssertNil(tab.highlights)
+        XCTAssertNil(tab.colorScheme)
+        XCTAssertNil(tab.highlights)
         XCTAssertGreaterThan(tab.screenRevision, revision)
     }
 

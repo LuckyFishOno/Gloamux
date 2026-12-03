@@ -23,9 +23,13 @@ enum WebAddress {
         } else {
             full = (looksLocal(text) ? "http://" : "https://") + text
         }
-        guard let url = URL(string: full), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              let host = url.host(percentEncoded: false), !host.isEmpty, url.user == nil, url.password == nil else { return nil }
-        if let port = url.port, !(1...65535).contains(port) { return nil }
+        guard
+            let url = URL(string: full), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            let host = url.host(percentEncoded: false), !host.isEmpty, url.user == nil, url.password == nil
+        else { return nil }
+        if let port = url.port, !(1...65535).contains(port) {
+            return nil
+        }
         return url
     }
 
@@ -34,10 +38,16 @@ enum WebAddress {
     /// `file:`, `javascript:`), or an http address with a user name or password, opens nothing.
     static func destination(from text: String) -> URL? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= maxLength,
-              !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
-        if namesScheme(text) { return url(from: text) }
-        if !hasSpaceOrControl(text), !isBareWord(text), let url = url(from: text) { return url }
+        guard
+            !text.isEmpty, text.count <= maxLength,
+            !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+        else { return nil }
+        if namesScheme(text) {
+            return url(from: text)
+        }
+        if !hasSpaceOrControl(text), !isBareWord(text), let url = url(from: text) {
+            return url
+        }
         return search(text)
     }
 
@@ -59,13 +69,17 @@ enum WebAddress {
     static func display(_ url: URL) -> String {
         var value = url.absoluteString
         for prefix in ["https://", "http://"] where value.lowercased().hasPrefix(prefix) { value.removeFirst(prefix.count) }
-        if value.hasSuffix("/"), value.firstIndex(of: "/") == value.index(before: value.endIndex) { value.removeLast() }
+        if value.hasSuffix("/"), value.firstIndex(of: "/") == value.index(before: value.endIndex) {
+            value.removeLast()
+        }
         return value
     }
 
     private static func looksLocal(_ text: String) -> Bool {
         let authority = text.prefix { !"/?#".contains($0) }
-        if authority.hasPrefix("[") { return true }
+        if authority.hasPrefix("[") {
+            return true
+        }
         let host = authority.split(separator: ":", maxSplits: 1).first.map(String.init) ?? ""
         return host.lowercased() == "localhost" || IPv4Address(host) != nil || !host.contains(".")
     }
@@ -73,8 +87,12 @@ enum WebAddress {
     /// Text that starts with a scheme: `name://`, or a scheme that takes no slashes, such as `javascript:`.
     private static func namesScheme(_ text: String) -> Bool {
         let lower = text.lowercased()
-        if let range = lower.range(of: "://"),
-           lower[..<range.lowerBound].allSatisfy({ $0.isLetter || $0.isNumber || "+-.".contains($0) }) { return true }
+        if
+            let range = lower.range(of: "://"),
+            lower[..<range.lowerBound].allSatisfy({ $0.isLetter || $0.isNumber || "+-.".contains($0) })
+        {
+            return true
+        }
         return ["javascript:", "vbscript:", "file:", "data:", "about:", "blob:", "mailto:"].contains { lower.hasPrefix($0) }
     }
 
@@ -84,7 +102,8 @@ enum WebAddress {
     }
 
     private static func hasSpaceOrControl(_ text: String) -> Bool {
-        text.unicodeScalars.contains { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }
+        text.unicodeScalars
+            .contains { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }
     }
 }
 
@@ -95,10 +114,13 @@ final class GloamuxWebView: WKWebView {
 
 extension NSResponder {
     /// The web page this responder is in, if any.
-    @MainActor var enclosingWebPage: WebPageSession? {
+    @MainActor
+    var enclosingWebPage: WebPageSession? {
         var view = self as? NSView
         while let current = view {
-            if let web = current as? GloamuxWebView { return web.page }
+            if let web = current as? GloamuxWebView {
+                return web.page
+            }
             view = current.superview
         }
         return nil
@@ -133,7 +155,8 @@ enum WebDownloadState: Equatable {
 }
 
 /// Certificates the user trusted in the browser panel although macOS does not, by `host:port`, until Gloamux quits.
-@MainActor final class WebCertificates {
+@MainActor
+final class WebCertificates {
     static let limit = 64
     private(set) var fingerprints: [String: String] = [:]
 
@@ -145,12 +168,15 @@ enum WebDownloadState: Equatable {
         fingerprints[endpoint] = fingerprint
     }
 
-    func forget() { fingerprints = [:] }
+    func forget() {
+        fingerprints = [:]
+    }
 }
 
 /// The browser panel of a window: its pages, the one shown, and the website data they share, which stays in memory
 /// until Gloamux quits.
-@MainActor final class BrowserPanel: ObservableObject {
+@MainActor
+final class BrowserPanel: ObservableObject {
     /// More pages than anyone reads at once in a side panel; a new page past it closes the oldest.
     static let pageLimit = 20
 
@@ -164,23 +190,35 @@ enum WebDownloadState: Equatable {
         self.store = store
     }
 
-    var selected: WebPageSession? { pages.first { $0.id == selection } ?? pages.first }
+    var selected: WebPageSession? {
+        pages.first { $0.id == selection } ?? pages.first
+    }
 
     /// Opens a page after the one shown and shows it, with `url` when given.
-    @discardableResult func newPage(_ url: URL? = nil) -> WebPageSession {
+    @discardableResult
+    func newPage(_ url: URL? = nil) -> WebPageSession {
         let page = WebPageSession(store: store, certificates: certificates)
         let index = selected.flatMap { current in pages.firstIndex { $0 === current } }.map { $0 + 1 } ?? pages.endIndex
         pages.insert(page, at: index)
-        if pages.count > Self.pageLimit, let oldest = pages.first(where: { $0 !== page }) { close(oldest.id) }
+        if pages.count > Self.pageLimit, let oldest = pages.first(where: { $0 !== page }) {
+            close(oldest.id)
+        }
         selection = page.id
-        if let url { page.load(url) }
+        if let url {
+            page.load(url)
+        }
         return page
     }
 
     /// The page shown, or a new empty page when there is none.
-    @discardableResult func currentPage() -> WebPageSession { selected ?? newPage() }
+    @discardableResult
+    func currentPage() -> WebPageSession {
+        selected ?? newPage()
+    }
 
-    func page(_ id: UUID) -> WebPageSession? { pages.first { $0.id == id } }
+    func page(_ id: UUID) -> WebPageSession? {
+        pages.first { $0.id == id }
+    }
 
     func select(_ id: UUID) {
         guard page(id) != nil else { return }
@@ -215,7 +253,8 @@ enum WebDownloadState: Equatable {
 }
 
 /// One page of the browser panel: a WebKit view and its state.
-@MainActor final class WebPageSession: NSObject, ObservableObject, Identifiable {
+@MainActor
+final class WebPageSession: NSObject, ObservableObject, Identifiable {
     let id = UUID()
     @Published private(set) var title = ""
     @Published private(set) var url: URL?
@@ -250,7 +289,9 @@ enum WebDownloadState: Equatable {
 
     /// What the page's tab shows: its title, or its address until it has one.
     var tabTitle: String {
-        if !title.isEmpty { return title }
+        if !title.isEmpty {
+            return title
+        }
         return (url ?? pendingURL).map(WebAddress.display) ?? ""
     }
 
@@ -260,13 +301,15 @@ enum WebDownloadState: Equatable {
         certificate = nil
         if let view = webView {
             view.stopLoading()
-            view.navigationDelegate = nil; view.uiDelegate = nil
+            view.navigationDelegate = nil
+            view.uiDelegate = nil
             view.removeFromSuperview()
         }
         observations = []
         webView = nil
         viewGeneration += 1
-        loading = false; progress = 0
+        loading = false
+        progress = 0
     }
 
     /// Moves the page to other website data, opening its address again if it had one open.
@@ -275,7 +318,9 @@ enum WebDownloadState: Equatable {
         close()
         self.store = store
         error = nil
-        if let address { load(address) }
+        if let address {
+            load(address)
+        }
     }
 
     private func makeWebView() -> GloamuxWebView {
@@ -319,7 +364,10 @@ enum WebDownloadState: Equatable {
     /// What WebKit adds to its user agent: the Safari on this Mac, as Safari itself reports it.
     static let userAgentSuffix: String = {
         let info = NSDictionary(contentsOfFile: "/Applications/Safari.app/Contents/Info.plist")
-        let version = (info?["CFBundleShortVersionString"] as? String).flatMap { $0.allSatisfy { $0.isNumber || $0 == "." } ? $0 : nil } ?? "18.0"
+        let version = (info?["CFBundleShortVersionString"] as? String).flatMap { $0.allSatisfy { $0.isNumber || $0 == "." }
+            ? $0
+            : nil
+        } ?? "18.0"
         return "Version/\(version) Safari/605.1.15"
     }()
 
@@ -327,7 +375,8 @@ enum WebDownloadState: Equatable {
 
     /// Opens a typed address, or searches Google for text that is not one. Returns false when it names another
     /// scheme or carries a user name or password.
-    @discardableResult func go(_ text: String) -> Bool {
+    @discardableResult
+    func go(_ text: String) -> Bool {
         guard let url = WebAddress.destination(from: text) else {
             error = "Enter a web address, such as https://192.0.2.10."
             return false
@@ -337,19 +386,30 @@ enum WebDownloadState: Equatable {
     }
 
     func load(_ url: URL) {
-        error = nil; certificate = nil
+        error = nil
+        certificate = nil
         pendingURL = url
         (webView ?? makeWebView()).load(URLRequest(url: url))
     }
 
-    func goBack() { webView?.goBack() }
-    func goForward() { webView?.goForward() }
-    func stopLoading() { webView?.stopLoading() }
+    func goBack() {
+        webView?.goBack()
+    }
+
+    func goForward() {
+        webView?.goForward()
+    }
+
+    func stopLoading() {
+        webView?.stopLoading()
+    }
 
     func reload() {
         error = nil
         guard let webView, webView.url != nil else {
-            if let url = pendingURL { load(url) }
+            if let url = pendingURL {
+                load(url)
+            }
             return
         }
         webView.reload()
@@ -359,9 +419,14 @@ enum WebDownloadState: Equatable {
 
     /// One step bigger (1) or smaller (-1), or actual size (0).
     func zoom(_ step: Int) {
-        if step == 0 { setZoom(1); return }
+        if step == 0 {
+            setZoom(1)
+            return
+        }
         let next = step > 0 ? Self.zoomSteps.first { $0 > zoom + 0.001 } : Self.zoomSteps.last { $0 < zoom - 0.001 }
-        if let next { setZoom(next) }
+        if let next {
+            setZoom(next)
+        }
     }
 
     func setZoom(_ value: Double) {
@@ -381,7 +446,9 @@ enum WebDownloadState: Equatable {
         guard let prompt = certificate else { return }
         certificates.trust(prompt.fingerprint, for: prompt.endpoint)
         certificate = nil
-        if let url = prompt.url ?? pendingURL { load(url) }
+        if let url = prompt.url ?? pendingURL {
+            load(url)
+        }
     }
 
     /// Trusts the certificate on screen when it has this fingerprint, as `gloamux web trust` does.
@@ -411,9 +478,13 @@ enum WebDownloadState: Equatable {
     /// Answers the page's sign-in, or cancels it with nil.
     func answerSignIn(_ credentials: (user: String, password: String)?) {
         let reply = signInReply
-        signInReply = nil; signIn = nil
+        signInReply = nil
+        signIn = nil
         if let credentials {
-            reply?(.useCredential, URLCredential(user: credentials.user, password: credentials.password, persistence: .forSession))
+            reply?(
+                .useCredential,
+                URLCredential(user: credentials.user, password: credentials.password, persistence: .forSession)
+            )
         } else {
             reply?(.cancelAuthenticationChallenge, nil)
         }
@@ -421,7 +492,9 @@ enum WebDownloadState: Equatable {
 
     /// Hides the latest download once it has finished.
     func dismissDownload() {
-        if case .saving = download { return }
+        if case .saving = download {
+            return
+        }
         download = nil
     }
 
@@ -433,14 +506,22 @@ enum WebDownloadState: Equatable {
     }
 
     /// A file name the page suggested, made safe, in `folder`, with a number added when the name is taken.
-    nonisolated static func downloadDestination(_ suggested: String, in folder: URL, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> URL {
+    nonisolated static func downloadDestination(
+        _ suggested: String,
+        in folder: URL,
+        exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+    ) -> URL {
         var name = (suggested as NSString).lastPathComponent
             .replacingOccurrences(of: ":", with: "-")
             .unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.map(String.init).joined()
         while name.hasPrefix(".") { name.removeFirst() }
         name = name.trimmingCharacters(in: .whitespaces)
-        if name.isEmpty { name = "Download" }
-        if name.utf8.count > 200 { name = String(name.prefix(120)) }
+        if name.isEmpty {
+            name = "Download"
+        }
+        if name.utf8.count > 200 {
+            name = String(name.prefix(120))
+        }
         let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
         var candidate = folder.appendingPathComponent(name)
         var number = 2
@@ -453,15 +534,31 @@ enum WebDownloadState: Equatable {
 
     /// What `gloamux web status` prints.
     var status: [String: Any] {
-        var info: [String: Any] = ["id": id.uuidString, "loading": loading, "zoom": Int((zoom * 100).rounded()),
-                                   "canGoBack": canGoBack, "canGoForward": canGoForward, "title": title]
-        if let url = url ?? pendingURL { info["url"] = url.absoluteString }
-        if let error { info["error"] = error }
-        if let certificate {
-            info["certificate"] = ["endpoint": certificate.endpoint, "sha256": certificate.fingerprint,
-                                   "reason": certificate.reason, "changed": certificate.changed]
+        var info: [String: Any] = [
+            "id": id.uuidString,
+            "loading": loading,
+            "zoom": Int((zoom * 100).rounded()),
+            "canGoBack": canGoBack,
+            "canGoForward": canGoForward,
+            "title": title,
+        ]
+        if let url = url ?? pendingURL {
+            info["url"] = url.absoluteString
         }
-        if let signIn { info["signIn"] = signIn.host }
+        if let error {
+            info["error"] = error
+        }
+        if let certificate {
+            info["certificate"] = [
+                "endpoint": certificate.endpoint,
+                "sha256": certificate.fingerprint,
+                "reason": certificate.reason,
+                "changed": certificate.changed,
+            ]
+        }
+        if let signIn {
+            info["signIn"] = signIn.host
+        }
         switch download {
         case .saving(let name): info["download"] = ["state": "saving", "name": name]
         case .saved(let url): info["download"] = ["state": "saved", "path": url.path]
@@ -475,25 +572,47 @@ enum WebDownloadState: Equatable {
 // MARK: - WebKit delegates
 
 extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        if action.shouldPerformDownload { decisionHandler(.download); return }
-        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { decisionHandler(.cancel); return }
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+    ) {
+        if action.shouldPerformDownload {
+            decisionHandler(.download)
+            return
+        }
+        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { decisionHandler(.cancel)
+            return
+        }
         switch scheme {
-        case "http", "https", "about", "data", "blob":
-            if action.targetFrame?.isMainFrame == true { pendingURL = url }
+        case "http",
+             "https",
+             "about",
+             "data",
+             "blob":
+            if action.targetFrame?.isMainFrame == true {
+                pendingURL = url
+            }
             decisionHandler(.allow)
         default:
             // mailto:, tel:, and other apps' links go to the app that opens them, when the user clicked them.
-            if action.navigationType == .linkActivated, scheme != "file", scheme != "javascript" { NSWorkspace.shared.open(url) }
+            if action.navigationType == .linkActivated, scheme != "file", scheme != "javascript" {
+                NSWorkspace.shared.open(url)
+            }
             decisionHandler(.cancel)
         }
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
-                 decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor response: WKNavigationResponse,
+        decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
+    ) {
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-        if response.isForMainFrame, disposition.lowercased().hasPrefix("attachment") { decisionHandler(.download); return }
+        if response.isForMainFrame, disposition.lowercased().hasPrefix("attachment") {
+            decisionHandler(.download)
+            return
+        }
         decisionHandler(response.canShowMIMEType ? .allow : .download)
     }
 
@@ -519,9 +638,13 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
 
     private func failed(_ error: Error) {
         let error = error as NSError
-        if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
+        if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled {
+            return
+        }
         // A page that became a download, or a navigation another one replaced.
-        if error.domain == "WebKitErrorDomain", [102, 204].contains(error.code) { return }
+        if error.domain == "WebKitErrorDomain", [102, 204].contains(error.code) {
+            return
+        }
         guard certificate == nil, signIn == nil else { return }
         self.error = error.localizedDescription
     }
@@ -536,27 +659,52 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
         webView.reload()
     }
 
-    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
-                 completionHandler: @escaping @MainActor (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @MainActor (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
         let space = challenge.protectionSpace
         switch space.authenticationMethod {
         case NSURLAuthenticationMethodServerTrust:
-            guard let trust = space.serverTrust else { completionHandler(.performDefaultHandling, nil); return }
+            guard let trust = space.serverTrust else { completionHandler(.performDefaultHandling, nil)
+                return
+            }
             var failure: CFError?
-            if SecTrustEvaluateWithError(trust, &failure) { completionHandler(.performDefaultHandling, nil); return }
-            guard let fingerprint = Self.fingerprint(trust) else { completionHandler(.cancelAuthenticationChallenge, nil); return }
+            if SecTrustEvaluateWithError(trust, &failure) {
+                completionHandler(.performDefaultHandling, nil)
+                return
+            }
+            guard let fingerprint = Self.fingerprint(trust) else { completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
             let endpoint = WebAddress.endpoint(host: space.host, port: space.port)
             let trusted = certificates.fingerprints[endpoint]
-            if trusted == fingerprint { completionHandler(.useCredential, URLCredential(trust: trust)); return }
+            if trusted == fingerprint {
+                completionHandler(.useCredential, URLCredential(trust: trust))
+                return
+            }
             let reason = (failure as Error?)?.localizedDescription ?? ""
-            certificate = WebCertificatePrompt(endpoint: endpoint, fingerprint: fingerprint, reason: reason, changed: trusted != nil,
-                                               url: pendingURL)
+            certificate = WebCertificatePrompt(
+                endpoint: endpoint,
+                fingerprint: fingerprint,
+                reason: reason,
+                changed: trusted != nil,
+                url: pendingURL
+            )
             completionHandler(.cancelAuthenticationChallenge, nil)
-        case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest, NSURLAuthenticationMethodNTLM:
+        case NSURLAuthenticationMethodHTTPBasic,
+             NSURLAuthenticationMethodHTTPDigest,
+             NSURLAuthenticationMethodNTLM:
             answerSignIn(nil)
-            let unencrypted = space.protocol?.lowercased() != "https" && space.authenticationMethod == NSURLAuthenticationMethodHTTPBasic
-            signIn = WebSignInPrompt(host: space.host, realm: space.realm, failed: challenge.previousFailureCount > 0,
-                                     unencrypted: unencrypted)
+            let unencrypted = space.protocol?.lowercased() != "https" && space
+                .authenticationMethod == NSURLAuthenticationMethodHTTPBasic
+            signIn = WebSignInPrompt(
+                host: space.host,
+                realm: space.realm,
+                failed: challenge.previousFailureCount > 0,
+                unencrypted: unencrypted
+            )
             signInReply = completionHandler
         default:
             completionHandler(.performDefaultHandling, nil)
@@ -565,32 +713,58 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
 
     // MARK: Windows and dialogs
 
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
-                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
         // A link meant for a new window opens here.
-        if action.targetFrame == nil { webView.load(action.request) }
+        if action.targetFrame == nil {
+            webView.load(action.request)
+        }
         return nil
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping @MainActor () -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor () -> Void
+    ) {
         Self.ask(webView, from: frame, message: message, buttons: ["OK"]) { _, _ in completionHandler() }
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping @MainActor (Bool) -> Void) {
-        Self.ask(webView, from: frame, message: message, buttons: ["OK", "Cancel"]) { response, _ in completionHandler(response == .alertFirstButtonReturn) }
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor (Bool) -> Void
+    ) {
+        Self
+            .ask(webView, from: frame, message: message, buttons: ["OK", "Cancel"]) { response, _ in
+                completionHandler(response == .alertFirstButtonReturn)
+            }
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptTextInputPanelWithPrompt prompt: String,
+        defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor (String?) -> Void
+    ) {
         Self.ask(webView, from: frame, message: prompt, buttons: ["OK", "Cancel"], text: defaultText ?? "") { response, text in
             completionHandler(response == .alertFirstButtonReturn ? text : nil)
         }
     }
 
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,
-                 completionHandler: @escaping @MainActor ([URL]?) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor ([URL]?) -> Void
+    ) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = parameters.allowsDirectories
@@ -605,8 +779,14 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
     }
 
     /// A page's alert, confirmation, or question, as a sheet on its window.
-    private static func ask(_ webView: WKWebView, from frame: WKFrameInfo, message: String, buttons: [String], text: String? = nil,
-                            reply: @escaping @MainActor (NSApplication.ModalResponse, String) -> Void) {
+    private static func ask(
+        _ webView: WKWebView,
+        from frame: WKFrameInfo,
+        message: String,
+        buttons: [String],
+        text: String? = nil,
+        reply: @escaping @MainActor (NSApplication.ModalResponse, String) -> Void
+    ) {
         let alert = NSAlert()
         let host = frame.securityOrigin.host
         alert.messageText = host.isEmpty ? T("This page says") : String(format: T("%@ says"), host)
@@ -622,7 +802,9 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
             alert.beginSheetModal(for: window) { response in
                 MainActor.assumeIsolated { reply(response, field?.stringValue ?? "") }
             }
-            if let field { alert.window.makeFirstResponder(field) }
+            if let field {
+                alert.window.makeFirstResponder(field)
+            }
         } else {
             reply(alert.runModal(), field?.stringValue ?? "")
         }
@@ -630,8 +812,12 @@ extension WebPageSession: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
 
     // MARK: Downloads
 
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
-                  completionHandler: @escaping @MainActor (URL?) -> Void) {
+    func download(
+        _ download: WKDownload,
+        decideDestinationUsing response: URLResponse,
+        suggestedFilename: String,
+        completionHandler: @escaping @MainActor (URL?) -> Void
+    ) {
         let destination = Self.downloadDestination(suggestedFilename, in: Self.downloadsFolder)
         downloadTargets[ObjectIdentifier(download)] = destination
         self.download = .saving(destination.lastPathComponent)

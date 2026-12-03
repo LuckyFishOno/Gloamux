@@ -1,10 +1,11 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// An automatic reconnect belongs to its tab's connection: disconnecting or closing the tab while an attempt is under
 /// way ends it for good, and nothing reconnects afterward.
-@MainActor final class ReconnectOwnershipTests: XCTestCase {
+@MainActor
+final class ReconnectOwnershipTests: XCTestCase {
     private var delays = WorkspaceModel.reconnectDelays
 
     override func tearDown() {
@@ -20,7 +21,11 @@ import AppKit
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let model = try WorkspaceModel(storage: root)
         let settings = SavedConnection(host: "127.0.0.1", port: port, username: "tester")
-        let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(name: "Loopback", parent: nil, connection: settings)))
+        let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(
+            name: "Loopback",
+            parent: nil,
+            connection: settings
+        )))
         let tab = model.tabs[0]
         model.configureSaved(tab, item, settings)
         await model.vault.rememberWorking(id: tab.credentialID, secret: "secret", generation: await model.vault.sessionGeneration)
@@ -34,7 +39,9 @@ import AppKit
     }
 
     /// Waits long enough for another attempt to start if one was scheduled.
-    private func settle() async throws { try await Task.sleep(nanoseconds: 400_000_000) }
+    private func settle() async throws {
+        try await Task.sleep(nanoseconds: 400_000_000)
+    }
 
     func testDisconnectingDuringAReconnectStopsReconnecting() async throws {
         try await OpenSSHFixture.withServer { port, _ in
@@ -74,7 +81,11 @@ import AppKit
             self.addTeardownBlock { try? FileManager.default.removeItem(at: root) }
             let model = try WorkspaceModel(storage: root)
             let settings = SavedConnection(host: "127.0.0.1", port: port, username: "tester")
-            let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(name: "Loopback", parent: nil, connection: settings)))
+            let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(
+                name: "Loopback",
+                parent: nil,
+                connection: settings
+            )))
             let tab = model.addTab()
             model.configureSaved(tab, item, settings)
             tab.password = "secret"
@@ -118,14 +129,19 @@ import AppKit
 }
 
 /// The connection state of a tab: one value instead of separate connected and lost flags.
-@MainActor final class ConnectionStateTests: XCTestCase {
+@MainActor
+final class ConnectionStateTests: XCTestCase {
     func testATabMovesBetweenLegalStatesOnly() async throws {
         try await OpenSSHFixture.withServer { port, _ in
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-state-\(UUID())")
             self.addTeardownBlock { try? FileManager.default.removeItem(at: root) }
             let model = try WorkspaceModel(storage: root)
             let settings = SavedConnection(host: "127.0.0.1", port: port, username: "tester")
-            let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(name: "Loopback", parent: nil, connection: settings)))
+            let item = try XCTUnwrap(model.sessionTree.node(try model.sessionTree.add(
+                name: "Loopback",
+                parent: nil,
+                connection: settings
+            )))
             let tab = model.tabs[0]
             model.configureSaved(tab, item, settings)
             XCTAssertEqual(tab.connectionState, .disconnected)
@@ -135,7 +151,8 @@ import AppKit
             model.answerHostKey(tab, approve: true)
             await connecting.value
             XCTAssertEqual(tab.connectionState, .connected, tab.error ?? "")
-            XCTAssertTrue(tab.connected); XCTAssertFalse(tab.transportLost)
+            XCTAssertTrue(tab.connected)
+            XCTAssertFalse(tab.transportLost)
 
             // The server goes away: the tab is lost, never connected and lost at once.
             var seen: [ConnectionState] = []

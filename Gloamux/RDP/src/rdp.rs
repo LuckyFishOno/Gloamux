@@ -1,10 +1,14 @@
-use crate::{CERTIFICATE, CONNECTED, Input, Login, Lost, checked_pixels, clip, clipboard, frame, send};
+use crate::{
+    CERTIFICATE, CONNECTED, Input, Login, Lost, checked_pixels, clip, clipboard, frame, send,
+};
 use anyhow::{Context, Result, bail, ensure};
 use ironrdp_blocking::Framed;
-use ironrdp_connector::sspi::{self, generator::NetworkRequest, network_client::NetworkClient};
-use ironrdp_connector::connection_activation::{ConnectionActivationFactory, ConnectionActivationState};
 use ironrdp_cliprdr::CliprdrClient;
 use ironrdp_cliprdr::pdu::ClipboardFormatId;
+use ironrdp_connector::connection_activation::{
+    ConnectionActivationFactory, ConnectionActivationState,
+};
+use ironrdp_connector::sspi::{self, generator::NetworkRequest, network_client::NetworkClient};
 use ironrdp_connector::{self as connector, Credentials, DesktopSize, Sequence};
 use ironrdp_core::WriteBuf;
 use ironrdp_displaycontrol::client::DisplayControlClient;
@@ -47,7 +51,8 @@ pub fn run(
     let pin = login.fingerprint.clone();
     let scale = (login.scale > 100).then_some(login.scale);
     // Display Control lets the desktop follow the size of the view after sign-in.
-    let channels = DrdynvcClient::new().with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
+    let channels =
+        DrdynvcClient::new().with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
     // CLIPRDR shares clipboard text with the Mac.
     let (clipboard_channel, clipboard_events) = clip::client();
     let mut connector = connector::ClientConnector::new(settings(login), address)
@@ -182,7 +187,13 @@ pub fn run(
                         ActiveStageOutput::DeactivateAll => {
                             // The server changes the desktop, after a resize for one: sign the session in again
                             // at the new size, keeping the connection.
-                            let size = reactivate(&mut transport, &activation, &mut stage, io_channel_id, user_channel_id)?;
+                            let size = reactivate(
+                                &mut transport,
+                                &activation,
+                                &mut stage,
+                                io_channel_id,
+                                user_channel_id,
+                            )?;
                             checked_pixels(size.width, size.height)?;
                             image = DecodedImage::new(PixelFormat::RgbA32, size.width, size.height);
                             updated = false;
@@ -191,7 +202,13 @@ pub fn run(
                         _ => {}
                     }
                 }
-                answer_clipboard(&mut stage, &mut transport, &clipboard_events, local_text.as_deref(), output)?;
+                answer_clipboard(
+                    &mut stage,
+                    &mut transport,
+                    &clipboard_events,
+                    local_text.as_deref(),
+                    output,
+                )?;
             }
             Err(ref error)
                 if matches!(
@@ -199,7 +216,9 @@ pub fn run(
                     io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
                 ) => {}
             // The server ends a session with a Terminate output first; a bare end of stream is a broken connection.
-            Err(ref error) if error.kind() == io::ErrorKind::UnexpectedEof => return Err(Lost.into()),
+            Err(ref error) if error.kind() == io::ErrorKind::UnexpectedEof => {
+                return Err(Lost.into());
+            }
             Err(error) => {
                 return Err(error)
                     .context("The RDP session stopped responding.")
@@ -250,7 +269,11 @@ fn answer_clipboard(
     };
     let mut messages = Vec::new();
     if noted.wants_formats {
-        messages.push(channel.initiate_copy(&clip::formats(local)).context("Cannot share the clipboard.")?);
+        messages.push(
+            channel
+                .initiate_copy(&clip::formats(local))
+                .context("Cannot share the clipboard.")?,
+        );
     }
     if noted.remote_text && channel.is_ready() {
         messages.push(
@@ -261,7 +284,11 @@ fn answer_clipboard(
     }
     for format in noted.requests {
         if channel.is_ready() {
-            messages.push(channel.submit_format_data(clip::answer(format, local)).context("Cannot share the clipboard.")?);
+            messages.push(
+                channel
+                    .submit_format_data(clip::answer(format, local))
+                    .context("Cannot share the clipboard.")?,
+            );
         }
     }
     for batch in messages {
@@ -326,8 +353,10 @@ fn reactivate(
                 match transport.read_by_hint(hint) {
                     Ok(pdu) => break pdu,
                     Err(ref error)
-                        if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock)
-                            && Instant::now() < deadline => {}
+                        if matches!(
+                            error.kind(),
+                            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                        ) && Instant::now() < deadline => {}
                     Err(error) => {
                         return Err(error)
                             .context("The RDP session stopped responding.")
@@ -412,11 +441,11 @@ fn connect_tls(
         .context("Cannot start RDP encryption.")?;
     let mut tls = rustls::StreamOwned::new(client, socket);
     if let Err(error) = tls.flush() {
-        if let Ok(candidate) = observed.lock() {
-            if let Some(value) = candidate.as_deref() {
-                send(output, CERTIFICATE, &[value.as_bytes()])?;
-                return Ok(None);
-            }
+        if let Ok(candidate) = observed.lock()
+            && let Some(value) = candidate.as_deref()
+        {
+            send(output, CERTIFICATE, &[value.as_bytes()])?;
+            return Ok(None);
         }
         return Err(error).context("Cannot verify the RDP server certificate.");
     }
@@ -488,7 +517,11 @@ fn settings(login: Login) -> connector::Config {
     } else {
         desktop_size(login.width, login.height)
     };
-    let scale = if login.scale > 100 { login.scale.min(500) } else { 0 };
+    let scale = if login.scale > 100 {
+        login.scale.min(500)
+    } else {
+        0
+    };
     let (connection_type, performance_flags) = quality(login.quality.as_deref());
     let (username, domain) = match login.username.split_once('\\') {
         Some((domain, username)) => (username.to_owned(), Some(domain.to_owned())),

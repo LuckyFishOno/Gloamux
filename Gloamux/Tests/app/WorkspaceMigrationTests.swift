@@ -1,7 +1,8 @@
-import XCTest
 @testable import App
+import XCTest
 
-@MainActor final class WorkspaceMigrationTests: XCTestCase {
+@MainActor
+final class WorkspaceMigrationTests: XCTestCase {
     func testPreviewThenImportPersistsNestedCatalogWithoutCredentialsOrUnsupportedRoutes() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-migration-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -18,8 +19,10 @@ import XCTest
         try write("Old.xsh", protocolName: "TELNET")
         try write("Invalid.xsh", port: "70000")
         try write("Private.xsh", options: "Proxy=Corporate\r\n")
-        try FileManager.default.createSymbolicLink(at: devices.appendingPathComponent("Linked.xsh"),
-                                                   withDestinationURL: devices.appendingPathComponent("Switch10.xsh"))
+        try FileManager.default.createSymbolicLink(
+            at: devices.appendingPathComponent("Linked.xsh"),
+            withDestinationURL: devices.appendingPathComponent("Switch10.xsh")
+        )
 
         let catalog = root.appendingPathComponent("sessions.json")
         let tree = try SessionTreeStore(url: catalog)
@@ -50,7 +53,10 @@ import XCTest
 
         let session = try XCTUnwrap(sessions.first)
         try reloaded.updateConnection(session.id, name: "Edited", connection: SavedConnection(
-            host: "replacement.test", username: "ops", proxyHost: "proxy.test", proxyPort: 1080,
+            host: "replacement.test",
+            username: "ops",
+            proxyHost: "proxy.test",
+            proxyPort: 1080,
             identityPath: "/tmp/user-chosen-ed25519"
         ))
         let edited = try XCTUnwrap(try SessionTreeStore(url: catalog).node(session.id))
@@ -67,8 +73,11 @@ import XCTest
             try FileManager.default.createDirectory(at: content.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
         // Xshell leaves UserName empty when it asks for the name on connecting.
-        try Data("[CONNECTION]\r\nHost=192.0.2.10\r\nPort=22\r\nProtocol=SSH\r\n[CONNECTION:AUTHENTICATION]\r\nUserName=\r\nPassword=\r\n".utf8)
-            .write(to: content.appendingPathComponent("Xshell/Lab/edge.xsh"))
+        try Data(
+            "[CONNECTION]\r\nHost=192.0.2.10\r\nPort=22\r\nProtocol=SSH\r\n[CONNECTION:AUTHENTICATION]\r\nUserName=\r\nPassword=\r\n"
+                .utf8
+        )
+        .write(to: content.appendingPathComponent("Xshell/Lab/edge.xsh"))
         try Data("[SessionInfo]\r\nHost=files.example\r\nUserName=ops\r\nProtocol=SFTP\r\n".utf8)
             .write(to: content.appendingPathComponent("Xftp/files.xfp"))
         try Data("[Names]\r\n".utf8).write(to: content.appendingPathComponent("xsl/ColorScheme Files/Dark.scs"))
@@ -77,7 +86,8 @@ import XCTest
         zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         zip.currentDirectoryURL = content
         zip.arguments = ["-qr", archive.path, "."]
-        try zip.run(); zip.waitUntilExit()
+        try zip.run()
+        zip.waitUntilExit()
         XCTAssertEqual(zip.terminationStatus, 0)
 
         let draft = try ProfileImport.scan(archive, localUser: "me")
@@ -99,7 +109,8 @@ import XCTest
         other.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         other.currentDirectoryURL = content
         other.arguments = ["-qr", empty.path, "xsl"]
-        try other.run(); other.waitUntilExit()
+        try other.run()
+        other.waitUntilExit()
         XCTAssertThrowsError(try ProfileImport.scan(empty)) { error in
             XCTAssertEqual(error.localizedDescription, "No Xshell sessions were found in this backup.")
         }
@@ -108,12 +119,27 @@ import XCTest
     }
 
     func testQuickConnectTargetsAndMalformedInput() {
-        XCTAssertEqual(SavedConnection.quickTarget("ssh ops@node.test:2201"),
-                       SavedConnection(host: "node.test", port: 2201, username: "ops"))
-        XCTAssertEqual(SavedConnection.quickTarget("ops@[2001:db8::1]"),
-                       SavedConnection(host: "2001:db8::1", username: "ops"))
-        for invalid in ["ops@", "ops@host:", "a@b@c", "ops@[]", "ops@host:hello", "ops@host:0", "ops@host:65536",
-                        "-x@host", "ops@host/dir", "ssh -p 22 ops@host", "ops@[::1]extra"] {
+        XCTAssertEqual(
+            SavedConnection.quickTarget("ssh ops@node.test:2201"),
+            SavedConnection(host: "node.test", port: 2201, username: "ops")
+        )
+        XCTAssertEqual(
+            SavedConnection.quickTarget("ops@[2001:db8::1]"),
+            SavedConnection(host: "2001:db8::1", username: "ops")
+        )
+        for invalid in [
+            "ops@",
+            "ops@host:",
+            "a@b@c",
+            "ops@[]",
+            "ops@host:hello",
+            "ops@host:0",
+            "ops@host:65536",
+            "-x@host",
+            "ops@host/dir",
+            "ssh -p 22 ops@host",
+            "ops@[::1]extra",
+        ] {
             XCTAssertNil(SavedConnection.quickTarget(invalid), invalid)
         }
     }

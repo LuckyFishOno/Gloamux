@@ -2,8 +2,8 @@ import Foundation
 import NIOCore
 import NIOPosix
 import NIOSSH
-import XCTest
 @testable import Ssh
+import XCTest
 
 final class X11ForwardingTests: XCTestCase {
     func testLaunchdSocketUsesMatchingLocalDisplayAuthority() throws {
@@ -16,8 +16,10 @@ final class X11ForwardingTests: XCTestCase {
         }
         XCTAssertEqual(actual, SSHX11Configuration.parseAuthority("test MIT-MAGIC-COOKIE-1 \(cookie)"))
         XCTAssertEqual(queries, [display, ":3"])
-        XCTAssertEqual(SSHX11Configuration.parseDisplay(display)?.0,
-                       .socket("/var/run/com.apple.launchd.test/org.xquartz:3"))
+        XCTAssertEqual(
+            SSHX11Configuration.parseDisplay(display)?.0,
+            .socket("/var/run/com.apple.launchd.test/org.xquartz:3")
+        )
         XCTAssertEqual(SSHX11Configuration.parseDisplay(display)?.1, 1)
     }
 
@@ -50,54 +52,61 @@ final class X11ForwardingTests: XCTestCase {
             }
             .bind(host: "127.0.0.1", port: 0).get()
         addTeardownBlock { try? await listener.close().get() }
-        let display = try SSHX11Configuration(endpoint: .tcp("127.0.0.1", try XCTUnwrap(listener.localAddress?.port)),
-                                               screen: 2, cookie: cookie)
-        try await OpenSSHFixture.withServer(interactive: true, onTransport: { data.record($0) }, onX11: { data.record($0) }) { port, _ in
-            let client = try await connect(port)
-            addTeardownBlock { try? await client.close() }
-            let transport = try XCTUnwrap(data.transport)
-            do {
-                _ = try await openX11(over: transport)
-                XCTFail("accepted X11 before a shell opted in")
-            } catch is NIOSSHError {}
+        let display = try SSHX11Configuration(
+            endpoint: .tcp("127.0.0.1", try XCTUnwrap(listener.localAddress?.port)),
+            screen: 2,
+            cookie: cookie
+        )
+        try await OpenSSHFixture
+            .withServer(interactive: true, onTransport: { data.record($0) }, onX11: { data.record($0) }) { port, _ in
+                let client = try await connect(port)
+                addTeardownBlock { try? await client.close() }
+                let transport = try XCTUnwrap(data.transport)
+                do {
+                    _ = try await openX11(over: transport)
+                    XCTFail("accepted X11 before a shell opted in")
+                } catch is NIOSSHError { }
 
-            let shell = try await client.openShell(x11: display, timeoutSeconds: 5)
-            let request = try XCTUnwrap(data.request)
-            XCTAssertEqual(request.authenticationProtocol, "MIT-MAGIC-COOKIE-1")
-            XCTAssertEqual(request.screenNumber, 2)
-            let substitute = try XCTUnwrap(SSHX11Configuration.parseAuthority("localhost \(request.authenticationProtocol) \(request.authenticationCookie)"))
-            XCTAssertNotEqual(substitute, cookie)
+                let shell = try await client.openShell(x11: display, timeoutSeconds: 5)
+                let request = try XCTUnwrap(data.request)
+                XCTAssertEqual(request.authenticationProtocol, "MIT-MAGIC-COOKIE-1")
+                XCTAssertEqual(request.screenNumber, 2)
+                let substitute = try XCTUnwrap(SSHX11Configuration
+                    .parseAuthority("localhost \(request.authenticationProtocol) \(request.authenticationCookie)"))
+                XCTAssertNotEqual(substitute, cookie)
 
-            let unauthorized = try await openX11(over: transport)
-            try await unauthorized.writeAndFlush(Self.setup(cookie: cookie, order: .big)).get()
-            try await awaitClose(unauthorized)
-            XCTAssertEqual(data.displayConnections, 0)
+                let unauthorized = try await openX11(over: transport)
+                try await unauthorized.writeAndFlush(Self.setup(cookie: cookie, order: .big)).get()
+                try await awaitClose(unauthorized)
+                XCTAssertEqual(data.displayConnections, 0)
 
-            let authorized = try await openX11(over: transport)
-            let received = authorized.eventLoop.makePromise(of: UInt8.self)
-            try await authorized.pipeline.addHandler(X11Response(promise: received)).get()
-            var packet = Self.setup(cookie: substitute, order: .little, extra: marker)
-            let fragment = try XCTUnwrap(packet.readSlice(length: 7))
-            try await authorized.writeAndFlush(fragment).get()
-            try await authorized.writeAndFlush(packet).get()
-            let reply = try await received.futureResult.get()
-            XCTAssertEqual(reply, 1)
-            XCTAssertEqual(data.displayConnections, 1)
-            await shell.close()
-            try await awaitClose(authorized)
-            do {
-                _ = try await openX11(over: transport)
-                XCTFail("accepted X11 after the shell was closed")
-            } catch is NIOSSHError {}
-        }
+                let authorized = try await openX11(over: transport)
+                let received = authorized.eventLoop.makePromise(of: UInt8.self)
+                try await authorized.pipeline.addHandler(X11Response(promise: received)).get()
+                var packet = Self.setup(cookie: substitute, order: .little, extra: marker)
+                let fragment = try XCTUnwrap(packet.readSlice(length: 7))
+                try await authorized.writeAndFlush(fragment).get()
+                try await authorized.writeAndFlush(packet).get()
+                let reply = try await received.futureResult.get()
+                XCTAssertEqual(reply, 1)
+                XCTAssertEqual(data.displayConnections, 1)
+                await shell.close()
+                try await awaitClose(authorized)
+                do {
+                    _ = try await openX11(over: transport)
+                    XCTFail("accepted X11 after the shell was closed")
+                } catch is NIOSSHError { }
+            }
     }
 
     func testRejectedX11DoesNotPoisonTheSSHConnection() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let client = try await connect(port)
             addTeardownBlock { try? await client.close() }
-            let display = try SSHX11Configuration(endpoint: .socket("/tmp/gloamux-test-unreachable"),
-                                                   cookie: Array(repeating: 0, count: 16))
+            let display = try SSHX11Configuration(
+                endpoint: .socket("/tmp/gloamux-test-unreachable"),
+                cookie: Array(repeating: 0, count: 16)
+            )
             do {
                 _ = try await client.openShell(x11: display, timeoutSeconds: 5)
                 XCTFail("X11 rejection should fail the opted-in shell")
@@ -110,8 +119,10 @@ final class X11ForwardingTests: XCTestCase {
     }
 
     func testDisplayParsingAndBothByteOrders() throws {
-        XCTAssertEqual(SSHX11Configuration.parseDisplay("/private/tmp/abc/org.xquartz:0.1")?.0,
-                       .socket("/private/tmp/abc/org.xquartz:0"))
+        XCTAssertEqual(
+            SSHX11Configuration.parseDisplay("/private/tmp/abc/org.xquartz:0.1")?.0,
+            .socket("/private/tmp/abc/org.xquartz:0")
+        )
         XCTAssertEqual(SSHX11Configuration.parseDisplay(":3")?.0, .socket("/tmp/.X11-unix/X3"))
         XCTAssertEqual(SSHX11Configuration.parseDisplay("localhost:4.2")?.1, 2)
         XCTAssertNil(SSHX11Configuration.parseDisplay("other.example:4"))
@@ -127,8 +138,11 @@ final class X11ForwardingTests: XCTestCase {
     }
 
     private func connect(_ port: Int) async throws -> SSHSession {
-        try await SSHSession.connect(settings: .init(host: "127.0.0.1", port: port, username: "tester"),
-                                     credential: .password("secret"), connectTimeoutSeconds: 5)
+        try await SSHSession.connect(
+            settings: .init(host: "127.0.0.1", port: port, username: "tester"),
+            credential: .password("secret"),
+            connectTimeoutSeconds: 5
+        )
     }
 
     private func openX11(over transport: Channel) async throws -> Channel {
@@ -176,12 +190,29 @@ private final class X11FixtureData: @unchecked Sendable {
     private var x11Request: SSHChannelRequestEvent.X11ForwardingRequest?
     private var connections = 0
 
-    var transport: Channel? { lock.withLock { channel } }
-    var request: SSHChannelRequestEvent.X11ForwardingRequest? { lock.withLock { x11Request } }
-    var displayConnections: Int { lock.withLock { connections } }
-    func record(_ channel: Channel) { lock.withLock { self.channel = channel } }
-    func record(_ request: SSHChannelRequestEvent.X11ForwardingRequest) { lock.withLock { x11Request = request } }
-    func recordDisplayConnection() { lock.withLock { connections += 1 } }
+    var transport: Channel? {
+        lock.withLock { channel }
+    }
+
+    var request: SSHChannelRequestEvent.X11ForwardingRequest? {
+        lock.withLock { x11Request }
+    }
+
+    var displayConnections: Int {
+        lock.withLock { connections }
+    }
+
+    func record(_ channel: Channel) {
+        lock.withLock { self.channel = channel }
+    }
+
+    func record(_ request: SSHChannelRequestEvent.X11ForwardingRequest) {
+        lock.withLock { x11Request = request }
+    }
+
+    func recordDisplayConnection() {
+        lock.withLock { connections += 1 }
+    }
 }
 
 private final class FakeDisplay: ChannelInboundHandler, @unchecked Sendable {
@@ -190,7 +221,9 @@ private final class FakeDisplay: ChannelInboundHandler, @unchecked Sendable {
     let expected: [UInt8]
     var buffer = ByteBuffer()
 
-    init(expected: [UInt8]) { self.expected = expected }
+    init(expected: [UInt8]) {
+        self.expected = expected
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         var bytes = unwrapInboundIn(data)
@@ -206,7 +239,9 @@ private final class X11Response: ChannelInboundHandler, @unchecked Sendable {
     let promise: EventLoopPromise<UInt8>
     var deadline: Scheduled<Void>?
 
-    init(promise: EventLoopPromise<UInt8>) { self.promise = promise }
+    init(promise: EventLoopPromise<UInt8>) {
+        self.promise = promise
+    }
 
     func handlerAdded(context: ChannelHandlerContext) {
         deadline = context.eventLoop.scheduleTask(in: .seconds(5)) { self.promise.fail(X11TestError.timeout) }

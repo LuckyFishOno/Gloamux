@@ -1,3 +1,5 @@
+import Foundation
+
 // The "network" feature. contractSha256 pins the declared interface below; the self-test reports
 // contract-mismatch when it changes.
 // Declared interface:
@@ -10,7 +12,6 @@
 //   errors:
 //     Typed resolve/connect/proxy-rejected/proxy-auth/timeout errors
 import GloamuxShared
-import Foundation
 import NIOCore
 import NIOPosix
 import NIOSOCKS
@@ -25,7 +26,10 @@ import NIOSOCKS
 // Not yet: proxy sign-in (SOCKS5 user/password, SOCKS4 user ID, HTTP Proxy-Authorization).
 
 public enum ProxyKind: String, Sendable, CaseIterable, Codable {
-    case none, socks5, socks4, http
+    case none
+    case socks5
+    case socks4
+    case http
 
     public var title: String {
         switch self {
@@ -41,7 +45,12 @@ public struct ProxyConfiguration: Equatable, Sendable {
     public var kind: ProxyKind
     public var host: String
     public var port: Int
-    public init(kind: ProxyKind, host: String = "", port: Int = 1080) { self.kind = kind; self.host = host; self.port = port }
+    public init(kind: ProxyKind, host: String = "", port: Int = 1080) {
+        self.kind = kind
+        self.host = host
+        self.port = port
+    }
+
     public static let direct = ProxyConfiguration(kind: .none)
 }
 
@@ -60,27 +69,49 @@ private final class SOCKSEstablishmentHandler: ChannelInboundHandler, RemovableC
     private var settled = false
     private var timeout: Scheduled<Void>?
     private let timeoutAmount: TimeAmount
-    init(_ promise: EventLoopPromise<Void>, timeout: TimeAmount) { self.onEstablished = promise; self.timeoutAmount = timeout }
+    init(_ promise: EventLoopPromise<Void>, timeout: TimeAmount) {
+        self.onEstablished = promise
+        self.timeoutAmount = timeout
+    }
+
     func handlerAdded(context: ChannelHandlerContext) {
         timeout = context.eventLoop.scheduleTask(in: timeoutAmount) {
-            guard !self.settled else { return }; self.settled = true
-            self.onEstablished.fail(NetworkError.proxyFailed("SOCKS handshake timed out")); context.close(promise: nil)
+            guard !self.settled else { return }
+            self.settled = true
+            self.onEstablished.fail(NetworkError.proxyFailed("SOCKS handshake timed out"))
+            context.close(promise: nil)
         }
     }
-    func handlerRemoved(context: ChannelHandlerContext) { timeout?.cancel() }
+
+    func handlerRemoved(context: ChannelHandlerContext) {
+        timeout?.cancel()
+    }
+
     func channelInactive(context: ChannelHandlerContext) {
-        if !settled { settled = true; timeout?.cancel(); onEstablished.fail(NetworkError.proxyFailed("proxy closed during handshake")) }
+        if !settled {
+            settled = true
+            timeout?.cancel()
+            onEstablished.fail(NetworkError.proxyFailed("proxy closed during handshake"))
+        }
         context.fireChannelInactive()
     }
+
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if event is SOCKSProxyEstablishedEvent, !settled {
-            settled = true; timeout?.cancel(); onEstablished.succeed(())
+            settled = true
+            timeout?.cancel()
+            onEstablished.succeed(())
             context.pipeline.syncOperations.removeHandler(context: context, promise: nil)
         }
         context.fireUserInboundEventTriggered(event)
     }
+
     func errorCaught(context: ChannelHandlerContext, error: Error) {
-        if !settled { settled = true; timeout?.cancel(); onEstablished.fail(error) }
+        if !settled {
+            settled = true
+            timeout?.cancel()
+            onEstablished.fail(error)
+        }
         context.close(promise: nil)
     }
 }
@@ -88,25 +119,44 @@ private final class SOCKSEstablishmentHandler: ChannelInboundHandler, RemovableC
 public enum NetworkConnector {
     /// Returns a connected Channel to host:port, directly or tunneled through a proxy. The caller owns
     /// the channel and the event-loop group; pass a group you keep alive for the connection's lifetime.
-    public static func connect(host: String, port: Int, proxy: ProxyConfiguration = .direct,
-                               group: EventLoopGroup, connectTimeout: TimeAmount = .seconds(30)) async throws -> Channel {
-        guard !host.isEmpty, port > 0, port <= 65535, connectTimeout.nanoseconds > 0 else { throw NetworkError.invalidTarget("\(host):\(port)") }
+    public static func connect(
+        host: String,
+        port: Int,
+        proxy: ProxyConfiguration = .direct,
+        group: EventLoopGroup,
+        connectTimeout: TimeAmount = .seconds(30)
+    ) async throws -> Channel {
+        guard
+            !host.isEmpty, port > 0, port <= 65535,
+            connectTimeout.nanoseconds > 0
+        else { throw NetworkError.invalidTarget("\(host):\(port)") }
         switch proxy.kind {
         case .none:
             do {
-                return try await ClientBootstrap(group: group).connectTimeout(connectTimeout).connect(host: host, port: port).get()
+                return try await ClientBootstrap(group: group).connectTimeout(connectTimeout).connect(host: host, port: port)
+                    .get()
             } catch { throw NetworkError.connectFailed(String(describing: error)) }
-        case .socks4, .http:
-            guard !proxy.host.isEmpty, proxy.port > 0, proxy.port <= 65535 else { throw NetworkError.invalidTarget("proxy \(proxy.host):\(proxy.port)") }
+        case .socks4,
+             .http:
+            guard
+                !proxy.host.isEmpty, proxy.port > 0,
+                proxy.port <= 65535
+            else { throw NetworkError.invalidTarget("proxy \(proxy.host):\(proxy.port)") }
             let established = group.any().makePromise(of: Void.self)
             let channel: Channel
             do {
                 channel = try await ClientBootstrap(group: group).connectTimeout(connectTimeout)
                     .channelInitializer { channel in
-                        channel.pipeline.addHandlers(ProxyHandshake.handlers(for: proxy, host: host, port: port, established: established))
+                        channel.pipeline.addHandlers(ProxyHandshake.handlers(
+                            for: proxy,
+                            host: host,
+                            port: port,
+                            established: established
+                        ))
                     }.connect(host: proxy.host, port: proxy.port).get()
             } catch {
-                established.fail(error); _ = try? await established.futureResult.get()
+                established.fail(error)
+                _ = try? await established.futureResult.get()
                 throw NetworkError.proxyFailed("connect to proxy: \(error)")
             }
             let timeout = channel.eventLoop.scheduleTask(in: connectTimeout) {
@@ -114,10 +164,15 @@ public enum NetworkConnector {
             }
             defer { timeout.cancel() }
             do { try await established.futureResult.get() }
-            catch { try? await channel.close().get(); throw error }
+            catch { try? await channel.close().get()
+                throw error
+            }
             return channel
         case .socks5:
-            guard !proxy.host.isEmpty, proxy.port > 0, proxy.port <= 65535 else { throw NetworkError.invalidTarget("proxy \(proxy.host):\(proxy.port)") }
+            guard
+                !proxy.host.isEmpty, proxy.port > 0,
+                proxy.port <= 65535
+            else { throw NetworkError.invalidTarget("proxy \(proxy.host):\(proxy.port)") }
             let established = group.any().makePromise(of: Void.self)
             let channel: Channel
             do {
@@ -125,18 +180,21 @@ public enum NetworkConnector {
                     .channelInitializer { channel in
                         channel.eventLoop.makeCompletedFuture {
                             try channel.pipeline.syncOperations.addHandlers([
-                            SOCKSClientHandler(targetAddress: .domain(host, port: port)),
-                            SOCKSEstablishmentHandler(established, timeout: connectTimeout)
+                                SOCKSClientHandler(targetAddress: .domain(host, port: port)),
+                                SOCKSEstablishmentHandler(established, timeout: connectTimeout),
                             ])
                         }
                     }.connect(host: proxy.host, port: proxy.port).get()
             } catch {
                 // No handler may have been installed if TCP setup failed.
-                established.fail(error); _ = try? await established.futureResult.get()
+                established.fail(error)
+                _ = try? await established.futureResult.get()
                 throw NetworkError.proxyFailed("connect to proxy: \(error)")
             }
             do { try await established.futureResult.get() }
-            catch { try? await channel.close().get(); throw NetworkError.proxyFailed(String(describing: error)) }
+            catch { try? await channel.close().get()
+                throw NetworkError.proxyFailed(String(describing: error))
+            }
             return channel
         }
     }
@@ -151,10 +209,15 @@ public enum NetworkFeature: GloamuxFeature {
 
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
         if request.payload.isEmpty {
-            return FeatureResponse(payload: #"{"ready":true,"proxies":["none","socks5","socks4","http"],"unsupported":["proxy-auth"]}"#)
+            return FeatureResponse(
+                payload: #"{"ready":true,"proxies":["none","socks5","socks4","http"],"unsupported":["proxy-auth"]}"#
+            )
         }
-        guard let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any], (obj["op"] as? String) == "describe",
-              let host = obj["host"] as? String, let port = obj["port"] as? Int else {
+        guard
+            let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any],
+            (obj["op"] as? String) == "describe",
+            let host = obj["host"] as? String, let port = obj["port"] as? Int
+        else {
             throw FeatureError.failed(id, "expected JSON {op:\"describe\", host, port, proxy?}")
         }
         guard !host.isEmpty, port > 0, port <= 65535 else { throw FeatureError.failed(id, "invalid target") }
@@ -162,8 +225,14 @@ public enum NetworkFeature: GloamuxFeature {
         if let p = obj["proxy"] as? [String: Any], let kindRaw = p["kind"] as? String {
             guard let kind = ProxyKind(rawValue: kindRaw) else { throw FeatureError.failed(id, "unknown proxy kind \(kindRaw)") }
             out["proxy"] = kind.rawValue
-            if kind != .none { out["proxyHost"] = p["host"] as? String ?? ""; out["proxyPort"] = p["port"] as? Int ?? 1080 }
+            if kind != .none {
+                out["proxyHost"] = p["host"] as? String ?? ""
+                out["proxyPort"] = p["port"] as? Int ?? 1080
+            }
         }
-        return FeatureResponse(payload: String(decoding: try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]), as: UTF8.self))
+        return FeatureResponse(payload: String(
+            decoding: try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]),
+            as: UTF8.self
+        ))
     }
 }

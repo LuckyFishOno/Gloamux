@@ -1,6 +1,6 @@
 import AppKit
-import Foundation
 import Formats
+import Foundation
 import Highlight
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// Tab navigation and renaming, imported colors, read-only terminals, closing with confirmation, and saving what a
 /// terminal shows.
 extension WorkspaceModel {
+
     // MARK: Tabs
 
     /// One tab per tab-bar entry, in order; a split group is represented by its first pane.
@@ -41,8 +42,10 @@ extension WorkspaceModel {
     func moveTab(_ id: UUID? = nil, by offset: Int) {
         guard let id = id ?? selection, group(containing: id) == nil else { return }
         let ids = stripTabIDs
-        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset),
-              let from = tabs.firstIndex(where: { $0.id == id }) else { return }
+        guard
+            let index = ids.firstIndex(of: id), ids.indices.contains(index + offset),
+            let from = tabs.firstIndex(where: { $0.id == id })
+        else { return }
         let neighbor = ids[index + offset]
         let members = group(containing: neighbor)?.tabIDs ?? [neighbor]
         var reordered = tabs
@@ -55,24 +58,30 @@ extension WorkspaceModel {
 
     /// Whether the tab can be opened again: a saved session, or a plain local terminal.
     func canDuplicate(_ tab: SessionTab) -> Bool {
-        if let id = tab.savedSessionID { return sessionTree.node(id) != nil }
+        if let id = tab.savedSessionID {
+            return sessionTree.node(id) != nil
+        }
         return tab.isLocal && tab.container == nil
     }
 
     /// Opens the same session again in a new tab next to it. A saved session connects again; a local shell starts in
     /// the folder the original is in, and a local command runs again.
-    @discardableResult func duplicateTab(_ tab: SessionTab? = nil) -> SessionTab? {
+    @discardableResult
+    func duplicateTab(_ tab: SessionTab? = nil) -> SessionTab? {
         guard let tab = tab ?? selected, canDuplicate(tab) else { return nil }
         let copy: SessionTab?
         if let id = tab.savedSessionID, let node = sessionTree.node(id) {
             copy = openSaved(node)
         } else {
             let runsCommand = tab.localLaunch?.arguments.contains("-c") == true
-            let launch = runsCommand ? tab.localLaunch
+            let launch = runsCommand
+                ? tab.localLaunch
                 : .loginShell(directory: tab.screen.workingDirectory, integration: ShellIntegration.local)
             copy = addLocalTab(launch: launch, title: tab.title)
         }
-        if let copy, tabs.contains(where: { $0.id == tab.id }) { placeTab(copy.id, after: tab.id) }
+        if let copy, tabs.contains(where: { $0.id == tab.id }) {
+            placeTab(copy.id, after: tab.id)
+        }
         return copy
     }
 
@@ -127,7 +136,11 @@ extension WorkspaceModel {
             tab.title = String(name.prefix(80))
             tab.renamed = true
         }
-        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window, completionHandler: apply) } else { apply(alert.runModal()) }
+        if let window = NSApp.keyWindow {
+            alert.beginSheetModal(for: window, completionHandler: apply)
+        } else {
+            apply(alert.runModal())
+        }
     }
 
     // MARK: Colors
@@ -181,7 +194,9 @@ extension WorkspaceModel {
     func closingInterrupts(_ tab: SessionTab) -> Bool {
         if tab.isLocal {
             guard tab.terminalReady else { return false }
-            if tab.container != nil { return true }
+            if tab.container != nil {
+                return true
+            }
             guard let last = tab.screen.commandMarks.last else { return false }
             return last.outputLine != nil && last.finishedAt == nil
         }
@@ -190,20 +205,33 @@ extension WorkspaceModel {
 
     /// Closes a tab after asking, when that is turned on and closing would end a session or a running command.
     func requestClose(_ tab: SessionTab) {
-        guard TerminalPreferences.confirmsClose, closingInterrupts(tab) else { Task { await disconnectAndClose(tab) }; return }
+        guard TerminalPreferences.confirmsClose, closingInterrupts(tab) else { Task { await disconnectAndClose(tab) }
+            return
+        }
         let alert = NSAlert()
         alert.messageText = String(format: T("Close “%@”?"), UIStrings.text(tab.title, language: language))
-        alert.informativeText = tab.isLocal ? T("A command is still running in this terminal.") : T("This disconnects the session.")
+        alert.informativeText = tab.isLocal
+            ? T("A command is still running in this terminal.")
+            : T("This disconnects the session.")
         alert.addButton(withTitle: T("Close"))
         alert.addButton(withTitle: T("Cancel"))
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = T("Don't ask again")
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            if alert.suppressionButton?.state == .on { UserDefaults.standard.set(false, forKey: TerminalPreferences.confirmCloseKey) }
+            if alert.suppressionButton?.state == .on {
+                UserDefaults.standard.set(
+                    false,
+                    forKey: TerminalPreferences.confirmCloseKey
+                )
+            }
             guard response == .alertFirstButtonReturn else { return }
             Task { await self?.disconnectAndClose(tab) }
         }
-        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window, completionHandler: finish) } else { finish(alert.runModal()) }
+        if let window = NSApp.keyWindow {
+            alert.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(alert.runModal())
+        }
     }
 
     // MARK: Saving output
@@ -224,7 +252,9 @@ extension WorkspaceModel {
         guard let tab = tab ?? selected else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
-        let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"; formatter.locale = Locale(identifier: "en_US_POSIX")
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         let title = UIStrings.text(tab.title, language: language).map { "/:\\".contains($0) ? "_" : $0 }
         panel.nameFieldStringValue = "\(String(title.prefix(60))) \(formatter.string(from: Date())).txt"
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -242,6 +272,7 @@ extension WorkspaceModel {
             NSWorkspace.shared.open(url)
         } catch { tab.error = error.localizedDescription }
     }
+
 }
 
 /// The Tab menu items: selecting by number, moving through tabs, renaming, and moving a tab.
@@ -263,8 +294,12 @@ struct TabCommands: View {
             .disabled(!menu.canDuplicate)
         Button(T("Move tab to new window")) { model.moveTabToWindow() }
             .disabled(!menu.hasSelection)
-        Button(T("Move window to tab bar")) { if let tab = model.keySessionWindowTab { model.moveWindowToTabs(tab) } }
-            .disabled(!menu.hasKeySessionWindow)
+        Button(T("Move window to tab bar")) {
+            if let tab = model.keySessionWindowTab {
+                model.moveWindowToTabs(tab)
+            }
+        }
+        .disabled(!menu.hasKeySessionWindow)
         Divider()
         ForEach(1...9, id: \.self) { number in
             Button(number == 9 ? T("Last tab") : String(format: T("Tab %d"), number)) { model.selectTab(number: number) }

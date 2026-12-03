@@ -1,6 +1,6 @@
-import XCTest
 import NIOSSH
 @testable import Ssh
+import XCTest
 
 /// Signs in to a loopback OpenSSH server with keys held by a real `ssh-agent`.
 final class SSHAgentTests: XCTestCase {
@@ -9,8 +9,10 @@ final class SSHAgentTests: XCTestCase {
     private var socket = ""
 
     override func setUpWithError() throws {
-        try XCTSkipUnless(LocalSSHD.available && FileManager.default.isExecutableFile(atPath: "/usr/bin/ssh-agent"),
-                          "OpenSSH is not installed")
+        try XCTSkipUnless(
+            LocalSSHD.available && FileManager.default.isExecutableFile(atPath: "/usr/bin/ssh-agent"),
+            "OpenSSH is not installed"
+        )
         server = try LocalSSHD()
         // Unix socket paths are limited to 104 bytes, so keep this one short.
         socket = "/tmp/gloamux-agent-\(UUID().uuidString.prefix(8)).sock"
@@ -25,7 +27,8 @@ final class SSHAgentTests: XCTestCase {
     }
 
     override func tearDown() {
-        agent?.terminate(); agent?.waitUntilExit()
+        agent?.terminate()
+        agent?.waitUntilExit()
         try? FileManager.default.removeItem(atPath: socket)
         server?.stop()
     }
@@ -37,26 +40,40 @@ final class SSHAgentTests: XCTestCase {
         task.environment = ["SSH_AUTH_SOCK": socket]
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
-        try task.run(); task.waitUntilExit()
+        try task.run()
+        task.waitUntilExit()
         XCTAssertEqual(task.terminationStatus, 0)
     }
 
     private func signIn(_ credential: SSHCredential) async throws -> String {
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                                   credential: credential, connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: credential,
+            connectTimeoutSeconds: 15
+        )
         defer { Task { try? await session.close() } }
         return try await session.runCommand("echo agent-ok").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func testAgentKeysOfEveryTypeSignIn() async throws {
-        let keys: [(String, String, Int?)] = [("ed", "ed25519", nil), ("p256", "ecdsa", 256), ("p384", "ecdsa", 384),
-                                              ("p521", "ecdsa", 521), ("rsa", "rsa", 3072)]
+        let keys: [(String, String, Int?)] = [
+            ("ed", "ed25519", nil),
+            ("p256", "ecdsa", 256),
+            ("p384", "ecdsa", 384),
+            ("p521", "ecdsa", 521),
+            ("rsa", "rsa", 3072),
+        ]
         for (name, type, bits) in keys { try add(server.addKey(name, type: type, bits: bits)) }
         let client = SSHAgentClient(socketPath: socket, timeoutSeconds: 10)
         let identities = try client.identities()
         XCTAssertEqual(identities.map(\.comment), keys.map(\.0))
-        XCTAssertEqual(identities.map(\.type), ["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
-                                               "ecdsa-sha2-nistp521", "ssh-rsa"])
+        XCTAssertEqual(identities.map(\.type), [
+            "ssh-ed25519",
+            "ecdsa-sha2-nistp256",
+            "ecdsa-sha2-nistp384",
+            "ecdsa-sha2-nistp521",
+            "ssh-rsa",
+        ])
         for identity in identities {
             let pub = try String(contentsOfFile: server.path(identity.comment + ".pub"), encoding: .utf8)
             XCTAssertTrue(pub.hasPrefix(identity.publicKeyLine + " "), identity.comment)
@@ -79,7 +96,9 @@ final class SSHAgentTests: XCTestCase {
     }
 
     func testMissingAgentAndEmptyAgentExplainWhatToDo() throws {
-        XCTAssertThrowsError(try SSHAgentClient(socketPath: "/tmp/gloamux-no-agent-\(UUID().uuidString.prefix(6))").identities()) {
+        XCTAssertThrowsError(try SSHAgentClient(socketPath: "/tmp/gloamux-no-agent-\(UUID().uuidString.prefix(6))")
+            .identities())
+        {
             XCTAssertEqual($0 as? SSHAgentError, .unavailable)
         }
         XCTAssertEqual(try SSHAgentClient(socketPath: socket).identities(), [])
@@ -91,7 +110,8 @@ final class SSHAgentTests: XCTestCase {
 extension LocalSSHD {
     /// A key outside the server's authorized keys, removed with the system temporary folder.
     static func temporaryKey(_ name: String) throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-key-\(UUID().uuidString.prefix(8))")
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gloamux-key-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let path = directory.appendingPathComponent(name).path
         try run("/usr/bin/ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", path, "-C", name])

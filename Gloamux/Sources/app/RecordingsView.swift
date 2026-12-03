@@ -1,8 +1,8 @@
-import SwiftUI
 import AppKit
 import AVKit
-import UniformTypeIdentifiers
+import SwiftUI
 import Terminal
+import UniformTypeIdentifiers
 
 /// Saved terminal text recordings, with a player and export to asciinema's `.cast` format, and window videos.
 struct RecordingsView: View {
@@ -18,7 +18,11 @@ struct RecordingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(T("Recordings")).appFont(.headline)
-                    InfoButton(T("Terminal text recordings start from the Terminal menu or the command palette. Only what the terminal shows is recorded, never your keystrokes, and access tokens, private keys, and password values are replaced with [REDACTED]. Files use the asciinema format.\n\nWindow videos record the whole workspace window as a video file, without sound. Nothing in them is masked."))
+                    InfoButton(
+                        T(
+                            "Terminal text recordings start from the Terminal menu or the command palette. Only what the terminal shows is recorded, never your keystrokes, and access tokens, private keys, and password values are replaced with [REDACTED]. Files use the asciinema format.\n\nWindow videos record the whole workspace window as a video file, without sound. Nothing in them is masked."
+                        )
+                    )
                     Spacer()
                     Button(action: openFolder) { Image(systemName: "folder") }
                         .buttonStyle(.borderless).help(T("Show in Finder"))
@@ -68,7 +72,11 @@ struct RecordingsView: View {
                         }
                     }
                 } else if store.saved.isEmpty && videos.saved.isEmpty {
-                    ContentUnavailableView(T("No recordings"), systemImage: "record.circle", description: Text(T("Recordings you save appear here.")))
+                    ContentUnavailableView(
+                        T("No recordings"),
+                        systemImage: "record.circle",
+                        description: Text(T("Recordings you save appear here."))
+                    )
                 } else {
                     ContentUnavailableView(T("Choose a recording"), systemImage: "play.rectangle")
                 }
@@ -80,8 +88,11 @@ struct RecordingsView: View {
             // The newest recording of either kind, so a video just saved is the one shown.
             if selection == nil {
                 let text = store.saved.first, video = videos.saved.first
-                if let text, let video { selection = video.date > text.date ? video.url : text.url }
-                else { selection = text?.url ?? video?.url }
+                if let text, let video {
+                    selection = video.date > text.date ? video.url : text.url
+                } else {
+                    selection = text?.url ?? video?.url
+                }
             }
         }
         // A video may have been moved or deleted in the Finder while Gloamux was in the background.
@@ -90,11 +101,20 @@ struct RecordingsView: View {
         .alert(T("Clear the video history?"), isPresented: $confirmClear) {
             Button(T("Clear History"), role: .destructive) {
                 videos.clearList()
-                if let url = selection, VideoRules.isVideo(url) { selection = store.saved.first?.url }
+                if let url = selection, VideoRules.isVideo(url) {
+                    selection = store.saved.first?.url
+                }
             }
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: { Text(T("The video files stay where they are.")) }
-        .alert(T("The recording could not be changed."), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(
+            T("The recording could not be changed."),
+            isPresented: Binding(get: { error != nil }, set: {
+                if !$0 {
+                    error = nil
+                }
+            })
+        ) {
             Button(T("OK")) { error = nil }
         } message: { Text(error.map(T) ?? "") }
     }
@@ -114,7 +134,8 @@ struct RecordingsView: View {
     }
 
     private func reload() {
-        store.reload(); videos.reload()
+        store.reload()
+        videos.reload()
     }
 
     private func export(_ recording: TerminalRecordings.Recording) {
@@ -123,7 +144,9 @@ struct RecordingsView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: "cast") ?? .json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
             try FileManager.default.copyItem(at: recording.url, to: url)
         } catch { self.error = error.localizedDescription }
     }
@@ -154,9 +177,14 @@ struct RecordingsView: View {
                 Text(VideoRules.shownName(video.title)).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(video.exists ? .primary : .secondary)
                 HStack(spacing: 6) {
-                    Text(VideoRules.startDate(fromName: video.title) ?? video.date, format: .dateTime.month().day().hour().minute())
+                    Text(
+                        VideoRules.startDate(fromName: video.title) ?? video.date,
+                        format: .dateTime.month().day().hour().minute()
+                    )
                     if video.exists {
-                        if let duration = video.duration { Text(VideoRecordButton.clock(duration)).monospacedDigit() }
+                        if let duration = video.duration {
+                            Text(VideoRecordButton.clock(duration)).monospacedDigit()
+                        }
                         Text(ByteCountFormatter.string(fromByteCount: Int64(video.size), countStyle: .file))
                     } else {
                         HStack(spacing: 3) {
@@ -184,7 +212,9 @@ struct RecordingsView: View {
     /// The folder of the selected kind of recording.
     /// The selected video's folder, or where new videos go, when a video or only videos are shown.
     private var shownFolder: URL {
-        if let url = selection, VideoRules.isVideo(url) { return url.deletingLastPathComponent() }
+        if let url = selection, VideoRules.isVideo(url) {
+            return url.deletingLastPathComponent()
+        }
         return store.saved.isEmpty ? VideoSettings.current.folder : store.folder
     }
 
@@ -205,29 +235,40 @@ struct RecordingsView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: video.url.pathExtension) ?? .movie]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
             try FileManager.default.copyItem(at: video.url, to: url)
         } catch { self.error = error.localizedDescription }
     }
 
     private func remove(_ video: VideoRecordings.Video) {
-        do { try videos.delete(video); if selection == video.url { selection = videos.saved.first?.url ?? store.saved.first?.url } }
-        catch { self.error = error.localizedDescription }
+        do { try videos.delete(video)
+            if selection == video.url {
+                selection = videos.saved.first?.url ?? store.saved.first?.url
+            }
+        } catch { self.error = error.localizedDescription }
     }
 
     private func forget(_ video: VideoRecordings.Video) {
         videos.forget(video)
-        if selection == video.url { selection = videos.saved.first?.url ?? store.saved.first?.url }
+        if selection == video.url {
+            selection = videos.saved.first?.url ?? store.saved.first?.url
+        }
     }
 
     private func remove(_ recording: TerminalRecordings.Recording) {
-        do { try store.delete(recording); if selection == recording.url { selection = store.saved.first?.url } }
-        catch { self.error = error.localizedDescription }
+        do { try store.delete(recording)
+            if selection == recording.url {
+                selection = store.saved.first?.url
+            }
+        } catch { self.error = error.localizedDescription }
     }
 }
 
 /// Plays a recording in a terminal of the size it was recorded at.
-@MainActor final class RecordingPlayer: ObservableObject {
+@MainActor
+final class RecordingPlayer: ObservableObject {
     let tab = SessionTab()
     private(set) var header = Asciicast.Header()
     private var events: [Asciicast.Event] = []
@@ -237,7 +278,9 @@ struct RecordingsView: View {
     @Published var speed = 1.0
     @Published private(set) var error: String?
     private var timer: Timer?
-    var duration: TimeInterval { max(header.duration ?? 0, events.last?.time ?? 0) }
+    var duration: TimeInterval {
+        max(header.duration ?? 0, events.last?.time ?? 0)
+    }
 
     init(url: URL) {
         do { (header, events) = try Asciicast.read(url) } catch { self.error = error.localizedDescription }
@@ -245,35 +288,50 @@ struct RecordingsView: View {
     }
 
     private func reset() {
-        var options = TerminalOptions(); options.rows = header.height; options.cols = header.width; options.scrollbackSize = 5000
+        var options = TerminalOptions()
+        options.rows = header.height
+        options.cols = header.width
+        options.scrollbackSize = 5000
         tab.screen = TerminalScreen(options: options)
         tab.screenRevision += 1
-        next = 0; position = 0
+        next = 0
+        position = 0
     }
 
     /// Feeds events up to `time`, rebuilding the screen first when going back.
     func seek(_ time: TimeInterval) {
         let target = min(max(0, time), duration)
-        if target < position { reset() }
+        if target < position {
+            reset()
+        }
         while next < events.count, events[next].time <= target {
             let event = events[next]
-            if event.kind == "o" { tab.screen.feed(event.data) }
-            else if event.kind == "r" {
+            if event.kind == "o" {
+                tab.screen.feed(event.data)
+            } else if event.kind == "r" {
                 let size = event.data.split(separator: "x").compactMap { Int($0) }
-                if size.count == 2 { tab.screen.resize(rows: min(200, max(5, size[1])), cols: min(400, max(20, size[0]))) }
+                if size.count == 2 {
+                    tab.screen.resize(rows: min(200, max(5, size[1])), cols: min(400, max(20, size[0])))
+                }
             }
             next += 1
         }
         _ = tab.screen.takeEvents()
         position = target
         tab.screenRevision += 1
-        if position >= duration { pause() }
+        if position >= duration {
+            pause()
+        }
     }
 
-    func toggle() { playing ? pause() : play() }
+    func toggle() {
+        playing ? pause() : play()
+    }
 
     func play() {
-        if position >= duration { reset() }
+        if position >= duration {
+            reset()
+        }
         playing = true
         var last = Date()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -291,7 +349,11 @@ struct RecordingsView: View {
         }
     }
 
-    func pause() { playing = false; timer?.invalidate(); timer = nil }
+    func pause() {
+        playing = false
+        timer?.invalidate()
+        timer = nil
+    }
 }
 
 private struct RecordingPlayerView: View {
@@ -301,22 +363,30 @@ private struct RecordingPlayerView: View {
     @StateObject private var player: RecordingPlayer
 
     init(model: WorkspaceModel, recording: TerminalRecordings.Recording, export: @escaping () -> Void) {
-        self.model = model; self.recording = recording; self.export = export
+        self.model = model
+        self.recording = recording
+        self.export = export
         _player = StateObject(wrappedValue: RecordingPlayer(url: recording.url))
     }
 
     var body: some View {
         VStack(spacing: 0) {
             if let error = player.error {
-                ContentUnavailableView(T("The recording could not be read."), systemImage: "exclamationmark.triangle", description: Text(T(error)))
+                ContentUnavailableView(
+                    T("The recording could not be read."),
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(T(error))
+                )
             } else {
                 TerminalDisplay(tab: player.tab, model: model, resizes: false)
                     .background(model.theme.terminalBackground.color)
                 Divider()
                 HStack(spacing: 10) {
-                    Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 18) }
-                        .buttonStyle(.borderless).keyboardShortcut(.space, modifiers: [])
-                        .help(T(player.playing ? "Pause" : "Play"))
+                    Button { player.toggle() } label: {
+                        Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 18)
+                    }
+                    .buttonStyle(.borderless).keyboardShortcut(.space, modifiers: [])
+                    .help(T(player.playing ? "Pause" : "Play"))
                     Text(formatClock(player.position)).appFont(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Slider(value: Binding(get: { player.position }, set: { player.seek($0) }), in: 0...max(player.duration, 0.01))
                     Text(formatClock(player.duration)).appFont(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -345,7 +415,8 @@ private struct VideoPlayerPane: View {
     @State private var player: AVPlayer
 
     init(video: VideoRecordings.Video, export: @escaping () -> Void) {
-        self.video = video; self.export = export
+        self.video = video
+        self.export = export
         _player = State(initialValue: AVPlayer(url: video.url))
     }
 
@@ -389,7 +460,9 @@ private struct VideoThumbnail: View {
         .opacity(video.exists ? 1 : 0.6)
         .accessibilityHidden(true)
         .task(id: video.exists) {
-            guard video.exists else { image = nil; return }
+            guard video.exists else { image = nil
+                return
+            }
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video.url))
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 208, height: 128)
@@ -414,6 +487,8 @@ private struct PlayerView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: AVPlayerView, context: Context) {
-        if view.player !== player { view.player = player }
+        if view.player !== player {
+            view.player = player
+        }
     }
 }

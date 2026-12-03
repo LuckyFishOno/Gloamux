@@ -1,8 +1,8 @@
-import XCTest
+@testable import GloamuxNetwork
 import NIOCore
 import NIOPosix
-@testable import GloamuxNetwork
 @testable import Ssh
+import XCTest
 
 /// Dynamic (SOCKS) and remote forwards through the loopback OpenSSH server.
 final class ForwardingTests: XCTestCase {
@@ -13,8 +13,11 @@ final class ForwardingTests: XCTestCase {
         try XCTSkipUnless(LocalSSHD.available, "OpenSSH is not installed")
         server = try LocalSSHD()
         let key = try server.addKey("forward", type: "ed25519")
-        session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                               credential: SSHCredential.privateKeyFile(at: key, passphrase: ""), connectTimeoutSeconds: 15)
+        session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
+            connectTimeoutSeconds: 15
+        )
     }
 
     override func tearDown() async throws {
@@ -47,19 +50,29 @@ final class ForwardingTests: XCTestCase {
         let group = MultiThreadedEventLoopGroup.singleton
         for kind in [ProxyKind.socks5, .socks4] {
             for host in ["127.0.0.1", "localhost"] {
-                let channel = try await NetworkConnector.connect(host: host, port: echoPort,
-                                                                 proxy: ProxyConfiguration(kind: kind, host: "127.0.0.1", port: forward.port),
-                                                                 group: group, connectTimeout: .seconds(10))
+                let channel = try await NetworkConnector.connect(
+                    host: host,
+                    port: echoPort,
+                    proxy: ProxyConfiguration(
+                        kind: kind,
+                        host: "127.0.0.1",
+                        port: forward.port
+                    ),
+                    group: group,
+                    connectTimeout: .seconds(10)
+                )
                 let line = try await roundTrip(channel, "\(kind)-\(host)")
                 XCTAssertEqual(line, "\(kind)-\(host)")
             }
         }
         // A whole SSH session can run through its own SOCKS forward.
         let key = try XCTUnwrap(URL(fileURLWithPath: server.path("forward")))
-        let nested = try await SSHSession.connect(settings: SSHConnectionSettings(host: "localhost", port: server.port, username: server.user),
-                                                  credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
-                                                  proxy: ProxyConfiguration(kind: .socks5, host: "127.0.0.1", port: forward.port),
-                                                  connectTimeoutSeconds: 15)
+        let nested = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "localhost", port: server.port, username: server.user),
+            credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
+            proxy: ProxyConfiguration(kind: .socks5, host: "127.0.0.1", port: forward.port),
+            connectTimeoutSeconds: 15
+        )
         let output = try await nested.runCommand("echo nested")
         XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), "nested")
         let open = await forward.connectionCount()
@@ -67,7 +80,8 @@ final class ForwardingTests: XCTestCase {
         try await nested.close()
         var remaining = await forward.connectionCount()
         for _ in 0..<50 where remaining > 0 {
-            try await Task.sleep(for: .milliseconds(20)); remaining = await forward.connectionCount()
+            try await Task.sleep(for: .milliseconds(20))
+            remaining = await forward.connectionCount()
         }
         XCTAssertEqual(remaining, 0)
         await forward.close()
@@ -78,7 +92,11 @@ final class ForwardingTests: XCTestCase {
         let alive = await session.checkAlive(timeoutSeconds: 5)
         XCTAssertTrue(alive)
         let output = try await session.runCommand("echo still-usable")
-        XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), "still-usable", "the check leaves the session usable")
+        XCTAssertEqual(
+            output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "still-usable",
+            "the check leaves the session usable"
+        )
         try await session.close()
         let afterClose = await session.checkAlive(timeoutSeconds: 5)
         XCTAssertFalse(afterClose)
@@ -98,18 +116,29 @@ final class ForwardingTests: XCTestCase {
     func testRemoteForwardRelaysServerConnectionsToThisMac() async throws {
         // The "remote" server is this Mac, so the bound port is reachable here too. The destination is the sshd banner.
         let echo = try await echoServer()
-        let forward = try await session.startRemoteForward(remotePort: 0, targetHost: "127.0.0.1",
-                                                           targetPort: try XCTUnwrap(echo.localAddress?.port))
+        let forward = try await session.startRemoteForward(
+            remotePort: 0,
+            targetHost: "127.0.0.1",
+            targetPort: try XCTUnwrap(echo.localAddress?.port)
+        )
         XCTAssertGreaterThan(forward.port, 0)
         let group = MultiThreadedEventLoopGroup.singleton
-        let channel = try await NetworkConnector.connect(host: "127.0.0.1", port: forward.port, group: group, connectTimeout: .seconds(10))
+        let channel = try await NetworkConnector.connect(
+            host: "127.0.0.1",
+            port: forward.port,
+            group: group,
+            connectTimeout: .seconds(10)
+        )
         let line = try await roundTrip(channel, "reverse")
         XCTAssertEqual(line, "reverse")
         await forward.close()
         await forward.waitForClose()
         var refused = false
         for _ in 0..<40 {
-            if !LocalSSHD.canConnect(port: forward.port) { refused = true; break }
+            if !LocalSSHD.canConnect(port: forward.port) {
+                refused = true
+                break
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertTrue(refused, "the server stops listening after cancel")
@@ -144,17 +173,27 @@ private final class FirstLine: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     private let promise: EventLoopPromise<String>
     private var text = ""
-    init(_ promise: EventLoopPromise<String>) { self.promise = promise }
+    init(_ promise: EventLoopPromise<String>) {
+        self.promise = promise
+    }
+
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         var buffer = unwrapInboundIn(data)
         text += buffer.readString(length: buffer.readableBytes) ?? ""
-        if let end = text.firstIndex(of: "\n") { promise.succeed(String(text[..<end])) }
+        if let end = text.firstIndex(of: "\n") {
+            promise.succeed(String(text[..<end]))
+        }
     }
-    func channelInactive(context: ChannelHandlerContext) { promise.succeed(text) }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        promise.succeed(text)
+    }
 }
 
 private final class Echo: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     typealias OutboundOut = ByteBuffer
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) { context.writeAndFlush(data, promise: nil) }
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        context.writeAndFlush(data, promise: nil)
+    }
 }

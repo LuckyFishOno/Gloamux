@@ -1,6 +1,6 @@
-import XCTest
-import Foundation
 @testable import App
+import Foundation
+import XCTest
 
 /// Gloamux was called Termac, and MShell before that; data saved under those names must come along.
 final class LegacyNameTests: XCTestCase {
@@ -15,18 +15,21 @@ final class LegacyNameTests: XCTestCase {
     private func scratch() throws -> Scratch {
         let support = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-legacy-\(UUID())")
         try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        let new = "gloamux-legacy-test-\(UUID().uuidString)"
+        addTeardownBlock { try? FileManager.default.removeItem(at: support) }
+        let (new, defaults) = try scratchDefaults("gloamux-legacy-test")
         let earlier = [(folder: "Termac", bundleID: new + ".termac"), (folder: "MShell", bundleID: new + ".mshell")]
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: new))
-        addTeardownBlock {
-            try? FileManager.default.removeItem(at: support)
-            for domain in [new] + earlier.map(\.bundleID) { defaults.removePersistentDomain(forName: domain) }
-        }
+        addTeardownBlock { for domain in earlier.map(\.bundleID) { defaults.removePersistentDomain(forName: domain) } }
         return Scratch(support: support, defaults: defaults, new: new, earlier: earlier)
     }
 
     private func migrate(_ s: Scratch, running: Bool = false) {
-        LegacyName.migrate(support: s.support, newBundleID: s.new, earlier: s.earlier, defaults: s.defaults, oldAppRunning: { running })
+        LegacyName.migrate(
+            support: s.support,
+            newBundleID: s.new,
+            earlier: s.earlier,
+            defaults: s.defaults,
+            oldAppRunning: { running }
+        )
     }
 
     private func folder(_ s: Scratch, _ name: String, file: String) throws {
@@ -73,7 +76,11 @@ final class LegacyNameTests: XCTestCase {
         s.defaults.setPersistentDomain(["NSWindow Frame main": "0 0 100 100"], forName: s.new)
         migrate(s)
         XCTAssertEqual(s.defaults.persistentDomain(forName: s.new)?["NSWindow Frame main"] as? String, "0 0 100 100")
-        XCTAssertEqual(s.defaults.persistentDomain(forName: s.new)?["terminal.font-size"] as? Int, 13, "MShell's settings when Termac has none")
+        XCTAssertEqual(
+            s.defaults.persistentDomain(forName: s.new)?["terminal.font-size"] as? Int,
+            13,
+            "MShell's settings when Termac has none"
+        )
 
         s.defaults.removePersistentDomain(forName: s.new)
         s.defaults.setPersistentDomain(["terminal.font-size": 15], forName: s.earlier[0].bundleID)
@@ -82,12 +89,17 @@ final class LegacyNameTests: XCTestCase {
 
         s.defaults.setPersistentDomain(["terminal.font-size": 12], forName: s.new)
         migrate(s)
-        XCTAssertEqual(s.defaults.persistentDomain(forName: s.new)?["terminal.font-size"] as? Int, 12, "Existing Gloamux settings stay")
+        XCTAssertEqual(
+            s.defaults.persistentDomain(forName: s.new)?["terminal.font-size"] as? Int,
+            12,
+            "Existing Gloamux settings stay"
+        )
     }
 
     func testExportsWithEarlierNamesStillImport() throws {
         var file = SessionsFile(name: "Team", exported: Date(), folders: [], items: [])
-        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
         for format in ["termac-sessions", "mshell-sessions"] {
             file.format = format
             XCTAssertNoThrow(try SessionsFile.read(try encoder.encode(file)), format)

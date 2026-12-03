@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// The main window's scene ID, for the menu bar and Spotlight to bring it back after it was closed.
 public enum WorkspaceWindowID {
@@ -23,7 +23,9 @@ enum PaletteSearch {
     static func score(_ query: String, in text: String) -> Int? {
         let q = query.lowercased(), t = text.lowercased()
         guard !q.isEmpty else { return 0 }
-        if t.hasPrefix(q) { return 1000 - t.count }
+        if t.hasPrefix(q) {
+            return 1000 - t.count
+        }
         if let range = t.range(of: q) {
             let start = range.lowerBound
             let wordStart = start == t.startIndex || !t[t.index(before: start)].isLetter
@@ -32,8 +34,11 @@ enum PaletteSearch {
         var index = t.startIndex, gaps = 0, last: String.Index?
         for character in q where !character.isWhitespace {
             guard let found = t[index...].firstIndex(of: character) else { return nil }
-            if let last, t.index(after: last) != found { gaps += 1 }
-            last = found; index = t.index(after: found)
+            if let last, t.index(after: last) != found {
+                gaps += 1
+            }
+            last = found
+            index = t.index(after: found)
         }
         return max(1, 400 - gaps * 20 - t.count)
     }
@@ -63,7 +68,9 @@ extension WorkspaceModel {
         let indexed = Dictionary(uniqueKeysWithValues: sessionTree.nodes.map { ($0.id, $0) })
         func folder(of node: SessionTreeNode) -> String {
             var names: [String] = [], current = node.parent
-            while let parent = current.flatMap({ indexed[$0] }) { names.append(parent.name); current = parent.parent }
+            while let parent = current.flatMap({ indexed[$0] }) { names.append(parent.name)
+                current = parent.parent
+            }
             return names.reversed().joined(separator: " / ")
         }
         func session(_ node: SessionTreeNode, section: String) -> PaletteCommand {
@@ -71,9 +78,13 @@ extension WorkspaceModel {
                 ?? node.container.map { $0.tool.title + " " + $0.summary } ?? ""
             let place = folder(of: node)
             let environment = sessionTree.effectiveEnvironment(node.id).map { " · " + T($0.title) } ?? ""
-            return PaletteCommand(id: section + node.id.uuidString, title: node.name,
-                                  detail: (place.isEmpty ? address : address + " · " + place) + environment,
-                                  symbol: node.container?.tool.symbol ?? "server.rack", section: section) { [weak self] in
+            return PaletteCommand(
+                id: section + node.id.uuidString,
+                title: node.name,
+                detail: (place.isEmpty ? address : address + " · " + place) + environment,
+                symbol: node.container?.tool.symbol ?? "server.rack",
+                section: section
+            ) { [weak self] in
                 self?.openSaved(node)
             }
         }
@@ -82,25 +93,61 @@ extension WorkspaceModel {
 
         for tab in tabs {
             let title = UIStrings.text(tab.title, language: language)
-            commands.append(PaletteCommand(id: "tab" + tab.id.uuidString, title: title,
-                                           detail: tab.isLocal ? (tab.container?.summary ?? tab.screen.workingDirectory.map { ($0 as NSString).abbreviatingWithTildeInPath }) : tab.host, symbol: tab.isLocal ? "terminal" : "network",
-                                           section: T("Open tabs")) { [weak self] in self?.selectTab(tab.id) })
+            commands.append(PaletteCommand(
+                id: "tab" + tab.id.uuidString,
+                title: title,
+                detail: tab.isLocal
+                    ?
+                    (tab.container?.summary ?? tab.screen.workingDirectory
+                        .map { ($0 as NSString).abbreviatingWithTildeInPath })
+                    : tab.host,
+                symbol: tab.isLocal ? "terminal" : "network",
+                section: T("Open tabs")
+            ) { [weak self] in self?.selectTab(tab.id) })
         }
 
-        func add(_ id: String, _ title: String, _ symbol: String, _ section: String, shortcut: String? = nil, detail: String? = nil,
-                 _ run: @escaping @MainActor () -> Void) {
-            commands.append(PaletteCommand(id: id, title: T(title), detail: detail, symbol: symbol, section: T(section), shortcut: shortcut, run: run))
+        func add(
+            _ id: String,
+            _ title: String,
+            _ symbol: String,
+            _ section: String,
+            shortcut: String? = nil,
+            detail: String? = nil,
+            _ run: @escaping @MainActor () -> Void
+        ) {
+            commands.append(PaletteCommand(
+                id: id,
+                title: T(title),
+                detail: detail,
+                symbol: symbol,
+                section: T(section),
+                shortcut: shortcut,
+                run: run
+            ))
         }
         add("new.connection", "New connection", "network", "Session", shortcut: "⇧⌘N") { [weak self] in self?.newConnectionTab() }
         add("new.local", "Local terminal", "terminal", "Session", shortcut: "⌘T") { [weak self] in self?.addLocalTab() }
-        add("new.rdp", ContainerSession.Tool.rdp.title, "desktopcomputer", "Session") { [weak self] in self?.newConnectionTab(.rdp, remember: true) }
-        add("new.vnc", ContainerSession.Tool.vnc.title, "rectangle.on.rectangle", "Session") { [weak self] in self?.newConnectionTab(.vnc, remember: true) }
-        add("new.other", "Other connection", "shippingbox", "Session") { [weak self] in self?.newConnectionTab(.other, remember: true) }
+        add("new.rdp", ContainerSession.Tool.rdp.title, "desktopcomputer", "Session") { [weak self] in self?.newConnectionTab(
+            .rdp,
+            remember: true
+        ) }
+        add("new.vnc", ContainerSession.Tool.vnc.title, "rectangle.on.rectangle", "Session") { [weak self] in
+            self?.newConnectionTab(
+                .vnc,
+                remember: true
+            )
+        }
+        add("new.other", "Other connection", "shippingbox", "Session") { [weak self] in self?.newConnectionTab(
+            .other,
+            remember: true
+        ) }
         add("agents.share", "Share with Agents", "sparkles", "Terminal") { [weak self] in
             guard let self, let tab = self.selected, tab.desktop == nil else { return }
             self.shareWithAgents(tab, selection: WorkspaceModel.terminalSelection())
         }
-        add("discover", "Discover hosts…", "dot.radiowaves.left.and.right", "Session") { [weak self] in self?.openTool(.discovery) }
+        add("discover", "Discover hosts…", "dot.radiowaves.left.and.right", "Session") { [weak self] in
+            self?.openTool(.discovery)
+        }
         if let tab = selected {
             if tab.connected || tab.busy {
                 add("disconnect", "Disconnect and close this session", "xmark.circle", "Session") { [weak self] in
@@ -112,15 +159,29 @@ extension WorkspaceModel {
         }
 
         if canSplit(selection) {
-            add("split.side", "Split side by side", "rectangle.split.2x1", "Panes", shortcut: "⌘D") { [weak self] in self?.splitWorkspace(.sideBySide) }
-            add("split.stacked", "Split top and bottom", "rectangle.split.1x2", "Panes", shortcut: "⇧⌘D") { [weak self] in self?.splitWorkspace(.stacked) }
+            add("split.side", "Split side by side", "rectangle.split.2x1", "Panes", shortcut: "⌘D") { [weak self] in
+                self?.splitWorkspace(.sideBySide)
+            }
+            add("split.stacked", "Split top and bottom", "rectangle.split.1x2", "Panes", shortcut: "⇧⌘D") { [weak self] in
+                self?.splitWorkspace(.stacked)
+            }
         }
         if split != nil {
             add("split.close", "Close split view", "rectangle", "Panes") { [weak self] in self?.closeSplit() }
-            add("split.broadcast", broadcastInput ? "Stop typing into all panes" : "Type into all panes", "dot.radiowaves.left.and.right",
-                "Panes", shortcut: "⌥⌘I") { [weak self] in self?.toggleBroadcastInput() }
-            add("split.maximize", maximizedPane == nil ? "Maximize pane" : "Restore pane", "arrow.up.left.and.arrow.down.right", "Panes",
-                shortcut: "⇧⌘↩") { [weak self] in
+            add(
+                "split.broadcast",
+                broadcastInput ? "Stop typing into all panes" : "Type into all panes",
+                "dot.radiowaves.left.and.right",
+                "Panes",
+                shortcut: "⌥⌘I"
+            ) { [weak self] in self?.toggleBroadcastInput() }
+            add(
+                "split.maximize",
+                maximizedPane == nil ? "Maximize pane" : "Restore pane",
+                "arrow.up.left.and.arrow.down.right",
+                "Panes",
+                shortcut: "⇧⌘↩"
+            ) { [weak self] in
                 guard let self, let id = self.maximizedPane ?? self.selection else { return }
                 self.toggleMaximizedPane(id)
             }
@@ -128,47 +189,93 @@ extension WorkspaceModel {
 
         if let tab = selected, tab.terminalReady || recordings.isRecording(tab) {
             if hasShellIntegration(tab) {
-                add("prompt.previous", "Previous prompt", "arrow.up.to.line", "Terminal", shortcut: "⌘↑") { [weak self] in self?.navigate(.previousPrompt) }
-                add("prompt.next", "Next prompt", "arrow.down.to.line", "Terminal", shortcut: "⌘↓") { [weak self] in self?.navigate(.nextPrompt) }
+                add("prompt.previous", "Previous prompt", "arrow.up.to.line", "Terminal", shortcut: "⌘↑") { [weak self] in
+                    self?.navigate(.previousPrompt)
+                }
+                add("prompt.next", "Next prompt", "arrow.down.to.line", "Terminal", shortcut: "⌘↓") { [weak self] in
+                    self?.navigate(.nextPrompt)
+                }
                 if tab.lastCommand != nil {
-                    add("prompt.output", "Select output of last command", "text.badge.checkmark", "Terminal", shortcut: "⇧⌘A") { [weak self] in
+                    add(
+                        "prompt.output",
+                        "Select output of last command",
+                        "text.badge.checkmark",
+                        "Terminal",
+                        shortcut: "⇧⌘A"
+                    ) { [weak self] in
                         self?.navigate(.selectLastOutput)
                     }
                 }
             } else if tab.terminalReady {
-                add("integration", "Enable shell integration", "wand.and.stars", "Terminal") { [weak self] in self?.installShellIntegration(tab) }
+                add("integration", "Enable shell integration", "wand.and.stars", "Terminal") { [weak self] in
+                    self?.installShellIntegration(tab)
+                }
             }
-            add("record", recordings.isRecording(tab) ? "Stop recording" : "Start recording", "record.circle", "Terminal",
-                shortcut: "⌥⌘R") { [weak self] in self?.toggleRecording(tab) }
+            add(
+                "record",
+                recordings.isRecording(tab) ? "Stop recording" : "Start recording",
+                "record.circle",
+                "Terminal",
+                shortcut: "⌥⌘R"
+            ) { [weak self] in self?.toggleRecording(tab) }
         }
-        add("video", videos.active != nil ? "Stop window video" : "Record window video", "record.circle", "Window",
-            shortcut: "⇧⌘R") { [weak self] in self?.toggleWindowVideo() }
+        add(
+            "video",
+            videos.active != nil ? "Stop window video" : "Record window video",
+            "record.circle",
+            "Window",
+            shortcut: "⇧⌘R"
+        ) { [weak self] in self?.toggleWindowVideo() }
         add("recordings", "Recordings…", "play.rectangle", "Terminal") { [weak self] in self?.showRecordings() }
         add("history", "Session Log", "clock.arrow.circlepath", "Session") { [weak self] in self?.showConnectionHistory() }
-        add("sftp.command", "New session from sftp command", "arrow.up.arrow.down.circle", "Session") { [weak self] in self?.showSFTPCommand() }
+        add("sftp.command", "New session from sftp command", "arrow.up.arrow.down.circle", "Session") { [weak self] in
+            self?.showSFTPCommand()
+        }
         add("runbooks", "Runbooks…", "book.pages", "Terminal") { [weak self] in self?.showRunbooks() }
         for file in runbooks.files.prefix(30) {
-            add("runbook." + file.lastPathComponent, file.deletingPathExtension().lastPathComponent, "book.pages", "Runbooks") { [weak self] in
+            add(
+                "runbook." + file.lastPathComponent,
+                file.deletingPathExtension().lastPathComponent,
+                "book.pages",
+                "Runbooks"
+            ) { [weak self] in
                 self?.runbooks.selected = file
                 self?.showRunbooks()
             }
         }
 
-        add("files", workspaceMode == .files ? "Terminal" : "File transfer", workspaceMode == .files ? "terminal" : "folder", "View") { [weak self] in
+        add(
+            "files",
+            workspaceMode == .files ? "Terminal" : "File transfer",
+            workspaceMode == .files ? "terminal" : "folder",
+            "View"
+        ) { [weak self] in
             guard let self else { return }
-            if self.workspaceMode == .files { self.showTerminal() } else { self.openFileTransfer(for: nil) }
+            if self.workspaceMode == .files {
+                self.showTerminal()
+            } else {
+                self.openFileTransfer(for: nil)
+            }
         }
         for layout in WorkspaceLayout.allCases where layout != self.layout {
-            commands.append(PaletteCommand(id: "layout." + layout.rawValue, title: T("Layout") + ": " + layout.title,
-                                           symbol: layout.symbol, section: T("View")) { [weak self] in
+            commands.append(PaletteCommand(
+                id: "layout." + layout.rawValue,
+                title: T("Layout") + ": " + layout.title,
+                symbol: layout.symbol,
+                section: T("View")
+            ) { [weak self] in
                 withAnimation(.easeInOut(duration: 0.2)) {
                     do { try self?.selectLayout(layout) } catch { self?.error = error.localizedDescription }
                 }
             })
         }
         for theme in themes where theme.id != themeID {
-            commands.append(PaletteCommand(id: "theme." + theme.id, title: T("Color theme") + ": " + theme.title,
-                                           symbol: "paintpalette", section: T("View")) { [weak self] in
+            commands.append(PaletteCommand(
+                id: "theme." + theme.id,
+                title: T("Color theme") + ": " + theme.title,
+                symbol: "paintpalette",
+                section: T("View")
+            ) { [weak self] in
                 do { try self?.selectTheme(theme.id) } catch { self?.error = error.localizedDescription }
             })
         }
@@ -180,6 +287,13 @@ extension WorkspaceModel {
         }
         if let openWindow {
             add("settings", "Settings…", "gearshape", "Gloamux", shortcut: "⌘,") { openWindow(id: SettingsWindow.id) }
+            add("help", "Gloamux Help", "book", "Gloamux", shortcut: "⌘?") { UserGuide.open() }
+            add("feedback.send", "Send Feedback", "star.bubble", "Gloamux") {
+                FeedbackWindow.show(.feedback, source: .palette, openWindow: openWindow)
+            }
+            add("feedback.problem", "Report Problem", "exclamationmark.bubble", "Gloamux") {
+                FeedbackWindow.show(.problem, source: .palette, openWindow: openWindow)
+            }
         }
 
         let seen = Set(recent.map(\.id))
@@ -203,12 +317,23 @@ struct CommandPalette: View {
         // "sftp command" is a search; a pasted command has an account, an option, or a URL.
         if SFTPCommand.looksLike(query), ["@", " -", "://"].contains(where: query.contains) {
             let text = query
-            matches.insert(PaletteCommand(id: "sftp.pasted", title: T("New session from sftp command"), symbol: "arrow.up.arrow.down.circle",
-                                          section: T("Session")) { [weak model] in model?.showSFTPCommand(text) }, at: 0)
+            matches.insert(
+                PaletteCommand(
+                    id: "sftp.pasted",
+                    title: T("New session from sftp command"),
+                    symbol: "arrow.up.arrow.down.circle",
+                    section: T("Session")
+                ) { [weak model] in model?.showSFTPCommand(text) },
+                at: 0
+            )
         } else if let direct = SavedConnection.quickTarget(query) {
             let address = "\(direct.username)@\(direct.host)" + (direct.port == 22 ? "" : ":\(direct.port)")
-            matches.insert(PaletteCommand(id: "direct", title: String(format: T("Connect directly to %@"), address),
-                                          symbol: "arrow.up.right", section: T("Session")) { [weak model] in
+            matches.insert(PaletteCommand(
+                id: "direct",
+                title: String(format: T("Connect directly to %@"), address),
+                symbol: "arrow.up.right",
+                section: T("Session")
+            ) { [weak model] in
                 model?.openSaved(SessionTreeNode(name: address, connection: direct))
             }, at: 0)
         }
@@ -225,9 +350,15 @@ struct CommandPalette: View {
                     .appFont(.system(size: 15))
                     .focused($focused)
                     .onSubmit { run(items) }
-                    .onKeyPress(.upArrow) { move(-1, count: items.count); return .handled }
-                    .onKeyPress(.downArrow) { move(1, count: items.count); return .handled }
-                    .onKeyPress(.escape) { close(); return .handled }
+                    .onKeyPress(.upArrow) { move(-1, count: items.count)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) { move(1, count: items.count)
+                        return .handled
+                    }
+                    .onKeyPress(.escape) { close()
+                        return .handled
+                    }
                     .accessibilityIdentifier("commandPaletteField")
             }
             .padding(.horizontal, 14).frame(height: 46)
@@ -240,14 +371,18 @@ struct CommandPalette: View {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                                 row(item, selected: index == selection)
-                                    .onTapGesture { selection = index; run(items) }
+                                    .onTapGesture { selection = index
+                                        run(items)
+                                    }
                             }
                         }
                         .padding(6)
                     }
                     .frame(maxHeight: 380)
                     .onChange(of: selection) { _, index in
-                        if items.indices.contains(index) { scroll.scrollTo(items[index].id) }
+                        if items.indices.contains(index) {
+                            scroll.scrollTo(items[index].id)
+                        }
                     }
                 }
             }
@@ -266,14 +401,20 @@ struct CommandPalette: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).lineLimit(1)
                 if let detail = item.detail, !detail.isEmpty {
-                    Text(detail).appFont(.caption).lineLimit(1).foregroundStyle(selected ? Color.white.opacity(0.8) : Color.secondary)
+                    Text(detail).appFont(.caption).lineLimit(1).foregroundStyle(selected
+                        ? Color.white.opacity(0.8)
+                        : Color.secondary)
                 }
             }
             Spacer(minLength: 8)
             if let shortcut = item.shortcut {
-                Text(shortcut).appFont(.caption.monospaced()).foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                Text(shortcut).appFont(.caption.monospaced()).foregroundStyle(selected
+                    ? Color.white.opacity(0.85)
+                    : Color.secondary)
             }
-            Text(item.section).appFont(.caption).foregroundStyle(selected ? Color.white.opacity(0.75) : Color.secondary.opacity(0.8))
+            Text(item.section).appFont(.caption).foregroundStyle(selected
+                ? Color.white.opacity(0.75)
+                : Color.secondary.opacity(0.8))
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .foregroundStyle(selected ? Color.white : Color.primary)
@@ -293,7 +434,9 @@ struct CommandPalette: View {
         command.run()
     }
 
-    private func close() { model.commandPaletteShown = false }
+    private func close() {
+        model.commandPaletteShown = false
+    }
 }
 
 /// Gloamux in the menu bar: find and open a saved session, reopen recent ones, start and stop saved tunnels,
@@ -307,7 +450,9 @@ public struct MenuBarPanel: View {
     @State private var query = ""
 
     public init(model: WorkspaceModel) {
-        self.model = model; tree = model.sessionTree; recents = model.recents
+        self.model = model
+        tree = model.sessionTree
+        recents = model.recents
     }
 
     public var body: some View {
@@ -324,7 +469,10 @@ public struct MenuBarPanel: View {
             if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 section(T("Results")) {
                     if let direct = SavedConnection.quickTarget(query) {
-                        rowButton(String(format: T("Connect directly to %@"), "\(direct.username)@\(direct.host)"), symbol: "arrow.up.right") {
+                        rowButton(
+                            String(format: T("Connect directly to %@"), "\(direct.username)@\(direct.host)"),
+                            symbol: "arrow.up.right"
+                        ) {
                             open(SessionTreeNode(name: "\(direct.username)@\(direct.host)", connection: direct))
                         }
                     }
@@ -338,8 +486,13 @@ public struct MenuBarPanel: View {
                 if !attention.isEmpty {
                     section(T("Finished commands")) {
                         ForEach(attention) { tab in
-                            rowButton(UIStrings.text(tab.title, language: model.language), symbol: "bell.badge",
-                                      detail: tab.lastCommand?.command) { show(); model.reveal(tab: tab.id) }
+                            rowButton(
+                                UIStrings.text(tab.title, language: model.language),
+                                symbol: "bell.badge",
+                                detail: tab.lastCommand?.command
+                            ) { show()
+                                model.reveal(tab: tab.id)
+                            }
                         }
                     }
                 }
@@ -354,10 +507,14 @@ public struct MenuBarPanel: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Button { show(); model.addLocalTab() } label: { Label(T("Local terminal"), systemImage: "terminal") }
+                Button { show()
+                    model.addLocalTab()
+                } label: { Label(T("Local terminal"), systemImage: "terminal") }
                 Spacer()
                 Button { show() } label: { Label(T("Open Gloamux"), systemImage: "macwindow") }
-                Button { openWindow(id: SettingsWindow.id); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "gearshape") }
+                Button { openWindow(id: SettingsWindow.id)
+                    NSApp.activate(ignoringOtherApps: true)
+                } label: { Image(systemName: "gearshape") }
                     .help(T("Settings…"))
             }
             .buttonStyle(.borderless)
@@ -372,14 +529,17 @@ public struct MenuBarPanel: View {
         return tree.nodes.filter { node in
             guard !node.isFolder else { return false }
             let address = node.connection.map { "\($0.accountPrefix)\($0.host):\($0.port)" } ?? node.container?.summary ?? ""
-            return words.allSatisfy { word in node.name.localizedStandardContains(word) || address.localizedStandardContains(word) }
+            return words
+                .allSatisfy { word in node.name.localizedStandardContains(word) || address.localizedStandardContains(word) }
         }
     }
 
     private func openFirst() {
         if let direct = SavedConnection.quickTarget(query) {
             open(SessionTreeNode(name: "\(direct.username)@\(direct.host)", connection: direct))
-        } else if let first = matches.first { open(first) }
+        } else if let first = matches.first {
+            open(first)
+        }
     }
 
     private func open(_ node: SessionTreeNode) {
@@ -398,8 +558,12 @@ public struct MenuBarPanel: View {
 
     private func sessionRow(_ node: SessionTreeNode) -> some View {
         let detail = node.connection.map { "\($0.accountPrefix)\($0.host)" } ?? node.container?.summary
-        return rowButton(node.name, symbol: node.container?.tool.symbol ?? "server.rack", detail: detail,
-                         environment: tree.effectiveEnvironment(node.id)) { open(node) }
+        return rowButton(
+            node.name,
+            symbol: node.container?.tool.symbol ?? "server.rack",
+            detail: detail,
+            environment: tree.effectiveEnvironment(node.id)
+        ) { open(node) }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -409,15 +573,24 @@ public struct MenuBarPanel: View {
         }
     }
 
-    private func rowButton(_ title: String, symbol: String, detail: String? = nil, environment: SessionEnvironment? = nil,
-                           action: @escaping () -> Void) -> some View {
+    private func rowButton(
+        _ title: String,
+        symbol: String,
+        detail: String? = nil,
+        environment: SessionEnvironment? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).frame(width: 16).foregroundStyle(.secondary)
                 Text(title).lineLimit(1)
-                if let environment { EnvironmentBadge(environment: environment) }
+                if let environment {
+                    EnvironmentBadge(environment: environment)
+                }
                 Spacer(minLength: 6)
-                if let detail { Text(detail).appFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+                if let detail {
+                    Text(detail).appFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
             }
             .padding(.horizontal, 4).padding(.vertical, 3)
             .contentShape(Rectangle())
@@ -430,7 +603,10 @@ private struct MenuRowStyle: ButtonStyle {
     @State private var hovering = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Color.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 5))
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0),
+                in: RoundedRectangle(cornerRadius: 5)
+            )
             .onHover { hovering = $0 }
     }
 }
@@ -441,20 +617,24 @@ private struct TunnelRow: View {
     let node: SessionTreeNode
 
     var body: some View {
-        let tab = (model.tabs + model.sessionWindows.values.map(\.tab)).first { $0.savedSessionID == node.id && ($0.connected || $0.busy) }
+        let tab = (model.tabs + model.sessionWindows.values.map(\.tab))
+            .first { $0.savedSessionID == node.id && ($0.connected || $0.busy) }
         let rules = node.connection?.forwardingRules ?? []
         HStack(spacing: 8) {
             Circle().fill(color(tab)).frame(width: 7, height: 7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(node.name).lineLimit(1)
-                Text(rules.map { $0.address() }.joined(separator: ", ")).appFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(rules.map { $0.address() }.joined(separator: ", ")).appFont(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
                 if let tab, !tab.forwardingErrors.isEmpty {
                     Text(tab.forwardingErrors.joined(separator: "; ")).appFont(.caption).foregroundStyle(.red).lineLimit(2)
                 }
             }
             Spacer(minLength: 6)
             if let tab {
-                if tab.busy { ProgressView().controlSize(.mini) }
+                if tab.busy {
+                    ProgressView().controlSize(.mini)
+                }
                 Text("\(tab.forwards.count)/\(rules.count)").appFont(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .help(T("Forwards running"))
                 Button(T("Stop")) { Task { await model.disconnectAndClose(tab) } }.controlSize(.small)
@@ -467,7 +647,9 @@ private struct TunnelRow: View {
 
     private func color(_ tab: SessionTab?) -> Color {
         guard let tab else { return Color.secondary.opacity(0.4) }
-        if tab.busy { return .orange }
+        if tab.busy {
+            return .orange
+        }
         let rules = node.connection?.forwardingRules?.count ?? 0
         return tab.forwards.count >= rules && tab.forwardingErrors.isEmpty ? .green : .orange
     }

@@ -5,8 +5,11 @@ import Foundation
 enum ViewEvaluations {
     #if DEBUG
     nonisolated(unsafe) static var counts: [String: Int] = [:]
-    static func note(_ name: String) { counts[name, default: 0] += 1 }
+    static func note(_ name: String) {
+        counts[name, default: 0] += 1
+    }
     #else
-    @inline(__always) static func note(_ name: String) {}
+    @inline(__always)
+    static func note(_ name: String) { }
     #endif
 }

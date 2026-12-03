@@ -1,22 +1,23 @@
-import XCTest
+@testable import App
 import AppKit
 import Darwin
 import MasterPassword
-@testable import App
+import XCTest
 
 /// Export and Import of all settings, and the serial line settings of the Other connection form.
-@MainActor final class ConfigBackupTests: XCTestCase {
+@MainActor
+final class ConfigBackupTests: XCTestCase {
     private var saved: UserDefaults!
 
     override func setUp() async throws {
         _ = NSApplication.shared
         saved = WorkspaceCommand.preferences
-        let name = "gloamux-test-\(UUID().uuidString)"
-        WorkspaceCommand.preferences = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        WorkspaceCommand.preferences = try scratchDefaults("gloamux-test").defaults
     }
 
-    override func tearDown() async throws { WorkspaceCommand.preferences = saved }
+    override func tearDown() async throws {
+        WorkspaceCommand.preferences = saved
+    }
 
     private func folder() -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-backup-\(UUID())")
@@ -25,12 +26,18 @@ import MasterPassword
     }
 
     /// A workspace with a session, a runbook, a setting, a vault that travels sealed, and a saved sign-in that stays.
-    private func source() throws -> URL { try sourceWorkspace().storage }
+    private func source() throws -> URL {
+        try sourceWorkspace().storage
+    }
 
     private func sourceWorkspace() throws -> WorkspaceModel {
         let root = folder()
         let model = try WorkspaceModel(storage: root)
-        try model.sessionTree.add(name: "Build server", parent: nil, connection: SavedConnection(host: "build.test", username: "alice"))
+        try model.sessionTree.add(
+            name: "Build server",
+            parent: nil,
+            connection: SavedConnection(host: "build.test", username: "alice")
+        )
         let runbooks = root.appendingPathComponent("runbooks", isDirectory: true)
         try FileManager.default.createDirectory(at: runbooks, withIntermediateDirectories: true)
         try Data("# Deploy\n".utf8).write(to: runbooks.appendingPathComponent("Deploy.md"))
@@ -74,8 +81,11 @@ import MasterPassword
         let current = try MasterVault.create(password: "other-master", iterations: 100).serialized()
         try current.write(to: target.appendingPathComponent("password-vault.json"))
         try ConfigBackup.restore(backup, storage: target)
-        XCTAssertEqual(try Data(contentsOf: target.appendingPathComponent("password-vault.json")), current,
-                       "An older backup without a vault does not remove the vault.")
+        XCTAssertEqual(
+            try Data(contentsOf: target.appendingPathComponent("password-vault.json")),
+            current,
+            "An older backup without a vault does not remove the vault."
+        )
 
         var document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         document["vault"] = ["version": "not a vault"]
@@ -105,7 +115,11 @@ import MasterPassword
 
         let target = folder()
         let before = try WorkspaceModel(storage: target)
-        try before.sessionTree.add(name: "Old server", parent: nil, connection: SavedConnection(host: "old.test", username: "bob"))
+        try before.sessionTree.add(
+            name: "Old server",
+            parent: nil,
+            connection: SavedConnection(host: "old.test", username: "bob")
+        )
         try Data(#"{"secret":"KEEP"}"#.utf8).write(to: target.appendingPathComponent("saved-sign-ins.json"))
         let oldVault = try MasterVault.create(password: "old-master", iterations: 100).serialized()
         try oldVault.write(to: target.appendingPathComponent("password-vault.json"))
@@ -114,20 +128,32 @@ import MasterPassword
         WorkspaceCommand.preferences.set(5000, forKey: TerminalPreferences.scrollbackKey)
 
         let safety = try ConfigBackup.restore(try ConfigBackup.read(file), storage: target)
-        XCTAssertEqual(try String(contentsOf: target.appendingPathComponent("saved-sign-ins.json"), encoding: .utf8), #"{"secret":"KEEP"}"#)
+        XCTAssertEqual(
+            try String(contentsOf: target.appendingPathComponent("saved-sign-ins.json"), encoding: .utf8),
+            #"{"secret":"KEEP"}"#
+        )
         try FileManager.default.removeItem(at: target.appendingPathComponent("saved-sign-ins.json"))
         let after = try WorkspaceModel(storage: target)
         XCTAssertEqual(after.sessionTree.nodes.map(\.name), ["Build server"])
         XCTAssertEqual(WorkspaceCommand.preferences.double(forKey: TerminalPreferences.fontSizeKey), 15)
-        XCTAssertNil(WorkspaceCommand.preferences.object(forKey: TerminalPreferences.scrollbackKey), "a setting the backup lacks returns to its default")
+        XCTAssertNil(
+            WorkspaceCommand.preferences.object(forKey: TerminalPreferences.scrollbackKey),
+            "a setting the backup lacks returns to its default"
+        )
         XCTAssertTrue(FileManager.default.fileExists(atPath: target.appendingPathComponent("runbooks/Deploy.md").path))
         let old = try String(contentsOf: safety.appendingPathComponent("sessions.json"), encoding: .utf8)
         XCTAssertTrue(old.contains("old.test"))
         let restored = try MasterVault.load(Data(contentsOf: target.appendingPathComponent("password-vault.json")))
-        XCTAssertEqual(try restored.unlocked(password: "master-secret").retrieve(id: "alice@[build.test]:22"), "TOPSECRET-VAULT",
-                       "The vault comes back and opens with the master password it was made with.")
-        XCTAssertEqual(try Data(contentsOf: safety.appendingPathComponent("password-vault.json")), oldVault,
-                       "The replaced vault is kept with the other previous files.")
+        XCTAssertEqual(
+            try restored.unlocked(password: "master-secret").retrieve(id: "alice@[build.test]:22"),
+            "TOPSECRET-VAULT",
+            "The vault comes back and opens with the master password it was made with."
+        )
+        XCTAssertEqual(
+            try Data(contentsOf: safety.appendingPathComponent("password-vault.json")),
+            oldVault,
+            "The replaced vault is kept with the other previous files."
+        )
     }
 
     func testCommandLineImportNeedsGloamuxClosed() async throws {
@@ -138,7 +164,7 @@ import MasterPassword
         do {
             _ = try await WorkspaceCommand.run(["config", "import", file.path], model: model, live: true)
             XCTFail("import ran inside the open app")
-        } catch {}
+        } catch { }
         let offline = try WorkspaceModel(storage: folder())
         let reply = try await WorkspaceCommand.run(["config", "import", file.path], model: offline, live: false)
         let result = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
@@ -151,7 +177,9 @@ import MasterPassword
         var main: Int32 = 0, side: Int32 = 0
         var name = [CChar](repeating: 0, count: 128)
         XCTAssertEqual(openpty(&main, &side, &name, nil, nil), 0)
-        defer { Darwin.close(main); Darwin.close(side) }
+        defer { Darwin.close(main)
+            Darwin.close(side)
+        }
         let path = String(cString: name)
         let port = try SerialPort(path: path, settings: .init(baud: 19200, format: "7E2", flow: .dtrDsr)) { _ in }
         defer { port.close() }

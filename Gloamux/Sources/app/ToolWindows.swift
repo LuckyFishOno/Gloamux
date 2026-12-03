@@ -3,7 +3,15 @@ import SwiftUI
 
 /// Windows for tools that sit beside the terminals: recordings, runbooks, host discovery, host key history, and connection history.
 enum ToolWindowKind: String, CaseIterable {
-    case recordings, runbooks, discovery, hostKeyHistory, connectionHistory, containers, rdp, vnc, desktopEditor
+    case recordings
+    case runbooks
+    case discovery
+    case hostKeyHistory
+    case connectionHistory
+    case containers
+    case rdp
+    case vnc
+    case desktopEditor
 
     var title: String {
         switch self {
@@ -13,7 +21,9 @@ enum ToolWindowKind: String, CaseIterable {
         case .hostKeyHistory: return "Host keys"
         case .connectionHistory: return "Session Log"
         case .containers: return "Other session"
-        case .rdp, .vnc, .desktopEditor: return "Remote desktop"
+        case .rdp,
+             .vnc,
+             .desktopEditor: return "Remote desktop"
         }
     }
 
@@ -25,19 +35,27 @@ enum ToolWindowKind: String, CaseIterable {
         case .hostKeyHistory: return NSSize(width: 760, height: 480)
         case .connectionHistory: return NSSize(width: 940, height: 600)
         case .containers: return NSSize(width: 560, height: 430)
-        case .rdp, .vnc, .desktopEditor: return NSSize(width: 480, height: 330)
+        case .rdp,
+             .vnc,
+             .desktopEditor: return NSSize(width: 480, height: 330)
         }
     }
 }
 
-@MainActor final class ToolWindow: NSWindowController, NSWindowDelegate {
+@MainActor
+final class ToolWindow: NSWindowController, NSWindowDelegate {
     let kind: ToolWindowKind
     private weak var model: WorkspaceModel?
 
     init(model: WorkspaceModel, kind: ToolWindowKind, content: AnyView) {
-        self.kind = kind; self.model = model
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: kind.size),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        self.kind = kind
+        self.model = model
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: kind.size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
         window.title = T(kind.title)
         window.contentMinSize = NSSize(width: min(460, kind.size.width), height: min(320, kind.size.height))
         window.isReleasedWhenClosed = false
@@ -45,11 +63,18 @@ enum ToolWindowKind: String, CaseIterable {
         window.delegate = self
         window.contentView = NSHostingView(rootView: ToolWindowContent(model: model, content: content).appTextSize())
         let name = "GloamuxTool-" + kind.rawValue
-        if !window.setFrameUsingName(name) { window.center() }
-        if [.rdp, .vnc, .desktopEditor].contains(kind) { window.setContentSize(kind.size) }
+        if !window.setFrameUsingName(name) {
+            window.center()
+        }
+        if [.rdp, .vnc, .desktopEditor].contains(kind) {
+            window.setContentSize(kind.size)
+        }
         window.setFrameAutosaveName(name)
     }
-    required init?(coder: NSCoder) { fatalError("Tool windows require a workspace.") }
+
+    required init?(coder: NSCoder) {
+        fatalError("Tool windows require a workspace.")
+    }
 
     func windowWillClose(_ notification: Notification) {
         model?.toolWindows.removeValue(forKey: kind)
@@ -73,7 +98,9 @@ private struct ToolWindowContent: View {
 extension WorkspaceModel {
     func openTool(_ kind: ToolWindowKind, parent: UUID? = nil) {
         if let existing = toolWindows[kind] {
-            existing.showWindow(nil); existing.window?.makeKeyAndOrderFront(nil); return
+            existing.showWindow(nil)
+            existing.window?.makeKeyAndOrderFront(nil)
+            return
         }
         let content: AnyView
         switch kind {
@@ -82,7 +109,10 @@ extension WorkspaceModel {
         case .discovery: content = AnyView(HostDiscoveryView(model: self))
         case .hostKeyHistory: content = AnyView(HostKeyHistoryView(model: self))
         case .connectionHistory: content = AnyView(ConnectionHistoryView(model: self, history: history))
-        case .containers, .rdp, .vnc, .desktopEditor:
+        case .containers,
+             .rdp,
+             .vnc,
+             .desktopEditor:
             let tool: ContainerSession.Tool = kind == .containers ? .docker : kind == .vnc ? .vnc : .rdp
             let destination = kind == .containers ? sessionTree.destination : parent
             content = AnyView(ContainerSessionEditor(model: self, editing: nil, tool: tool, parent: destination) { [weak self] in
@@ -91,10 +121,19 @@ extension WorkspaceModel {
         }
         let window = ToolWindow(model: self, kind: kind, content: content)
         toolWindows[kind] = window
-        window.showWindow(nil); window.window?.makeKeyAndOrderFront(nil)
+        window.showWindow(nil)
+        window.window?.makeKeyAndOrderFront(nil)
     }
 
-    func showRecordings() { openTool(.recordings) }
-    func showRunbooks() { openTool(.runbooks) }
-    public func showCommandPalette() { commandPaletteShown = true }
+    func showRecordings() {
+        openTool(.recordings)
+    }
+
+    func showRunbooks() {
+        openTool(.runbooks)
+    }
+
+    public func showCommandPalette() {
+        commandPaletteShown = true
+    }
 }

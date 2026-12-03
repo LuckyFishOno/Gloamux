@@ -1,9 +1,12 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 final class ShellIntegrationTests: XCTestCase {
     private func screen(rows: Int = 6, cols: Int = 40, scrollback: Int = 100) -> TerminalScreen {
-        var options = TerminalOptions(); options.rows = rows; options.cols = cols; options.scrollbackSize = scrollback
+        var options = TerminalOptions()
+        options.rows = rows
+        options.cols = cols
+        options.scrollbackSize = scrollback
         return TerminalScreen(options: options)
     }
 
@@ -21,7 +24,14 @@ final class ShellIntegrationTests: XCTestCase {
         XCTAssertEqual(s.text(lines: first.outputLine!..<first.endLine!), "one\ntwo")
         XCTAssertEqual(s.commandMarks[1].promptLine, 3)
         let events = s.takeEvents()
-        guard case .commandFinished(let mark)? = events.first(where: { if case .commandFinished = $0 { return true }; return false }) else {
+        guard
+            case .commandFinished(let mark)? = events.first(where: {
+                if case .commandFinished = $0 {
+                    return true
+                }
+                return false
+            })
+        else {
             return XCTFail("expected a finished command event")
         }
         XCTAssertEqual(mark.exitCode, 2)
@@ -31,7 +41,12 @@ final class ShellIntegrationTests: XCTestCase {
     func testAFinishWithoutARunCommandRaisesNoEvent() {
         let s = screen()
         s.feed("\u{1b}]133;A\u{07}% \u{1b}]133;B\u{07}\r\n\u{1b}]133;D;0\u{07}\u{1b}]133;A\u{07}% ")
-        XCTAssertFalse(s.takeEvents().contains { if case .commandFinished = $0 { return true }; return false })
+        XCTAssertFalse(s.takeEvents().contains {
+            if case .commandFinished = $0 {
+                return true
+            }
+            return false
+        })
     }
 
     func testAbsoluteLinesKeepCountingAfterScrollbackIsTrimmed() {

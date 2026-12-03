@@ -1,10 +1,11 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// Interface text never ends with an ellipsis, in any shipped language.
 final class InterfaceTextTests: XCTestCase {
     private func values(_ language: String) throws -> [String: String] {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("Sources/app/Resources/\(language).lproj/Localizable.strings")
         let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], url.path)
         XCTAssertFalse(table.isEmpty)

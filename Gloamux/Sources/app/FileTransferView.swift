@@ -1,11 +1,13 @@
-import UniformTypeIdentifiers
 import AppKit
-import SwiftUI
 import FileTransfer
+import SwiftUI
+import UniformTypeIdentifiers
 
 /// What the main window shows in the macOS layout.
 enum WorkspaceMode: String, CaseIterable {
-    case files, terminal, log
+    case files
+    case terminal
+    case log
 
     var title: String {
         switch self {
@@ -33,7 +35,11 @@ struct WorkspaceModeSwitch: View {
 
     private func segment(_ value: WorkspaceMode) -> some View {
         let selected = mode == value
-        return Button { if !selected { choose(value) } } label: {
+        return Button {
+            if !selected {
+                choose(value)
+            }
+        } label: {
             // The bold title is laid out hidden underneath, so choosing one doesn't change its width.
             ZStack {
                 Text(value.title).appFont(.system(size: 12, weight: .semibold)).hidden()
@@ -41,17 +47,17 @@ struct WorkspaceModeSwitch: View {
                     .appFont(.system(size: 12, weight: selected ? .semibold : .regular))
                     .foregroundStyle(theme.foreground.color.opacity(selected ? 1 : 0.6))
             }
-                .lineLimit(1)
-                .frame(minWidth: 32)
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .frame(maxWidth: .infinity)
-                .background {
-                    if selected {
-                        RoundedRectangle(cornerRadius: 5).fill(theme.background.color)
-                            .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
-                    }
+            .lineLimit(1)
+            .frame(minWidth: 32)
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 5).fill(theme.background.color)
+                        .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
                 }
-                .contentShape(Rectangle())
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -86,32 +92,49 @@ struct EqualWidthRow: Layout {
 
 /// Which server the two-pane view shows. In the Default layout's main window it follows the selected tab; in the Classic
 /// and Workbench layouts' own window it is picked from a menu.
-@MainActor final class TransferTarget: ObservableObject {
+@MainActor
+final class TransferTarget: ObservableObject {
     let followsSelection: Bool
     @Published var tabID: UUID?
-    init(followsSelection: Bool) { self.followsSelection = followsSelection }
+    init(followsSelection: Bool) {
+        self.followsSelection = followsSelection
+    }
 }
 
 /// The Classic and Workbench layouts open file transfer in its own window.
-@MainActor final class FileTransferWindow: NSWindowController {
+@MainActor
+final class FileTransferWindow: NSWindowController {
     let target = TransferTarget(followsSelection: false)
     let local = LocalBrowserState()
 
     init(model: WorkspaceModel) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 720),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1120, height: 720),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
         window.title = T("File Transfer")
         window.minSize = NSSize(width: 820, height: 480)
         window.isReleasedWhenClosed = false
         super.init(window: window)
-        window.contentView = NSHostingView(rootView: FileTransferWindowContent(model: model, local: local, target: target).appTextSize())
-        if !window.setFrameUsingName("GloamuxFileTransfer") { window.center() }
+        window
+            .contentView = NSHostingView(rootView: FileTransferWindowContent(model: model, local: local, target: target)
+                .appTextSize())
+        if !window.setFrameUsingName("GloamuxFileTransfer") {
+            window.center()
+        }
         window.setFrameAutosaveName("GloamuxFileTransfer")
     }
-    required init?(coder: NSCoder) { fatalError("The transfer window requires a workspace.") }
+
+    required init?(coder: NSCoder) {
+        fatalError("The transfer window requires a workspace.")
+    }
 
     func select(_ tab: SessionTab?) {
-        if let tab { target.tabID = tab.id }
+        if let tab {
+            target.tabID = tab.id
+        }
     }
 }
 
@@ -138,12 +161,18 @@ struct LocalItem: Identifiable, Hashable {
     let modified: Date
     /// An app or other package, read with the listing so drawing a row does not ask the disk again.
     var isPackage = false
-    var id: String { url.path }
+    var id: String {
+        url.path
+    }
+
     /// The `..` row at the top of a file list.
-    var isParent: Bool { name == ".." }
+    var isParent: Bool {
+        name == ".."
+    }
 }
 
-@MainActor final class LocalBrowserState: ObservableObject {
+@MainActor
+final class LocalBrowserState: ObservableObject {
     @Published var folder = FileManager.default.homeDirectoryForCurrentUser
     @Published var items: [LocalItem] = []
     @Published var showsHidden = false
@@ -154,18 +183,22 @@ struct LocalItem: Identifiable, Hashable {
     private var generation = 0
 
     /// Lists the folder away from the main actor: a large folder or a network volume can take a long time to read.
-    @discardableResult func load(_ url: URL? = nil) -> Task<Void, Never> {
+    @discardableResult
+    func load(_ url: URL? = nil) -> Task<Void, Never> {
         let target = (url ?? folder).standardizedFileURL
         let hidden = showsHidden
         generation += 1
         let mine = generation
         loading = true
         return Task { @MainActor [weak self] in
-            let listed = await Task.detached(priority: .userInitiated) { Result { try Self.list(target, showsHidden: hidden) } }.value
+            let listed = await Task.detached(priority: .userInitiated) { Result { try Self.list(target, showsHidden: hidden) } }
+                .value
             guard let self, self.generation == mine else { return }
             self.loading = false
             switch listed {
-            case .success(let items): self.items = items; self.folder = target; self.error = nil
+            case .success(let items): self.items = items
+                self.folder = target
+                self.error = nil
             case .failure(let error): self.error = error.localizedDescription
             }
         }
@@ -173,12 +206,20 @@ struct LocalItem: Identifiable, Hashable {
 
     nonisolated static func list(_ folder: URL, showsHidden: Bool) throws -> [LocalItem] {
         let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
-        let urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys,
-                                                                options: showsHidden ? [] : [.skipsHiddenFiles])
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: keys,
+            options: showsHidden ? [] : [.skipsHiddenFiles]
+        )
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            return LocalItem(url: url, name: url.lastPathComponent, isDirectory: values.isDirectory == true,
-                             size: UInt64(values.fileSize ?? 0), modified: values.contentModificationDate ?? .distantPast)
+            return LocalItem(
+                url: url,
+                name: url.lastPathComponent,
+                isDirectory: values.isDirectory == true,
+                size: UInt64(values.fileSize ?? 0),
+                modified: values.contentModificationDate ?? .distantPast
+            )
         }
     }
 }
@@ -190,12 +231,18 @@ struct RemoteItem: Identifiable, Hashable {
     let size: UInt64
     let modified: Date
     let permissions: UInt32?
-    var id: String { path }
+    var id: String {
+        path
+    }
+
     /// The `..` row at the top of a file list.
-    var isParent: Bool { name == ".." }
+    var isParent: Bool {
+        name == ".."
+    }
 }
 
-@MainActor final class RemoteBrowserState: ObservableObject {
+@MainActor
+final class RemoteBrowserState: ObservableObject {
     @Published var folder: String?
     @Published var items: [RemoteItem] = []
     @Published var showsHidden = false
@@ -209,7 +256,11 @@ struct RemoteItem: Identifiable, Hashable {
         generation += 1
         let mine = generation
         loading = true
-        defer { if generation == mine { loading = false } }
+        defer {
+            if generation == mine {
+                loading = false
+            }
+        }
         do {
             let transfer = try await model.sftp(for: tab)
             // A reply from a connection that has since ended or been replaced is dropped, even after it arrives.
@@ -217,10 +268,17 @@ struct RemoteItem: Identifiable, Hashable {
             let directory = try await transfer.readDirectory(path ?? folder ?? tab.remoteFolder ?? ".")
             guard generation == mine, tab.epoch == epoch else { return }
             items = directory.entries.map {
-                RemoteItem(path: RemoteTreeState.child(directory.path, $0.name), name: $0.name, isDirectory: $0.isDirectory,
-                           size: $0.size ?? 0, modified: $0.modified ?? .distantPast, permissions: $0.permissions)
+                RemoteItem(
+                    path: RemoteTreeState.child(directory.path, $0.name),
+                    name: $0.name,
+                    isDirectory: $0.isDirectory,
+                    size: $0.size ?? 0,
+                    modified: $0.modified ?? .distantPast,
+                    permissions: $0.permissions
+                )
             }
-            folder = directory.path; error = nil
+            folder = directory.path
+            error = nil
         } catch {
             guard generation == mine else { return }
             self.error = message(for: error)
@@ -228,7 +286,13 @@ struct RemoteItem: Identifiable, Hashable {
     }
 
     /// Forgets the folder and makes every request still under way stale.
-    func clear() { generation += 1; folder = nil; items = []; error = nil; loading = false }
+    func clear() {
+        generation += 1
+        folder = nil
+        items = []
+        error = nil
+        loading = false
+    }
 }
 
 // MARK: - Two-pane view
@@ -254,8 +318,12 @@ struct FileTransferView: View {
                 }
                 // The two panes always share the width equally, so the arrows stay in the middle at any size.
                 CenteredColumns {
-                    LocalFilePane(local: local, selection: $localSelection, upload: { urls in upload(urls) },
-                                  download: { paths in download(paths) })
+                    LocalFilePane(
+                        local: local,
+                        selection: $localSelection,
+                        upload: { urls in upload(urls) },
+                        download: { paths in download(paths) }
+                    )
                     transferButtons
                     remotePane
                 }
@@ -269,7 +337,9 @@ struct FileTransferView: View {
         }
         .background(model.theme.background.color)
         .onAppear {
-            if !openSessionFolder(), local.items.isEmpty { local.load() }
+            if !openSessionFolder(), local.items.isEmpty {
+                local.load()
+            }
             if !target.followsSelection, target.tabID == nil {
                 target.tabID = (model.selected.flatMap { $0.connected && !$0.isLocal ? $0 : nil } ?? model.remoteTabs.first)?.id
             }
@@ -277,11 +347,21 @@ struct FileTransferView: View {
         .onChange(of: currentTab?.id) { _, _ in openSessionFolder() }
         .onChange(of: queue.revision) { _, _ in
             local.load()
-            if let tab = currentTab { Task { await tab.remoteBrowser.load(nil, model: model, tab: tab) } }
+            if let tab = currentTab {
+                Task { await tab.remoteBrowser.load(nil, model: model, tab: tab) }
+            }
         }
-        .alert(T("Replace existing files?"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-            Button(T("Replace"), role: .destructive) { pending?.start(.replace); pending = nil }
-            Button(T("Skip existing")) { pending?.start(.skip); pending = nil }
+        .alert(T("Replace existing files?"), isPresented: Binding(get: { pending != nil }, set: {
+            if !$0 {
+                pending = nil
+            }
+        })) {
+            Button(T("Replace"), role: .destructive) { pending?.start(.replace)
+                pending = nil
+            }
+            Button(T("Skip existing")) { pending?.start(.skip)
+                pending = nil
+            }
             Button(T("Cancel"), role: .cancel) { pending = nil }
         } message: { Text(pending.map { $0.conflicts.joined(separator: "\n") } ?? "") }
     }
@@ -293,7 +373,8 @@ struct FileTransferView: View {
     }
 
     /// Shows the folder on this Mac that the session was saved with. Returns false when it has none.
-    @discardableResult private func openSessionFolder() -> Bool {
+    @discardableResult
+    private func openSessionFolder() -> Bool {
         guard let path = currentTab?.localFolder else { return false }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { return false }
@@ -306,9 +387,14 @@ struct FileTransferView: View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.left.arrow.right").foregroundStyle(model.theme.accent.color)
             Text(T("File Transfer")).appFont(.system(size: 13, weight: .semibold))
-            AppPicker(T("Server"), selection: Binding(get: { target.tabID }, set: { target.tabID = $0 }),
-                      current: currentTab.map(\.account) ?? T("No connected server")) {
-                if currentTab == nil { Text(T("No connected server")).tag(UUID?.none) }
+            AppPicker(
+                T("Server"),
+                selection: Binding(get: { target.tabID }, set: { target.tabID = $0 }),
+                current: currentTab.map(\.account) ?? T("No connected server")
+            ) {
+                if currentTab == nil {
+                    Text(T("No connected server")).tag(UUID?.none)
+                }
                 ForEach(model.remoteTabs, id: \.id) { tab in
                     Text(tab.account + (tab.title != tab.host && tab.title != "New connection" ? "  ·  \(tab.title)" : ""))
                         .tag(Optional(tab.id))
@@ -316,21 +402,34 @@ struct FileTransferView: View {
             }
             .labelsHidden().frame(maxWidth: 340)
             Spacer()
-            if queue.isActive { ProgressView().controlSize(.small) }
+            if queue.isActive {
+                ProgressView().controlSize(.small)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
     }
 
-    @ViewBuilder private var remotePane: some View {
+    @ViewBuilder
+    private var remotePane: some View {
         if let tab = currentTab {
-            RemoteFilePane(model: model, tab: tab, remote: tab.remoteBrowser, selection: $remoteSelection,
-                           upload: { urls in upload(urls) }, download: { paths in download(paths) })
-                .id(tab.id)
+            RemoteFilePane(
+                model: model,
+                tab: tab,
+                remote: tab.remoteBrowser,
+                selection: $remoteSelection,
+                upload: { urls in upload(urls) },
+                download: { paths in download(paths) }
+            )
+            .id(tab.id)
         } else {
-            ContentUnavailableView(T("No connected server"), systemImage: "network",
-                                   description: Text(T(target.followsSelection ? "Select a tab connected over SSH to show its server here."
-                                                       : "Connect to a server over SSH, then choose it above.")))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView(
+                T("No connected server"),
+                systemImage: "network",
+                description: Text(T(target.followsSelection
+                        ? "Select a tab connected over SSH to show its server here."
+                        : "Connect to a server over SSH, then choose it above."))
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -342,7 +441,10 @@ struct FileTransferView: View {
             }
             .help(T("Upload the selected files to the server"))
             .disabled(localSelection.isEmpty || currentTab?.remoteBrowser.folder == nil)
-            Button { download((currentTab?.remoteBrowser.items ?? []).filter { remoteSelection.contains($0.id) }.map { ($0.path, $0.isDirectory) }) } label: {
+            Button { download((currentTab?.remoteBrowser.items ?? []).filter { remoteSelection.contains($0.id) }.map { (
+                $0.path,
+                $0.isDirectory
+            ) }) } label: {
                 Image(systemName: "arrow.left").frame(width: 22, height: 18)
             }
             .help(T("Download the selected files to this Mac"))
@@ -367,7 +469,11 @@ struct FileTransferView: View {
         Task {
             let conflicts = await queue.remoteConflicts(urls.map(\.lastPathComponent), in: folder, via: tab)
             let start: (TransferConflictPolicy) -> Void = { policy in queue.upload(urls, to: folder, via: tab, policy: policy) }
-            if conflicts.isEmpty { start(.replace) } else { pending = PendingTransfer(conflicts: conflicts, start: start) }
+            if conflicts.isEmpty {
+                start(.replace)
+            } else {
+                pending = PendingTransfer(conflicts: conflicts, start: start)
+            }
         }
     }
 
@@ -376,7 +482,11 @@ struct FileTransferView: View {
         let folder = local.folder
         let conflicts = TransferQueue.localConflicts(paths.map { ($0.path as NSString).lastPathComponent }, in: folder)
         let start: (TransferConflictPolicy) -> Void = { policy in queue.download(paths, to: folder, via: tab, policy: policy) }
-        if conflicts.isEmpty { start(.replace) } else { pending = PendingTransfer(conflicts: conflicts, start: start) }
+        if conflicts.isEmpty {
+            start(.replace)
+        } else {
+            pending = PendingTransfer(conflicts: conflicts, start: start)
+        }
     }
 }
 
@@ -385,7 +495,10 @@ struct FileTransferView: View {
 /// Drag payload for remote rows dropped on the local pane.
 enum RemoteFileDrag {
     static let prefix = "gloamux-remote-file:"
-    static func payload(_ item: RemoteItem) -> String { prefix + (item.isDirectory ? "d:" : "f:") + item.path }
+    static func payload(_ item: RemoteItem) -> String {
+        prefix + (item.isDirectory ? "d:" : "f:") + item.path
+    }
+
     static func parse(_ text: String) -> (path: String, isDirectory: Bool)? {
         guard text.hasPrefix(prefix) else { return nil }
         let body = text.dropFirst(prefix.count)
@@ -398,11 +511,15 @@ enum RemoteFileDrag {
 /// still receive the file itself.
 enum LocalFileDrag {
     static let prefix = "gloamux-local-file:"
-    static func payload(_ url: URL) -> String { prefix + url.path }
+    static func payload(_ url: URL) -> String {
+        prefix + url.path
+    }
+
     static func parse(_ text: String) -> URL? {
         guard text.hasPrefix(prefix), text.count > prefix.count else { return nil }
         return URL(fileURLWithPath: String(text.dropFirst(prefix.count)))
     }
+
     static func provider(_ url: URL) -> NSItemProvider {
         let provider = NSItemProvider(contentsOf: url) ?? NSItemProvider()
         provider.registerObject(payload(url) as NSString, visibility: .ownProcess)
@@ -410,16 +527,21 @@ enum LocalFileDrag {
     }
 
     /// The local file a drop carries: a row from This Mac, or a file from Finder.
-    @MainActor static func files(in providers: [NSItemProvider]) async -> [URL] {
+    @MainActor
+    static func files(in providers: [NSItemProvider]) async -> [URL] {
         var urls: [URL] = []
         for provider in providers {
-            if provider.canLoadObject(ofClass: NSString.self),
-               let text = await load(NSString.self, from: provider) as? String, let url = parse(text) {
+            if
+                provider.canLoadObject(ofClass: NSString.self),
+                let text = await load(NSString.self, from: provider) as? String, let url = parse(text)
+            {
                 urls.append(url)
                 continue
             }
-            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
-               let url = await load(NSURL.self, from: provider) as? URL, url.isFileURL {
+            if
+                provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+                let url = await load(NSURL.self, from: provider) as? URL, url.isFileURL
+            {
                 urls.append(url)
             }
         }
@@ -468,25 +590,36 @@ private struct LocalFilePane: View {
                 TextField(T("Local folder"), text: $pathDraft).textFieldStyle(.roundedBorder)
                     .onSubmit { local.load(URL(fileURLWithPath: (pathDraft as NSString).expandingTildeInPath)) }
                 Button { local.load() } label: { Image(systemName: "arrow.clockwise") }.help(T("Refresh"))
-                Button { nameDraft = ""; naming = LocalNaming(rename: nil) } label: { Image(systemName: "folder.badge.plus") }
+                Button { nameDraft = ""
+                    naming = LocalNaming(rename: nil)
+                } label: { Image(systemName: "folder.badge.plus") }
                     .help(T("New folder…"))
             }
             .buttonStyle(.borderless)
-            if let error = local.error { Text(error).appFont(.caption).foregroundStyle(.red).lineLimit(2) }
+            if let error = local.error {
+                Text(error).appFont(.caption).foregroundStyle(.red).lineLimit(2)
+            }
             Table(of: LocalItem.self, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn(T("Name"), value: \.name, comparator: .localizedStandard) { item in
                     Label { Text(item.name).lineLimit(1) } icon: {
                         // `..` shows a plain folder, like the folders below it.
-                        Image(nsImage: item.isParent ? NSWorkspace.shared.icon(for: .folder) : NSWorkspace.shared.icon(forFile: item.url.path))
+                        Image(nsImage: item.isParent
+                            ? NSWorkspace.shared.icon(for: .folder)
+                            : NSWorkspace.shared.icon(forFile: item.url.path))
                             .resizable().frame(width: 16, height: 16)
                     }
                 }.width(min: 160, ideal: 260)
                 TableColumn(T("Size"), value: \.size) { item in
-                    Text(item.isParent ? "" : item.isDirectory ? "—" : ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file))
+                    Text(item.isParent
+                        ? ""
+                        : item.isDirectory
+                            ? "—"
+                            : ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file))
                         .foregroundStyle(.secondary)
                 }.width(min: 60, ideal: 80)
                 TableColumn(T("Modified"), value: \.modified) { item in
-                    Text(item.isParent ? "" : item.modified.formatted(.dateTime.year().month().day().hour().minute())).foregroundStyle(.secondary)
+                    Text(item.isParent ? "" : item.modified.formatted(.dateTime.year().month().day().hour().minute()))
+                        .foregroundStyle(.secondary)
                 }.width(min: 100, ideal: 140)
             } rows: {
                 ForEach(sorted) { item in
@@ -496,12 +629,16 @@ private struct LocalFilePane: View {
             .contextMenu(forSelectionType: String.self) { ids in
                 let chosen = local.items.filter { ids.contains($0.id) }
                 Button(T("Upload")) { upload(chosen.map(\.url)) }.disabled(chosen.isEmpty)
-                Button(T("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(chosen.map(\.url)) }.disabled(chosen.isEmpty)
+                Button(T("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(chosen.map(\.url)) }
+                    .disabled(chosen.isEmpty)
                 Button(T("Quick Look")) { QuickLookPreview.shared.show(chosen.filter { !$0.isDirectory }.map(\.url)) }
                     .disabled(!chosen.contains { !$0.isDirectory })
                 Divider()
                 Button(T("Rename…")) {
-                    if let item = chosen.first { nameDraft = item.name; naming = LocalNaming(rename: item) }
+                    if let item = chosen.first {
+                        nameDraft = item.name
+                        naming = LocalNaming(rename: item)
+                    }
                 }.disabled(chosen.count != 1)
                 Button(T("Move to Trash"), role: .destructive) {
                     for item in chosen { try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil) }
@@ -509,31 +646,49 @@ private struct LocalFilePane: View {
                 }.disabled(chosen.isEmpty)
             } primaryAction: { ids in
                 guard let item = sorted.first(where: { ids.contains($0.id) }) else { return }
-                if item.isDirectory { local.load(item.url) } else { upload([item.url]) }
+                if item.isDirectory {
+                    local.load(item.url)
+                } else {
+                    upload([item.url])
+                }
             }
             .onKeyPress(.space) {
                 let files = local.items.filter { selection.contains($0.id) && !$0.isDirectory }.map(\.url)
                 guard !files.isEmpty else { return .ignored }
-                QuickLookPreview.shared.show(files); return .handled
+                QuickLookPreview.shared.show(files)
+                return .handled
             }
             .dropDestination(for: String.self) { texts, _ in
                 // Remote rows dropped here download into this folder.
                 let paths = texts.compactMap(RemoteFileDrag.parse)
                 guard !paths.isEmpty else { return false }
-                download(paths); return true
+                download(paths)
+                return true
             } isTargeted: { dropTargeted = $0 }
-            .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) } }
-            .overlay { if local.loading && local.items.isEmpty { ProgressView() } }
+            .overlay {
+                if dropTargeted {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if local.loading && local.items.isEmpty {
+                    ProgressView()
+                }
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { pathDraft = local.folder.path }
-        .onChange(of: local.folder) { _, folder in pathDraft = folder.path; selection = [] }
+        .onChange(of: local.folder) { _, folder in pathDraft = folder.path
+            selection = []
+        }
         .sheet(item: $naming) { request in
             VStack(alignment: .leading, spacing: 14) {
                 Text(request.rename == nil ? T("New folder") : T("Rename")).appFont(.headline)
                 TextField(T("Name"), text: $nameDraft).onSubmit { finish(request) }
-                DialogActions(cancel: { naming = nil }, title: request.rename == nil ? T("Create") : T("Rename")) { finish(request) }
+                DialogActions(cancel: { naming = nil }, title: request.rename == nil ? T("Create") : T("Rename")) {
+                    finish(request)
+                }
             }.padding(22).frame(width: 340)
         }
     }
@@ -552,9 +707,15 @@ private struct LocalFilePane: View {
         naming = nil
         do {
             if let item = request.rename {
-                try FileManager.default.moveItem(at: item.url, to: item.url.deletingLastPathComponent().appendingPathComponent(name))
+                try FileManager.default.moveItem(
+                    at: item.url,
+                    to: item.url.deletingLastPathComponent().appendingPathComponent(name)
+                )
             } else {
-                try FileManager.default.createDirectory(at: local.folder.appendingPathComponent(name), withIntermediateDirectories: false)
+                try FileManager.default.createDirectory(
+                    at: local.folder.appendingPathComponent(name),
+                    withIntermediateDirectories: false
+                )
             }
         } catch { local.error = error.localizedDescription }
         local.load()
@@ -590,36 +751,56 @@ private struct RemoteFilePane: View {
                 Toggle(T("Hidden files"), isOn: $remote.showsHidden).toggleStyle(.checkbox).controlSize(.small)
             }
             HStack(spacing: 4) {
-                Button { go((remote.folder.map { ($0 as NSString).deletingLastPathComponent }) ?? "/") } label: { Image(systemName: "arrow.up") }
-                    .help(T("Parent folder")).disabled(remote.folder == nil || remote.folder == "/")
+                Button { go((remote.folder.map { ($0 as NSString).deletingLastPathComponent }) ?? "/") } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .help(T("Parent folder")).disabled(remote.folder == nil || remote.folder == "/")
                 Button { go(".") } label: { Image(systemName: "house") }.help(T("Home folder"))
                 TextField(T("Remote directory"), text: $pathDraft).textFieldStyle(.roundedBorder).onSubmit { go(pathDraft) }
                 Button { go(nil) } label: { Image(systemName: "arrow.clockwise") }.help(T("Refresh"))
-                Button { nameDraft = ""; naming = RemoteNaming(rename: nil) } label: { Image(systemName: "folder.badge.plus") }
+                Button { nameDraft = ""
+                    naming = RemoteNaming(rename: nil)
+                } label: { Image(systemName: "folder.badge.plus") }
                     .help(T("New folder…")).disabled(remote.folder == nil)
             }
             .buttonStyle(.borderless)
-            if let error = remote.error { Text(T(error)).appFont(.caption).foregroundStyle(.red).lineLimit(2) }
+            if let error = remote.error {
+                Text(T(error)).appFont(.caption).foregroundStyle(.red).lineLimit(2)
+            }
             Table(of: RemoteItem.self, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn(T("Name"), value: \.name, comparator: .localizedStandard) { item in
                     Label(item.name, systemImage: item.isDirectory || item.isParent ? "folder.fill" : "doc").lineLimit(1)
                 }.width(min: 160, ideal: 260)
                 TableColumn(T("Size"), value: \.size) { item in
-                    Text(item.isParent ? "" : item.isDirectory ? "—" : ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file))
+                    Text(item.isParent
+                        ? ""
+                        : item.isDirectory
+                            ? "—"
+                            : ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file))
                         .foregroundStyle(.secondary)
                 }.width(min: 60, ideal: 80)
                 TableColumn(T("Modified"), value: \.modified) { item in
-                    Text(item.modified == .distantPast ? "" : item.modified.formatted(.dateTime.year().month().day().hour().minute()))
+                    Text(item.modified == .distantPast
+                        ? ""
+                        : item.modified.formatted(.dateTime.year().month().day().hour().minute()))
                         .foregroundStyle(.secondary)
                 }.width(min: 100, ideal: 140)
                 TableColumn(T("Permissions")) { item in
-                    Text(item.permissions.map(Self.mode) ?? "").appFont(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                    Text(item.permissions.map(Self.mode) ?? "").appFont(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
                 }.width(min: 80, ideal: 90)
             } rows: {
                 ForEach(sorted) { item in
                     TableRow(item).itemProvider {
-                        item.isParent ? nil : RemoteFileDrag.provider(path: item.path, isDirectory: item.isDirectory,
-                                                                      payload: RemoteFileDrag.payload(item), tab: tab, model: model)
+                        item.isParent
+                            ? nil
+                            : RemoteFileDrag.provider(
+                                path: item.path,
+                                isDirectory: item.isDirectory,
+                                payload: RemoteFileDrag.payload(item),
+                                tab: tab,
+                                model: model
+                            )
                     }
                 }
             }
@@ -628,51 +809,90 @@ private struct RemoteFilePane: View {
                 Button(T("Download")) { download(chosen.map { ($0.path, $0.isDirectory) }) }.disabled(chosen.isEmpty)
                 Button(T("Quick Look")) { quickLook(chosen) }.disabled(chosen.count != 1 || chosen.first?.isDirectory != false)
                 Button(T("Edit on this Mac")) {
-                    if let item = chosen.first { Task { await RemoteEditor.shared.open(item.path, size: item.size, in: tab, model: model) } }
+                    if let item = chosen.first {
+                        Task { await RemoteEditor.shared.open(
+                            item.path,
+                            size: item.size,
+                            in: tab,
+                            model: model
+                        ) }
+                    }
                 }.disabled(chosen.count != 1 || chosen.first?.isDirectory != false)
                 Divider()
                 Button(T("Rename…")) {
-                    if let item = chosen.first { nameDraft = item.name; naming = RemoteNaming(rename: item) }
+                    if let item = chosen.first {
+                        nameDraft = item.name
+                        naming = RemoteNaming(rename: item)
+                    }
                 }.disabled(chosen.count != 1)
                 Button(T("Change permissions…")) {
                     permissionTargets = chosen.map { ($0.path, $0.permissions) }
                     permissions = PermissionsRequest(paths: chosen.map(\.path), mode: chosen.first?.permissions ?? 0o644)
                 }.disabled(chosen.isEmpty)
                 Button(T("Copy path")) {
-                    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(chosen.map(\.path).joined(separator: "\n"), forType: .string)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(chosen.map(\.path).joined(separator: "\n"), forType: .string)
                 }.disabled(chosen.isEmpty)
                 Divider()
                 Button(T("Delete…"), role: .destructive) { deleting = chosen }.disabled(chosen.isEmpty)
             } primaryAction: { ids in
                 guard let item = sorted.first(where: { ids.contains($0.id) }) else { return }
-                if item.isDirectory { go(item.path) } else { download([(item.path, false)]) }
+                if item.isDirectory {
+                    go(item.path)
+                } else {
+                    download([(item.path, false)])
+                }
             }
             .onKeyPress(.space) {
                 let chosen = remote.items.filter { selection.contains($0.id) }
                 guard chosen.count == 1, chosen.first?.isDirectory == false else { return .ignored }
-                quickLook(chosen); return .handled
+                quickLook(chosen)
+                return .handled
             }
             // Files from This Mac or from Finder upload into this folder.
             .onDrop(of: [.plainText, .fileURL], isTargeted: $dropTargeted) { providers in
                 Task {
                     let files = await LocalFileDrag.files(in: providers)
-                    if !files.isEmpty { upload(files) }
+                    if !files.isEmpty {
+                        upload(files)
+                    }
                 }
                 return true
             }
-            .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) } }
-            .overlay { if remote.loading && remote.items.isEmpty { ProgressView() } }
+            .overlay {
+                if dropTargeted {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if remote.loading && remote.items.isEmpty {
+                    ProgressView()
+                }
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: tab.connected) {
-            if tab.connected, remote.folder == nil { await remote.load(nil, model: model, tab: tab) }
+            if tab.connected, remote.folder == nil {
+                await remote.load(nil, model: model, tab: tab)
+            }
         }
-        .onChange(of: remote.folder) { _, folder in pathDraft = folder ?? ""; selection = [] }
+        .onChange(of: remote.folder) { _, folder in pathDraft = folder ?? ""
+            selection = []
+        }
         .onAppear { pathDraft = remote.folder ?? "" }
-        .alert(T("Delete from the server?"), isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+        .alert(T("Delete from the server?"), isPresented: Binding(
+            get: { !deleting.isEmpty },
+            set: {
+                if !$0 {
+                    deleting = []
+                }
+            }
+        )) {
             Button(T("Cancel"), role: .cancel) { deleting = [] }
-            Button(T("Delete"), role: .destructive) { delete(deleting); deleting = [] }
+            Button(T("Delete"), role: .destructive) { delete(deleting)
+                deleting = []
+            }
         } message: { Text(deleting.map(\.path).joined(separator: "\n")) }
         .sheet(item: $permissions) { request in
             PermissionsSheet(request: request) { bits in
@@ -687,7 +907,9 @@ private struct RemoteFilePane: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(request.rename == nil ? T("New remote folder") : T("Rename remote item")).appFont(.headline)
                 TextField(T("Name"), text: $nameDraft).onSubmit { finish(request) }
-                DialogActions(cancel: { naming = nil }, title: request.rename == nil ? T("Create") : T("Rename")) { finish(request) }
+                DialogActions(cancel: { naming = nil }, title: request.rename == nil ? T("Create") : T("Rename")) {
+                    finish(request)
+                }
             }.padding(22).frame(width: 340)
         }
     }
@@ -698,14 +920,23 @@ private struct RemoteFilePane: View {
             .sorted(using: sortOrder).sorted { $0.isDirectory && !$1.isDirectory }
         guard let folder = remote.folder, folder != "/" else { return items }
         let parent = (folder as NSString).deletingLastPathComponent
-        return [RemoteItem(path: parent.isEmpty ? "/" : parent, name: "..", isDirectory: true, size: 0, modified: .distantPast,
-                           permissions: nil)] + items
+        return [RemoteItem(
+            path: parent.isEmpty ? "/" : parent,
+            name: "..",
+            isDirectory: true,
+            size: 0,
+            modified: .distantPast,
+            permissions: nil
+        )] + items
     }
 
     /// `rwxr-xr-x` from a POSIX mode.
     static func mode(_ permissions: UInt32) -> String {
         let marks = Array("rwxrwxrwx")
-        return (permissions & 0o170000 == 0o040000 ? "d" : "-") + String((0..<9).map { permissions & (1 << (8 - $0)) != 0 ? marks[$0] : "-" })
+        return (permissions & 0o170000 == 0o040000 ? "d" : "-") + String((0..<9).map { permissions & (1 << (8 - $0)) != 0
+                ? marks[$0]
+                : "-"
+        })
     }
 
     private func quickLook(_ items: [RemoteItem]) {
@@ -740,7 +971,9 @@ private struct RemoteFilePane: View {
                 if let item = request.rename {
                     guard let chosen = FileNameCheck.confirm(original: item.name, chosen: name) else { return }
                     let destination = RemoteTreeState.child(folder, chosen)
-                    if try await transfer.entry(at: destination) != nil { throw WorkspaceError.alreadyExists(chosen) }
+                    if try await transfer.entry(at: destination) != nil {
+                        throw WorkspaceError.alreadyExists(chosen)
+                    }
                     try await transfer.rename(from: item.path, to: destination)
                     model.noteHistory(tab, .renamed, detail: item.path + " → " + destination)
                 } else {
@@ -777,8 +1010,12 @@ struct TransferQueueView: View {
                 Text(T("Drag files between the panes, or use the arrows, to transfer them."))
                     .appFont(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(queue.items.reversed()) { item in TransferRow(item: item, cancel: { queue.cancel(item) }, retry: { queue.retry(item) }) }
-                    .listStyle(.plain)
+                List(queue.items.reversed()) { item in TransferRow(
+                    item: item,
+                    cancel: { queue.cancel(item) },
+                    retry: { queue.retry(item) }
+                ) }
+                .listStyle(.plain)
             }
         }
     }
@@ -810,7 +1047,8 @@ private struct TransferRow: View {
                 .frame(width: 190, alignment: .trailing)
                 .help(detail)
             if case .failed = item.state {
-                Button(action: retry) { Image(systemName: "arrow.clockwise.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button(action: retry) { Image(systemName: "arrow.clockwise.circle.fill") }.buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
                     .help(T("Try again"))
             }
             if !item.state.isFinished {
@@ -866,8 +1104,10 @@ struct CenteredColumns: Layout {
     static func frames(in bounds: CGRect, middle: CGFloat) -> [CGRect] {
         let middle = min(middle, bounds.width)
         let side = (bounds.width - middle) / 2
-        return [CGRect(x: bounds.minX, y: bounds.minY, width: side, height: bounds.height),
-                CGRect(x: bounds.minX + side, y: bounds.minY, width: middle, height: bounds.height),
-                CGRect(x: bounds.minX + side + middle, y: bounds.minY, width: side, height: bounds.height)]
+        return [
+            CGRect(x: bounds.minX, y: bounds.minY, width: side, height: bounds.height),
+            CGRect(x: bounds.minX + side, y: bounds.minY, width: middle, height: bounds.height),
+            CGRect(x: bounds.minX + side + middle, y: bounds.minY, width: side, height: bounds.height),
+        ]
     }
 }

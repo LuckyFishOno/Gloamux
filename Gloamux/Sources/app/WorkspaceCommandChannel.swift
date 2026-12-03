@@ -3,7 +3,8 @@ import Foundation
 
 /// A private local channel for workspace commands. The lock serializes offline catalog edits with the
 /// running app, and requests to the app use the same in-memory stores as its windows.
-@MainActor public final class WorkspaceCommandChannel {
+@MainActor
+public final class WorkspaceCommandChannel {
     private struct Request: Codable {
         let expires: Date
         let arguments: [String]
@@ -34,16 +35,28 @@ import Foundation
     public init(workspace: URL) throws {
         self.workspace = workspace.standardizedFileURL
         directory = self.workspace.appendingPathComponent(".cli", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         var attributes = stat()
-        guard lstat(directory.path, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFDIR,
-              attributes.st_uid == getuid(), attributes.st_mode & 0o077 == 0 else {
+        guard
+            lstat(directory.path, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFDIR,
+            attributes.st_uid == getuid(), attributes.st_mode & 0o077 == 0
+        else {
             throw WorkspaceError.invalid("The CLI channel must be in a private directory owned by your account.")
         }
-        let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let fd = Darwin.open(
+            directory.appendingPathComponent("owner.lock").path,
+            O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC,
+            0o600
+        )
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        guard fstat(fd, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFREG,
-              attributes.st_uid == getuid(), attributes.st_mode & 0o077 == 0 else {
+        guard
+            fstat(fd, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFREG,
+            attributes.st_uid == getuid(), attributes.st_mode & 0o077 == 0
+        else {
             Darwin.close(fd)
             throw WorkspaceError.invalid("Invalid workspace CLI lock.")
         }
@@ -57,12 +70,16 @@ import Foundation
     }
 
     public func claim() throws -> Bool {
-        if ownsWorkspace { return true }
+        if ownsWorkspace {
+            return true
+        }
         if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
             ownsWorkspace = true
             return true
         }
-        if errno == EWOULDBLOCK { return false }
+        if errno == EWOULDBLOCK {
+            return false
+        }
         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 
@@ -74,8 +91,10 @@ import Foundation
     }
 
     /// `activeWorkspace` is the key window's workspace; `windows` lists every open workspace window.
-    public func serve(activeWorkspace: @escaping @MainActor () -> WorkspaceModel?,
-                      windows: @escaping @MainActor () -> [WorkspaceModel] = { [] }) throws {
+    public func serve(
+        activeWorkspace: @escaping @MainActor () -> WorkspaceModel?,
+        windows: @escaping @MainActor () -> [WorkspaceModel] = { [] }
+    ) throws {
         guard ownsWorkspace, watcher == nil else { return }
         let fd = Darwin.open(directory.path, O_EVTONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -91,8 +110,10 @@ import Foundation
         source.resume()
     }
 
-    private func scheduleRequests(_ activeWorkspace: @escaping @MainActor () -> WorkspaceModel?,
-                                  _ windows: @escaping @MainActor () -> [WorkspaceModel]) {
+    private func scheduleRequests(
+        _ activeWorkspace: @escaping @MainActor () -> WorkspaceModel?,
+        _ windows: @escaping @MainActor () -> [WorkspaceModel]
+    ) {
         guard watcher != nil else { return }
         requestsPending = true
         guard serving == nil else { return }
@@ -101,11 +122,16 @@ import Foundation
         }
     }
 
-    private func drainRequests(_ activeWorkspace: @MainActor () -> WorkspaceModel?, _ windows: @MainActor () -> [WorkspaceModel]) async {
+    private func drainRequests(
+        _ activeWorkspace: @MainActor () -> WorkspaceModel?,
+        _ windows: @MainActor () -> [WorkspaceModel]
+    ) async {
         defer { serving = nil }
         while requestsPending, !Task.isCancelled {
             requestsPending = false
-            if let model = activeWorkspace() { await processRequests(model, windows()) }
+            if let model = activeWorkspace() {
+                await processRequests(model, windows())
+            }
         }
     }
 
@@ -145,10 +171,16 @@ import Foundation
         // Most replies take a few milliseconds: look again soon, then less often.
         var wait = 2
         while true {
-            if let data = try? Data(contentsOf: response) { return try JSONDecoder().decode(Reply.self, from: data) }
+            if let data = try? Data(contentsOf: response) {
+                return try JSONDecoder().decode(Reply.self, from: data)
+            }
             if try claim() {
-                if (try? FileManager.default.removeItem(at: request)) != nil { return nil }
-                if let data = try? Data(contentsOf: response) { return try JSONDecoder().decode(Reply.self, from: data) }
+                if (try? FileManager.default.removeItem(at: request)) != nil {
+                    return nil
+                }
+                if let data = try? Data(contentsOf: response) {
+                    return try JSONDecoder().decode(Reply.self, from: data)
+                }
                 throw WorkspaceError.invalid(Self.exitedWhileRunning)
             }
             if answerBy == nil, FileManager.default.fileExists(atPath: accepted.path) {
@@ -156,32 +188,50 @@ import Foundation
             }
             if answerBy == nil, Date() >= pickup {
                 // Withdrawing the request proves it never ran. If it is already gone, Gloamux took it just now.
-                if (try? FileManager.default.removeItem(at: request)) != nil { throw WorkspaceError.invalid(Self.notPickedUp) }
+                if (try? FileManager.default.removeItem(at: request)) != nil {
+                    throw WorkspaceError.invalid(Self.notPickedUp)
+                }
                 answerBy = Date().addingTimeInterval(Self.answerTimeout)
             }
-            if let answerBy, Date() >= answerBy { throw WorkspaceError.invalid(Self.stillRunning) }
+            if let answerBy, Date() >= answerBy {
+                throw WorkspaceError.invalid(Self.stillRunning)
+            }
             try await Task.sleep(for: .milliseconds(wait))
             wait = min(wait * 2, 100)
         }
     }
 
     private func processRequests(_ model: WorkspaceModel, _ windows: [WorkspaceModel]) async {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        )) ?? []
         for file in files where ["reply", "accepted"].contains(file.pathExtension) {
             let age: TimeInterval = file.pathExtension == "reply" ? 60 : Self.answerTimeout + 60
-            if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-               Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: file) }
+            if
+                let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                Date().timeIntervalSince(date) > age
+            {
+                try? FileManager.default.removeItem(at: file)
+            }
         }
         for file in files where file.pathExtension == "request" {
-            guard !Task.isCancelled, let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
-                  running[id] == nil else { continue }
+            guard
+                !Task.isCancelled, let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
+                running[id] == nil
+            else { continue }
             let request = try? readRequest(file)
             // Taking the file is what picks the request up: the client can no longer withdraw it.
             guard (try? FileManager.default.removeItem(at: file)) != nil else { continue }
             guard let request, Date() < request.expires, request.expires.timeIntervalSinceNow <= Self.pickupTimeout else {
                 // Taken too late (or unreadable): say it did not run, so the client is not left waiting.
                 let refused = Reply(code: 1, text: request == nil ? "Invalid CLI request." : Self.notPickedUp)
-                if let data = try? JSONEncoder().encode(refused) { try? writePrivate(data, to: directory.appendingPathComponent(id.uuidString + ".reply")) }
+                if let data = try? JSONEncoder().encode(refused) {
+                    try? writePrivate(
+                        data,
+                        to: directory.appendingPathComponent(id.uuidString + ".reply")
+                    )
+                }
                 continue
             }
             try? writePrivate(Data(), to: directory.appendingPathComponent(id.uuidString + ".accepted"))
@@ -191,7 +241,9 @@ import Foundation
                 let reply = await Self.answer(request.arguments, model, windows)
                 guard let self else { return }
                 let response = self.directory.appendingPathComponent(id.uuidString + ".reply")
-                if let data = try? JSONEncoder().encode(reply) { try? writePrivate(data, to: response) }
+                if let data = try? JSONEncoder().encode(reply) {
+                    try? writePrivate(data, to: response)
+                }
                 self.running[id] = nil
             }
         }
@@ -214,9 +266,11 @@ import Foundation
         guard fd >= 0 else { throw WorkspaceError.invalid("Invalid CLI request.") }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         var attributes = stat()
-        guard fstat(fd, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFREG,
-              attributes.st_uid == getuid(),
-              let data = try handle.read(upToCount: 65537), data.count <= 65536 else {
+        guard
+            fstat(fd, &attributes) == 0, attributes.st_mode & S_IFMT == S_IFREG,
+            attributes.st_uid == getuid(),
+            let data = try handle.read(upToCount: 65537), data.count <= 65536
+        else {
             throw WorkspaceError.invalid("Invalid CLI request.")
         }
         return try JSONDecoder().decode(Request.self, from: data)

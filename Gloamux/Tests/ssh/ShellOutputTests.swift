@@ -1,5 +1,5 @@
-import XCTest
 @testable import Ssh
+import XCTest
 
 /// A shell that prints faster than its reader keeps going: the channel waits for the reader instead of ending the shell.
 final class ShellOutputTests: XCTestCase {
@@ -8,8 +8,11 @@ final class ShellOutputTests: XCTestCase {
         let server = try LocalSSHD()
         defer { server.stop() }
         let key = try server.addKey("login", type: "ed25519")
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                                   credential: SSHCredential.privateKeyFile(at: key, passphrase: ""), connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
+            connectTimeoutSeconds: 15
+        )
         let shell = try await session.openShell(rows: 24, columns: 120)
         // The marker is computed by the shell, so the echoed command line does not match it.
         // About 2 MB, far more than the 64 chunks the reader may fall behind by.
@@ -23,8 +26,12 @@ final class ShellOutputTests: XCTestCase {
             tail = String((tail + String(decoding: chunk, as: UTF8.self)).suffix(4096))
             chunks += 1
             // A reader slower than loopback: the old fixed buffer ended the shell here.
-            if chunks % 4 == 0 { try await Task.sleep(nanoseconds: 2_000_000) }
-            if tail.contains("SHELL_OUTPUT_42\r\n") { break }
+            if chunks % 4 == 0 {
+                try await Task.sleep(nanoseconds: 2_000_000)
+            }
+            if tail.contains("SHELL_OUTPUT_42\r\n") {
+                break
+            }
         }
         XCTAssertTrue(tail.contains("300000\r\nSHELL_OUTPUT_42\r\n"), "the output ended early: \(tail)")
         XCTAssertGreaterThan(bytes, 2_000_000)
@@ -33,7 +40,9 @@ final class ShellOutputTests: XCTestCase {
         var after = ""
         for try await chunk in shell.output {
             after += String(decoding: chunk, as: UTF8.self)
-            if after.contains("STILL_42\r\n") { break }
+            if after.contains("STILL_42\r\n") {
+                break
+            }
         }
         XCTAssertTrue(after.contains("STILL_42\r\n"))
         await shell.close()

@@ -1,0 +1,51 @@
+# Gloamux's Airbnb-derived formatting baseline.
+# Reference: https://github.com/airbnb/swift/blob/master/airbnb.swiftformat
+# Intentionally retains declaration order, API names, access levels and expression forms.
+# Run Gloamux/scripts/format-swift.sh with SwiftFormat pinned in .swiftformat-version.
+--min-version 0.63.0
+--swift-version 5.9
+--language-mode 5
+--exclude Gloamux/Sources/app/Resources,Gloamux/Vendor,Gloamux/.build,Gloamux/.swiftpm,Gloamux/RDP/target,build,web,analysis,.agent-memory,.trail
+
+--indent 4
+--ifdef no-indent
+--indent-strings false
+--max-width 130
+--linebreaks lf
+--trim-whitespace always
+--semicolons never
+--import-grouping access-control,alpha,attributes-last
+--trailing-commas multi-element-lists
+--wrap-arguments before-first
+--wrap-parameters before-first
+--wrap-collections before-first
+--wrap-conditions before-first
+--wrap-return-type never
+--wrap-effects never
+--closing-paren balanced
+--call-site-paren balanced
+--allow-partial-wrapping false
+--wrap-type-aliases before-first
+--wrap-ternary before-operators
+--wrap-string-interpolation preserve
+--func-attributes prev-line
+--computed-var-attributes prev-line
+--stored-var-attributes same-line
+--complex-attributes prev-line
+--type-attributes prev-line
+--type-blank-lines consistent
+--empty-braces spaced
+--ranges preserve
+--operator-func no-space
+--else-position same-line
+--guard-else next-line
+
+# Explicit allowlist: avoid implicit behavior-changing rules from formatter defaults.
+--rules blankLineAfterImports,blankLinesAroundMark
+--rules blankLinesBetweenScopes,blankLinesBetweenChainedFunctions,blankLinesAtStartOfScope,blankLinesAtEndOfScope
+--rules consecutiveSpaces,consecutiveBlankLines,indent,linebreaks,linebreakAtEndOfFile
+--rules sortImports,spaceInsideBrackets,spaceInsideBraces,spaceAroundBraces,spaceInsideParens,spaceAroundParens
+--rules spaceAroundOperators,spaceAroundComments,spaceInsideComments
+--rules braces,elseOnSameLine,emptyBraces,semicolons,trailingCommas,trailingSpace
+--rules wrap,wrapArguments,wrapAttributes,wrapEnumCases,wrapSwitchCases,wrapMultilineStatementBraces
+--rules wrapFunctionBodies,wrapIfStatementBodies,wrapPropertyBodies,consistentSwitchCaseSpacing,modifiersOnSameLine

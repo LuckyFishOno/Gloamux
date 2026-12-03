@@ -1,21 +1,31 @@
-import XCTest
-import Foundation
 @testable import App
 @testable import FileTransfer
+import Foundation
+import XCTest
 
 /// A server whose folder listings wait until the test answers them, so replies can arrive in any order.
 actor GatedFileSystem: RemoteFileSystem {
-    nonisolated var protocolName: String { "FTP" }
-    nonisolated var isOpen: Bool { true }
+    nonisolated var protocolName: String {
+        "FTP"
+    }
+
+    nonisolated var isOpen: Bool {
+        true
+    }
+
     private var waiting: [(path: String, reply: CheckedContinuation<[RemoteEntry], Error>)] = []
 
-    func pending(_ path: String) -> Int { waiting.filter { $0.path == path }.count }
+    func pending(_ path: String) -> Int {
+        waiting.filter { $0.path == path }.count
+    }
 
     /// Answers the oldest waiting listing of `path`, or the newest.
     func answer(_ path: String, with names: [String], newest: Bool = false) {
-        guard let index = newest ? waiting.lastIndex(where: { $0.path == path }) : waiting.firstIndex(where: { $0.path == path }) else { return }
+        guard let index = newest ? waiting.lastIndex(where: { $0.path == path }) : waiting.firstIndex(where: { $0.path == path })
+        else { return }
         waiting.remove(at: index).reply.resume(returning: names.map { RemoteEntry(name: $0, size: 1, isDirectory: false) })
     }
+
     func fail(_ path: String, _ text: String) {
         guard let index = waiting.firstIndex(where: { $0.path == path }) else { return }
         waiting.remove(at: index).reply.resume(throwing: TransferError.remoteError(text))
@@ -25,34 +35,54 @@ actor GatedFileSystem: RemoteFileSystem {
         let entries = try await withCheckedThrowingContinuation { waiting.append((path, $0)) }
         return (path, entries)
     }
-    func resolve(_ path: String) async throws -> String { path == "." ? "/home" : path }
-    func entry(at path: String) async throws -> RemoteEntry? { nil }
-    func download(remotePath: String, to localURL: URL, progress: ProgressHandler?) async throws {}
-    func upload(localURL: URL, to remotePath: String, progress: ProgressHandler?) async throws {}
-    func makeDirectory(_ path: String) async throws {}
-    func removeFile(_ path: String) async throws {}
-    func removeDirectory(_ path: String) async throws {}
-    func rename(from: String, to: String) async throws {}
-    func setPermissions(_ path: String, mode: UInt32) async throws {}
-    func canResume() async -> Bool { false }
-    func resumeDownload(remotePath: String, to localURL: URL, offset: UInt64, progress: ProgressHandler?) async throws {}
-    func resumeUpload(localURL: URL, to remotePath: String, offset: UInt64, progress: ProgressHandler?) async throws {}
-    func close() async throws {}
+
+    func resolve(_ path: String) async throws -> String {
+        path == "." ? "/home" : path
+    }
+
+    func entry(at path: String) async throws -> RemoteEntry? {
+        nil
+    }
+
+    func download(remotePath: String, to localURL: URL, progress: ProgressHandler?) async throws { }
+    func upload(localURL: URL, to remotePath: String, progress: ProgressHandler?) async throws { }
+    func makeDirectory(_ path: String) async throws { }
+    func removeFile(_ path: String) async throws { }
+    func removeDirectory(_ path: String) async throws { }
+    func rename(from: String, to: String) async throws { }
+    func setPermissions(_ path: String, mode: UInt32) async throws { }
+    func canResume() async -> Bool {
+        false
+    }
+
+    func resumeDownload(remotePath: String, to localURL: URL, offset: UInt64, progress: ProgressHandler?) async throws { }
+    func resumeUpload(localURL: URL, to remotePath: String, offset: UInt64, progress: ProgressHandler?) async throws { }
+    func close() async throws { }
 }
 
 /// Folder listings that finish out of order, fail late, or finish after a disconnect never replace what is shown now.
-@MainActor final class RemoteLoadOrderTests: XCTestCase {
+@MainActor
+final class RemoteLoadOrderTests: XCTestCase {
     private func connected(_ fs: GatedFileSystem) throws -> (WorkspaceModel, SessionTab) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-order-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let model = try WorkspaceModel(storage: root), tab = model.tabs[0]
-        tab.ftpSecurity = FTPSecurity.none; tab.transfer = fs; tab.connected = true; tab.host = "files.test"; tab.port = "21"
+        tab.ftpSecurity = FTPSecurity.none
+        tab.transfer = fs
+        tab.connected = true
+        tab.host = "files.test"
+        tab.port = "21"
         return (model, tab)
     }
 
     /// Waits until the listing of `path` has reached the server.
     private func requested(_ path: String, _ fs: GatedFileSystem, count: Int = 1) async throws {
-        for _ in 0..<500 { if await fs.pending(path) >= count { return }; try await Task.sleep(nanoseconds: 2_000_000) }
+        for _ in 0..<500 {
+            if await fs.pending(path) >= count {
+                return
+            }
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
         XCTFail("No listing of \(path) arrived")
     }
 
@@ -108,7 +138,8 @@ actor GatedFileSystem: RemoteFileSystem {
         await model.disconnect(tab)
         await fs.answer("/a", with: ["secret.txt"])
         await fs.answer("/srv", with: ["secret.txt"])
-        await shown.value; await opened.value
+        await shown.value
+        await opened.value
         XCTAssertNil(browser.folder)
         XCTAssertEqual(browser.items, [])
         XCTAssertFalse(browser.loading)

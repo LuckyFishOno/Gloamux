@@ -1,9 +1,10 @@
-import XCTest
-import GloamuxNetwork
 @testable import App
+import GloamuxNetwork
+import XCTest
 
 /// Importing sessions from MobaXterm, PuTTY, CSV, and Gloamux's own export, and exporting them back out.
-@MainActor final class SessionExchangeTests: XCTestCase {
+@MainActor
+final class SessionExchangeTests: XCTestCase {
     private func store() throws -> SessionTreeStore {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("exchange-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -41,8 +42,11 @@ import GloamuxNetwork
         XCTAssertEqual(draft.folders.first, ["Prod"])
         XCTAssertTrue(draft.folders.contains(["Prod", "DB"]))
         let db = try entry(draft, "Prod / DB / db")
-        XCTAssertEqual(db.jump, ["Jump hosts", "postgres@inner.example.com:2200"],
-                       "The last gateway reaches the session; a gateway without a user uses the session's")
+        XCTAssertEqual(
+            db.jump,
+            ["Jump hosts", "postgres@inner.example.com:2200"],
+            "The last gateway reaches the session; a gateway without a user uses the session's"
+        )
         let inner = try entry(draft, "Jump hosts / postgres@inner.example.com:2200")
         XCTAssertEqual(inner.jump, ["Jump hosts", "jump@bastion.example.com"], "Gateways chain first to last")
         XCTAssertEqual(try entry(draft, "Jump hosts / jump@bastion.example.com").connection?.port, 22)
@@ -73,8 +77,12 @@ import GloamuxNetwork
         odd=#131#8%-2%100250000%3%0%0%0%2%COM5#MobaFont%10#0# #-1\r
         web=#109#0%web.example.com%22%deploy%%-1%-1%%%%%0%0%0%%%-1%0%0%0%%1080%%0%0%1#MobaFont%10#0# #-1\r
         """
-        let draft = try MobaXtermImport.parse(text, name: "MobaXterm", localUser: "me",
-                                              devices: ["/dev/cu.Bluetooth-Incoming-Port", "/dev/cu.usbserial-A10K3"])
+        let draft = try MobaXtermImport.parse(
+            text,
+            name: "MobaXterm",
+            localUser: "me",
+            devices: ["/dev/cu.Bluetooth-Incoming-Port", "/dev/cu.usbserial-A10K3"]
+        )
         let com3 = try entry(draft, "COM3  (USB Serial Port (COM3))")
         let serial = try XCTUnwrap(com3.container)
         XCTAssertNil(com3.connection)
@@ -193,13 +201,24 @@ import GloamuxNetwork
         let team = try tree.add(name: "Team", parent: nil)
         let prod = try tree.add(name: "Prod", parent: team)
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        let gate = try tree.add(name: "gate", parent: prod, connection: SavedConnection(host: "gate.example.com", username: "ops",
-                                                                                         identityPath: home + "/.ssh/id_ed25519"))
+        let gate = try tree.add(name: "gate", parent: prod, connection: SavedConnection(
+            host: "gate.example.com",
+            username: "ops",
+            identityPath: home + "/.ssh/id_ed25519"
+        ))
         var db = SavedConnection(host: "db.internal", port: 2200, username: "postgres", jumpSessionID: gate)
         db.forwardingRules = [ForwardingRule(kind: .local, listenPort: 5432, host: "127.0.0.1", port: 5432)]
         try tree.add(name: "=db, primary", parent: prod, connection: db)
-        let outside = try tree.add(name: "outside", parent: nil, connection: SavedConnection(host: "out.example.com", port: 2022, username: "x"))
-        try tree.add(name: "via outside", parent: team, connection: SavedConnection(host: "in.example.com", username: "y", jumpSessionID: outside))
+        let outside = try tree.add(
+            name: "outside",
+            parent: nil,
+            connection: SavedConnection(host: "out.example.com", port: 2022, username: "x")
+        )
+        try tree.add(
+            name: "via outside",
+            parent: team,
+            connection: SavedConnection(host: "in.example.com", username: "y", jumpSessionID: outside)
+        )
 
         let data = try SessionExport.data(tree, root: team, format: .gloamux)
         let json = String(decoding: data, as: UTF8.self)
@@ -213,13 +232,21 @@ import GloamuxNetwork
         XCTAssertEqual(dbEntry.jump, ["Prod", "gate"])
         XCTAssertEqual(dbEntry.connection?.forwardingRules?.first?.listenPort, 5432)
         XCTAssertNil(dbEntry.connection?.jumpSessionID)
-        XCTAssertEqual(try entry(draft, "via outside").jump, ["Jump hosts", "x@out.example.com:2022"],
-                       "A jump host outside the export becomes its own session")
+        XCTAssertEqual(
+            try entry(draft, "via outside").jump,
+            ["Jump hosts", "x@out.example.com:2022"],
+            "A jump host outside the export becomes its own session"
+        )
 
         let root = try tree.importProfiles(draft, name: "Imported", parent: nil)
         func isUnder(_ id: UUID?, _ ancestor: UUID) -> Bool {
             var current = tree.node(id)?.parent
-            while let parent = current { if parent == ancestor { return true }; current = tree.node(parent)?.parent }
+            while let parent = current {
+                if parent == ancestor {
+                    return true
+                }
+                current = tree.node(parent)?.parent
+            }
             return false
         }
         let importedDB = try XCTUnwrap(tree.nodes.first { $0.name == "=db, primary" && isUnder($0.id, root) })
@@ -229,9 +256,14 @@ import GloamuxNetwork
         XCTAssertEqual(tree.node(tree.node(jumpTarget.parent)?.parent)?.id, root)
 
         let config = String(decoding: try SessionExport.data(tree, root: team, format: .openSSH), as: UTF8.self)
-        XCTAssertTrue(config.contains("Host prod-gate\n    HostName gate.example.com\n    User ops\n    IdentityFile ~/.ssh/id_ed25519\n"))
-        XCTAssertTrue(config.contains("Host prod-db-primary\n    HostName db.internal\n    Port 2200\n    User postgres\n    ProxyJump prod-gate\n    LocalForward 5432 127.0.0.1:5432\n"))
-        XCTAssertTrue(config.contains("Host via-outside\n    HostName in.example.com\n    User y\n    ProxyJump x@out.example.com:2022\n"))
+        XCTAssertTrue(config
+            .contains("Host prod-gate\n    HostName gate.example.com\n    User ops\n    IdentityFile ~/.ssh/id_ed25519\n"))
+        XCTAssertTrue(config
+            .contains(
+                "Host prod-db-primary\n    HostName db.internal\n    Port 2200\n    User postgres\n    ProxyJump prod-gate\n    LocalForward 5432 127.0.0.1:5432\n"
+            ))
+        XCTAssertTrue(config
+            .contains("Host via-outside\n    HostName in.example.com\n    User y\n    ProxyJump x@out.example.com:2022\n"))
 
         // Several listed jump hosts: one comma-separated ProxyJump, and the list survives a Gloamux export and import.
         let originalDB = try XCTUnwrap(tree.nodes.first { $0.name == "=db, primary" && $0.parent == prod }?.id)
@@ -239,7 +271,13 @@ import GloamuxNetwork
         deep.setJumpPath([gate, originalDB])
         try tree.add(name: "deep", parent: team, connection: deep)
         let listed = String(decoding: try SessionExport.data(tree, root: nil, format: .openSSH), as: UTF8.self)
-        XCTAssertTrue(listed.contains("Host team-deep\n    HostName deep.internal\n    User z\n    ProxyJump team-prod-gate,team-prod-db-primary\n"), listed)
+        XCTAssertTrue(
+            listed
+                .contains(
+                    "Host team-deep\n    HostName deep.internal\n    User z\n    ProxyJump team-prod-gate,team-prod-db-primary\n"
+                ),
+            listed
+        )
         let again = try SessionsFile.read(try SessionExport.data(tree, root: team, format: .gloamux))
         let deepEntry = try entry(again, "deep")
         XCTAssertNil(deepEntry.connection?.earlierJumpSessionIDs, "Local IDs are not written to the file")

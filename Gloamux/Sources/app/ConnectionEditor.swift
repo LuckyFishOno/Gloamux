@@ -1,7 +1,7 @@
-import SwiftUI
+import FileTransfer
 import GloamuxNetwork
 import Ssh
-import FileTransfer
+import SwiftUI
 
 /// A saved entry is edited independently of any live connection.
 struct ConnectionEditor: View {
@@ -87,7 +87,9 @@ struct ConnectionEditor: View {
         }
     }
 
-    private static func defaultPort(_ security: FTPSecurity?) -> Int { security?.defaultPort ?? 22 }
+    private static func defaultPort(_ security: FTPSecurity?) -> Int {
+        security?.defaultPort ?? 22
+    }
 
     private var protocolTitle: String {
         switch ftpSecurity {
@@ -112,9 +114,15 @@ struct ConnectionEditor: View {
                         Text(T("FTP (not encrypted)")).tag(Optional(FTPSecurity.none))
                     }
                     .onChange(of: ftpSecurity) { old, new in
-                        if Int(port) == Self.defaultPort(old) { port = String(Self.defaultPort(new)) }
+                        if Int(port) == Self.defaultPort(old) {
+                            port = String(Self.defaultPort(new))
+                        }
                     }
-                    InfoButton(T("FTPS encrypts the password and the files. Explicit FTPS starts on port 21 and switches to TLS; implicit FTPS uses TLS from the start, usually on port 990. Plain FTP sends the password and the files unencrypted, so use it only on a network you trust."))
+                    InfoButton(
+                        T(
+                            "FTPS encrypts the password and the files. Explicit FTPS starts on port 21 and switches to TLS; implicit FTPS uses TLS from the start, usually on port 990. Plain FTP sends the password and the files unencrypted, so use it only on a network you trust."
+                        )
+                    )
                 }
                 TextField(T("Host"), text: $host)
                 TextField(T("Port"), text: $port)
@@ -124,7 +132,11 @@ struct ConnectionEditor: View {
                         HStack(spacing: 6) {
                             TextField(T("Trusted certificate"), text: $ftpFingerprint, prompt: Text(T("SHA-256 fingerprint")))
                                 .appFont(.system(size: 11, design: .monospaced))
-                            InfoButton(T("Leave this empty for servers with a certificate this Mac trusts. For a self-signed certificate, connect once: the error shows the server's fingerprint. Check it with the server's administrator, then paste it here."))
+                            InfoButton(
+                                T(
+                                    "Leave this empty for servers with a certificate this Mac trusts. For a self-signed certificate, connect once: the error shows the server's fingerprint. Check it with the server's administrator, then paste it here."
+                                )
+                            )
                         }
                     }
                     HStack(spacing: 6) {
@@ -132,9 +144,9 @@ struct ConnectionEditor: View {
                             Text(T("Confirm each connection with Touch ID")).fixedSize(horizontal: false, vertical: true)
                         }
                         InfoButton(T(confirmsEachConnection
-                                     ? "The saved password or key is used only after Touch ID or the Mac password. While the password vault is unlocked, it does not ask."
-                                     : "After the first successful sign-in, this session connects without asking again.")
-                                   + "\n\n" + T(vaultOverrideNote))
+                                ? "The saved password or key is used only after Touch ID or the Mac password. While the password vault is unlocked, it does not ask."
+                                : "After the first successful sign-in, this session connects without asking again.")
+                            + "\n\n" + T(vaultOverrideNote))
                     }
                 } else {
                     sshFields
@@ -148,27 +160,37 @@ struct ConnectionEditor: View {
         }
         .padding(24)
         .frame(width: 540)
-        .sheet(isPresented: $enteringMasterPassword, onDismiss: { masterPassword = ""; masterPasswordError = nil }) {
+        .sheet(isPresented: $enteringMasterPassword, onDismiss: { masterPassword = ""
+            masterPasswordError = nil
+        }) {
             masterPasswordSheet
         }
     }
 
     /// One row per jump host, first dialed first, each with its own remove button, then a button that adds one.
-    @ViewBuilder private var jumpHostRows: some View {
+    @ViewBuilder
+    private var jumpHostRows: some View {
         ForEach(Array(jumpPath.enumerated()), id: \.element) { index, id in
             let selection = Binding<UUID?>(
                 get: { id },
                 set: { new in
                     guard let new, let position = jumpPath.firstIndex(of: id) else { return }
                     jumpPath[position] = new
-                })
+                }
+            )
             // The menu fills the row and truncates a long name; at its natural width it grew past the sheet, pushed the
             // form's labels off the left edge, and squeezed this label into an empty column.
             LabeledContent {
                 HStack(spacing: 6) {
-                    JumpHostPicker(store: store, excluding: item?.id, selection: selection, fills: true,
-                                   hidden: Set(jumpPath).subtracting([id]), allowsNone: false)
-                        .labelsHidden()
+                    JumpHostPicker(
+                        store: store,
+                        excluding: item?.id,
+                        selection: selection,
+                        fills: true,
+                        hidden: Set(jumpPath).subtracting([id]),
+                        allowsNone: false
+                    )
+                    .labelsHidden()
                     Button { jumpPath.removeAll { $0 == id } } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless)
                         .help(T("Remove this jump host"))
@@ -181,94 +203,137 @@ struct ConnectionEditor: View {
         let candidates = store.jumpCandidates(excluding: item?.id).filter { !jumpPath.contains($0.id) }
         LabeledContent(jumpPath.isEmpty ? T("SSH jump host") : "") {
             HStack(spacing: 6) {
-                Button { if let next = candidates.first { jumpPath.append(next.id) } } label: {
+                Button {
+                    if let next = candidates.first {
+                        jumpPath.append(next.id)
+                    }
+                } label: {
                     Label(T("Add jump host"), systemImage: "plus")
                 }
                 .disabled(candidates.isEmpty || jumpPath.count >= SessionTreeStore.maximumJumpHops)
-                InfoButton(T("Gloamux connects to the jump hosts in order, from the first, and reaches this server from the last one. Only the first one uses its own jump host settings."))
+                InfoButton(
+                    T(
+                        "Gloamux connects to the jump hosts in order, from the first, and reaches this server from the last one. Only the first one uses its own jump host settings."
+                    )
+                )
             }
         }
     }
 
-    @ViewBuilder private var sshFields: some View {
-                HStack(spacing: 6) {
-                    AppPicker(T("Sign-in"), selection: $signIn, current: T(signInTitle)) {
-                        Text(T("Password or key")).tag(SignInMode?.none)
-                        Text(T("Answer the server each time")).tag(Optional(SignInMode.questions))
-                        Text(T("Session key each time")).tag(Optional(SignInMode.sessionKey))
-                    }
-                    InfoButton(T("Choose a session key when an access gateway gives you a new key in place of the user name. Gloamux asks for it when you connect, keeps it until you quit, and never saves it."))
+    @ViewBuilder
+    private var sshFields: some View {
+        HStack(spacing: 6) {
+            AppPicker(T("Sign-in"), selection: $signIn, current: T(signInTitle)) {
+                Text(T("Password or key")).tag(SignInMode?.none)
+                Text(T("Answer the server each time")).tag(Optional(SignInMode.questions))
+                Text(T("Session key each time")).tag(Optional(SignInMode.sessionKey))
+            }
+            InfoButton(
+                T(
+                    "Choose a session key when an access gateway gives you a new key in place of the user name. Gloamux asks for it when you connect, keeps it until you quit, and never saves it."
+                )
+            )
+        }
+        if signIn != .sessionKey {
+            TextField(T("Username"), text: $username)
+        }
+        if signIn == nil {
+            IdentityFilePicker(path: $identityPath)
+        }
+        // One row with fixed spacing: the form spaces a checkbox next to a button differently from a plain one.
+        VStack(alignment: .leading, spacing: 8) {
+            if signIn == nil {
+                Toggle(T("SSH agent"), isOn: $usesAgent)
+            }
+            HStack(spacing: 6) {
+                Toggle(T("Forward SSH agent"), isOn: $forwardsAgent)
+                InfoButton(
+                    T(
+                        "Programs on the server can then sign in elsewhere with the keys in this Mac's SSH agent, as with ssh -A. Anyone with root on the server can use them while you are connected, so turn this on only for servers you trust."
+                    )
+                )
+            }
+            HStack(spacing: 6) {
+                Toggle(T("Forward X11"), isOn: $forwardsX11)
+                InfoButton(T("Lets programs on this server use your local XQuartz display. Enable only for servers you trust."))
+            }
+            Toggle(T("Open in Remote files"), isOn: $opensFiles)
+            HStack(spacing: 6) {
+                Toggle(isOn: $confirmsEachConnection) {
+                    Text(T("Confirm each connection with Touch ID")).fixedSize(horizontal: false, vertical: true)
                 }
-                if signIn != .sessionKey { TextField(T("Username"), text: $username) }
-                if signIn == nil { IdentityFilePicker(path: $identityPath) }
-                // One row with fixed spacing: the form spaces a checkbox next to a button differently from a plain one.
-                VStack(alignment: .leading, spacing: 8) {
-                    if signIn == nil { Toggle(T("SSH agent"), isOn: $usesAgent) }
-                    HStack(spacing: 6) {
-                        Toggle(T("Forward SSH agent"), isOn: $forwardsAgent)
-                        InfoButton(T("Programs on the server can then sign in elsewhere with the keys in this Mac's SSH agent, as with ssh -A. Anyone with root on the server can use them while you are connected, so turn this on only for servers you trust."))
-                    }
-                    HStack(spacing: 6) {
-                        Toggle(T("Forward X11"), isOn: $forwardsX11)
-                        InfoButton(T("Lets programs on this server use your local XQuartz display. Enable only for servers you trust."))
-                    }
-                    Toggle(T("Open in Remote files"), isOn: $opensFiles)
-                    HStack(spacing: 6) {
-                        Toggle(isOn: $confirmsEachConnection) {
-                            Text(T("Confirm each connection with Touch ID")).fixedSize(horizontal: false, vertical: true)
-                        }
-                        InfoButton(T(confirmsEachConnection
-                                     ? "The saved password or key is used only after Touch ID or the Mac password. While the password vault is unlocked, it does not ask."
-                                     : "After the first successful sign-in, this session connects without asking again.")
-                                   + "\n\n" + T(vaultOverrideNote))
-                    }
-                }
-                if usesAgent, let socket = item?.connection?.agentSocket {
-                    LabeledContent(T("Agent socket")) {
-                        Text(verbatim: socket).appFont(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(socket)
-                    }
-                }
-                jumpHostRows
-                if jumpPath.isEmpty {
-                    Toggle(T("Proxy"), isOn: $usesProxy)
-                    if usesProxy {
-                        ProxyKindPicker(kind: $proxyKind, labeled: true)
-                        TextField(T("Proxy host"), text: $proxyHost)
-                        TextField(T("Proxy port"), text: $proxyPort)
-                    }
-                }
-                LabeledContent {
-                    TextEditor(text: $startupCommands)
-                        .appFont(.system(size: 11, design: .monospaced))
-                        .frame(height: 54)
-                        .scrollContentBackground(.hidden)
-                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 5))
-                        .accessibilityIdentifier("startupCommands")
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(T("Startup commands"))
-                        InfoButton(T("Typed into the shell each time this session opens a terminal, one command per line, up to 20 lines. Do not put passwords here: these lines are saved as plain text and shown in the terminal."))
-                    }
-                }
-                HStack(spacing: 6) {
-                    AppPicker(T("File transfer"), selection: $fileProtocol,
-                              current: T(fileProtocol == .sftp ? "SFTP only" : fileProtocol == .scp ? "SCP only" : "SFTP, or SCP when SFTP is off")) {
-                        Text(T("SFTP, or SCP when SFTP is off")).tag(FileProtocolChoice?.none)
-                        Text(T("SFTP only")).tag(Optional(FileProtocolChoice.sftp))
-                        Text(T("SCP only")).tag(Optional(FileProtocolChoice.scp))
-                    }
-                    InfoButton(T("Remote files use SFTP. Some servers turn SFTP off and keep only scp: Gloamux then copies with scp and lists, renames, and deletes with shell commands, which needs a POSIX shell on the server."))
-                }
-                HStack(spacing: 6) {
-                    AppPicker(T("SSH algorithms"), selection: $sshAlgorithms,
-                              current: T(sshAlgorithms == .compatible ? "Compatible" : "Modern")) {
-                        Text(T("Modern")).tag(SSHAlgorithmSet?.none)
-                        Text(T("Compatible")).tag(Optional(SSHAlgorithmSet.compatible))
-                    }
-                    InfoButton(T("Modern offers only elliptic-curve key exchanges. Compatible also offers diffie-hellman-group16-sha512 and diffie-hellman-group14-sha256 for older servers and network devices. Servers that offer only SHA-1 key exchanges or ssh-rsa host keys still cannot connect."))
-                }
-                TextField(T("Remote folder"), text: $remoteFolder, prompt: Text(T("Home folder")))
-                TextField(T("Folder on this Mac"), text: $localFolder, prompt: Text(T("Home folder")))
+                InfoButton(T(confirmsEachConnection
+                        ? "The saved password or key is used only after Touch ID or the Mac password. While the password vault is unlocked, it does not ask."
+                        : "After the first successful sign-in, this session connects without asking again.")
+                    + "\n\n" + T(vaultOverrideNote))
+            }
+        }
+        if usesAgent, let socket = item?.connection?.agentSocket {
+            LabeledContent(T("Agent socket")) {
+                Text(verbatim: socket).appFont(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(socket)
+            }
+        }
+        jumpHostRows
+        if jumpPath.isEmpty {
+            Toggle(T("Proxy"), isOn: $usesProxy)
+            if usesProxy {
+                ProxyKindPicker(kind: $proxyKind, labeled: true)
+                TextField(T("Proxy host"), text: $proxyHost)
+                TextField(T("Proxy port"), text: $proxyPort)
+            }
+        }
+        LabeledContent {
+            TextEditor(text: $startupCommands)
+                .appFont(.system(size: 11, design: .monospaced))
+                .frame(height: 54)
+                .scrollContentBackground(.hidden)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 5))
+                .accessibilityIdentifier("startupCommands")
+        } label: {
+            HStack(spacing: 6) {
+                Text(T("Startup commands"))
+                InfoButton(
+                    T(
+                        "Typed into the shell each time this session opens a terminal, one command per line, up to 20 lines. Do not put passwords here: these lines are saved as plain text and shown in the terminal."
+                    )
+                )
+            }
+        }
+        HStack(spacing: 6) {
+            AppPicker(
+                T("File transfer"),
+                selection: $fileProtocol,
+                current: T(fileProtocol == .sftp
+                    ? "SFTP only"
+                    : fileProtocol == .scp ? "SCP only" : "SFTP, or SCP when SFTP is off")
+            ) {
+                Text(T("SFTP, or SCP when SFTP is off")).tag(FileProtocolChoice?.none)
+                Text(T("SFTP only")).tag(Optional(FileProtocolChoice.sftp))
+                Text(T("SCP only")).tag(Optional(FileProtocolChoice.scp))
+            }
+            InfoButton(
+                T(
+                    "Remote files use SFTP. Some servers turn SFTP off and keep only scp: Gloamux then copies with scp and lists, renames, and deletes with shell commands, which needs a POSIX shell on the server."
+                )
+            )
+        }
+        HStack(spacing: 6) {
+            AppPicker(
+                T("SSH algorithms"),
+                selection: $sshAlgorithms,
+                current: T(sshAlgorithms == .compatible ? "Compatible" : "Modern")
+            ) {
+                Text(T("Modern")).tag(SSHAlgorithmSet?.none)
+                Text(T("Compatible")).tag(Optional(SSHAlgorithmSet.compatible))
+            }
+            InfoButton(
+                T(
+                    "Modern offers only elliptic-curve key exchanges. Compatible also offers diffie-hellman-group16-sha512 and diffie-hellman-group14-sha256 for older servers and network devices. Servers that offer only SHA-1 key exchanges or ssh-rsa host keys still cannot connect."
+                )
+            )
+        }
+        TextField(T("Remote folder"), text: $remoteFolder, prompt: Text(T("Home folder")))
+        TextField(T("Folder on this Mac"), text: $localFolder, prompt: Text(T("Home folder")))
     }
 
     private var masterPasswordSheet: some View {
@@ -280,8 +345,12 @@ struct ConnectionEditor: View {
             if let masterPasswordError {
                 Label(T(masterPasswordError), systemImage: "exclamationmark.circle").foregroundStyle(.red).appFont(.callout)
             }
-            DialogActions(cancel: { enteringMasterPassword = false }, title: T("Save"), enabled: !(masterPassword.isEmpty || verifying),
-                          confirm: checkMasterPassword)
+            DialogActions(
+                cancel: { enteringMasterPassword = false },
+                title: T("Save"),
+                enabled: !(masterPassword.isEmpty || verifying),
+                confirm: checkMasterPassword
+            )
         }
         .padding(24)
         .frame(width: 380)
@@ -294,7 +363,9 @@ struct ConnectionEditor: View {
         Task {
             let valid = await model.verifyMasterPassword(password)
             verifying = false
-            guard valid else { masterPasswordError = "The master password is incorrect."; return }
+            guard valid else { masterPasswordError = "The master password is incorrect."
+                return
+            }
             enteringMasterPassword = false
             askChangeAuthorized = true
             save()
@@ -308,8 +379,12 @@ struct ConnectionEditor: View {
             enteringMasterPassword = true
         } else {
             Task {
-                if await model.authorizeAskChange() { askChangeAuthorized = true; save() }
-                else { error = "Touch ID or the Mac password is required to change this setting." }
+                if await model.authorizeAskChange() {
+                    askChangeAuthorized = true
+                    save()
+                } else {
+                    error = "Touch ID or the Mac password is required to change this setting."
+                }
             }
         }
         return false
@@ -319,19 +394,28 @@ struct ConnectionEditor: View {
         guard authorizeAskChange() else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let ftpSecurity {
-            guard let port = Int(port) else { error = "Enter a valid port."; return }
+            guard let port = Int(port) else { error = "Enter a valid port."
+                return
+            }
             let fingerprint = ftpFingerprint.trimmingCharacters(in: .whitespacesAndNewlines)
             guard fingerprint.isEmpty || FTPSettings.isFingerprint(fingerprint) else {
-                error = "Paste the certificate's SHA-256 fingerprint: 64 hexadecimal digits."; return
+                error = "Paste the certificate's SHA-256 fingerprint: 64 hexadecimal digits."
+                return
             }
-            var connection = SavedConnection(host: host.trimmingCharacters(in: .whitespacesAndNewlines), port: port,
-                                             username: username.trimmingCharacters(in: .whitespacesAndNewlines),
-                                             confirmsEachConnection: confirmsEachConnection)
+            var connection = SavedConnection(
+                host: host.trimmingCharacters(in: .whitespacesAndNewlines),
+                port: port,
+                username: username.trimmingCharacters(in: .whitespacesAndNewlines),
+                confirmsEachConnection: confirmsEachConnection
+            )
             connection.ftpSecurity = ftpSecurity
             connection.ftpFingerprint = fingerprint.isEmpty || ftpSecurity == FTPSecurity.none ? nil : fingerprint
             do {
-                if let item { try store.updateConnection(item.id, name: name, connection: connection) }
-                else { try store.add(name: name, parent: parent, connection: connection) }
+                if let item {
+                    try store.updateConnection(item.id, name: name, connection: connection)
+                } else {
+                    try store.add(name: name, parent: parent, connection: connection)
+                }
                 dismiss()
             } catch { self.error = error.localizedDescription }
             return
@@ -342,11 +426,16 @@ struct ConnectionEditor: View {
             return
         }
         var connection = SavedConnection(
-            host: host.trimmingCharacters(in: .whitespacesAndNewlines), port: port,
+            host: host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: port,
             username: username.trimmingCharacters(in: .whitespacesAndNewlines),
             proxyHost: proxy ? proxyHost.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
-            proxyPort: proxy ? Int(proxyPort) : nil, identityPath: identityPath, opensFiles: opensFiles,
-            usesAgent: usesAgent, agentSocket: item?.connection?.agentSocket, proxyKind: proxyKind,
+            proxyPort: proxy ? Int(proxyPort) : nil,
+            identityPath: identityPath,
+            opensFiles: opensFiles,
+            usesAgent: usesAgent,
+            agentSocket: item?.connection?.agentSocket,
+            proxyKind: proxyKind,
             confirmsEachConnection: confirmsEachConnection
         )
         connection.setJumpPath(jumpPath)
@@ -357,8 +446,14 @@ struct ConnectionEditor: View {
         connection.fileProtocol = fileProtocol
         connection.sshAlgorithms = sshAlgorithms
         connection.signIn = signIn
-        if signIn == .sessionKey { connection.username = "" }
-        if signIn != nil { connection.identityPath = nil; connection.usesAgent = nil; connection.agentSocket = nil }
+        if signIn == .sessionKey {
+            connection.username = ""
+        }
+        if signIn != nil {
+            connection.identityPath = nil
+            connection.usesAgent = nil
+            connection.agentSocket = nil
+        }
         let remote = remoteFolder.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = (localFolder.trimmingCharacters(in: .whitespacesAndNewlines) as NSString).expandingTildeInPath
         connection.remoteFolder = remote.isEmpty ? nil : remote
@@ -384,14 +479,22 @@ struct ConnectionEditor: View {
     }
 }
 
-
 /// Gloamux's own Secure Enclave key, kept in the app's data folder. Saved connections refer to it by path.
-@MainActor enum AppSSHKey {
+@MainActor
+enum AppSSHKey {
     /// Set by the workspace to its storage folder.
     static var directory: URL?
-    static var url: URL? { directory?.appendingPathComponent("ssh-key-secure-enclave") }
-    static var exists: Bool { url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
-    static func isAppKey(_ path: String?) -> Bool { path != nil && path == url?.path }
+    static var url: URL? {
+        directory?.appendingPathComponent("ssh-key-secure-enclave")
+    }
+
+    static var exists: Bool {
+        url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
+    static func isAppKey(_ path: String?) -> Bool {
+        path != nil && path == url?.path
+    }
 
     static func publicKey() async throws -> String {
         guard let url else { throw SSHKeyFileError.invalid }
@@ -433,7 +536,9 @@ struct IdentityFilePicker: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.showsHiddenFiles = true
-        if panel.runModal() == .OK { path = panel.url?.path }
+        if panel.runModal() == .OK {
+            path = panel.url?.path
+        }
     }
 
     var body: some View {
@@ -444,7 +549,7 @@ struct IdentityFilePicker: View {
             } label: {
                 Text(T(path == nil ? "Choose private key…" : "Change key…"))
             } primaryAction: { chooseKey() }
-            .fixedSize()
+                .fixedSize()
             if let path {
                 Text(AppSSHKey.isAppKey(path) ? T("Gloamux key (Secure Enclave)") : URL(fileURLWithPath: path).lastPathComponent)
                     .lineLimit(1).truncationMode(.middle).help(path).foregroundStyle(.secondary)
@@ -469,13 +574,18 @@ struct IdentityFilePicker: View {
         .onReceive(NotificationCenter.default.publisher(for: AppSSHKey.changed)) { _ in hasAppKey = AppSSHKey.exists }
         .confirmationDialog(T("Stop using this key?"), isPresented: $confirmingRemove) {
             Button(T("Remove"), role: .destructive) {
-                if let onRemove { onRemove() } else { path = nil }
+                if let onRemove {
+                    onRemove()
+                } else {
+                    path = nil
+                }
             }
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: {
             Text(T(onRemove == nil
-                   ? "When you save, this session stops using the key and its saved password is deleted, so the next connection asks for the password. The key itself is not deleted."
-                   : "The saved session stops using the key and its saved password and passphrase are deleted, so the next connection asks for the password. The key itself is not deleted."))
+                    ? "When you save, this session stops using the key and its saved password is deleted, so the next connection asks for the password. The key itself is not deleted."
+                    :
+                    "The saved session stops using the key and its saved password and passphrase are deleted, so the next connection asks for the password. The key itself is not deleted."))
         }
         .task(id: path) {
             needsTouchID = false
@@ -487,15 +597,30 @@ struct IdentityFilePicker: View {
         }
         .alert(T("This key asks for Touch ID"), isPresented: $explainingTouchID) {
             Button(T(hasAppKey ? "Show Gloamux key" : "Create Gloamux key"), action: hasAppKey ? showKey : createKey)
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: {
-            Text(T("It was created by an earlier Gloamux build that bound it to Touch ID, and that cannot be changed. Create the Gloamux key, add its public key to the server's ~/.ssh/authorized_keys, and use it for this connection. It signs without Touch ID."))
+            Text(
+                T(
+                    "It was created by an earlier Gloamux build that bound it to Touch ID, and that cannot be changed. Create the Gloamux key, add its public key to the server's ~/.ssh/authorized_keys, and use it for this connection. It signs without Touch ID."
+                )
+            )
         }
-        .sheet(isPresented: Binding(get: { shownPublicKey != nil }, set: { if !$0 { shownPublicKey = nil } })) {
+        .sheet(isPresented: Binding(get: { shownPublicKey != nil }, set: {
+            if !$0 {
+                shownPublicKey = nil
+            }
+        })) {
             publicKeySheet
         }
         .sheet(isPresented: $generating) { KeyGeneratorSheet { url in path = url.path } }
-        .alert(T("Could not use the Secure Enclave key."), isPresented: Binding(get: { keyError != nil }, set: { if !$0 { keyError = nil } })) {
+        .alert(
+            T("Could not use the Secure Enclave key."),
+            isPresented: Binding(get: { keyError != nil }, set: {
+                if !$0 {
+                    keyError = nil
+                }
+            })
+        ) {
             Button(T("Done")) { keyError = nil }
         } message: { Text(keyError ?? "") }
     }
@@ -504,7 +629,11 @@ struct IdentityFilePicker: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Label(T("Gloamux public key"), systemImage: "key.horizontal").appFont(.headline)
-                InfoButton(T("Add this line to ~/.ssh/authorized_keys on the server. The private key stays in this Mac's Secure Enclave."))
+                InfoButton(
+                    T(
+                        "Add this line to ~/.ssh/authorized_keys on the server. The private key stays in this Mac's Secure Enclave."
+                    )
+                )
             }
             Text(verbatim: shownPublicKey ?? "").appFont(.callout.monospaced()).textSelection(.enabled)
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -513,7 +642,9 @@ struct IdentityFilePicker: View {
                 Button(T("Regenerate…"), role: .destructive) { confirmingRegenerate = true }.disabled(busy)
                 Spacer()
                 if !AppSSHKey.isAppKey(path) {
-                    Button(T("Use for this connection")) { path = AppSSHKey.url?.path; shownPublicKey = nil }
+                    Button(T("Use for this connection")) { path = AppSSHKey.url?.path
+                        shownPublicKey = nil
+                    }
                 }
                 Button(T(copied ? "Copied" : "Copy")) {
                     guard let shownPublicKey else { return }
@@ -528,9 +659,11 @@ struct IdentityFilePicker: View {
         .onDisappear { copied = false }
         .confirmationDialog(T("Regenerate the Gloamux key?"), isPresented: $confirmingRegenerate) {
             Button(T("Regenerate"), role: .destructive) {
-                perform { copied = false; shownPublicKey = try await AppSSHKey.create() }
+                perform { copied = false
+                    shownPublicKey = try await AppSSHKey.create()
+                }
             }
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: {
             Text(T("Servers that trust the current public key will stop accepting it. Add the new public key to them."))
         }
@@ -541,7 +674,9 @@ struct IdentityFilePicker: View {
         perform {
             _ = try await AppSSHKey.create()
             hasAppKey = true
-            if path == nil { path = AppSSHKey.url?.path }
+            if path == nil {
+                path = AppSSHKey.url?.path
+            }
         }
     }
 
@@ -562,7 +697,6 @@ struct IdentityFilePicker: View {
     }
 }
 
-
 struct JumpHostPicker: View {
     @ObservedObject var store: SessionTreeStore
     let excluding: UUID?
@@ -581,7 +715,9 @@ struct JumpHostPicker: View {
             candidates.first { $0.id == id }.map { $0.name + " · " + ($0.connection?.host ?? "") } ?? T("Unavailable jump host")
         } ?? T("None")
         AppPicker(title: T("SSH jump host"), selection: $selection, current: current, fills: fills) {
-            if allowsNone { Text(T("None")).tag(UUID?.none) }
+            if allowsNone {
+                Text(T("None")).tag(UUID?.none)
+            }
             if let selection, !candidates.contains(where: { $0.id == selection }) {
                 Text(T("Unavailable jump host")).tag(Optional(selection))
             }
@@ -589,11 +725,12 @@ struct JumpHostPicker: View {
                 Text(item.name + " · " + (item.connection?.host ?? "")).tag(Optional(item.id))
             }
         } label: {
-            if allowsNone { Text(T("SSH jump host")).lineLimit(1).fixedSize() }
+            if allowsNone {
+                Text(T("SSH jump host")).lineLimit(1).fixedSize()
+            }
         }
     }
 }
-
 
 /// SOCKS5, SOCKS4 (4a for host names), or HTTP CONNECT.
 struct ProxyKindPicker: View {
@@ -609,7 +746,8 @@ struct ProxyKindPicker: View {
 }
 
 private extension View {
-    @ViewBuilder func labelsHidden(_ hidden: Bool) -> some View {
+    @ViewBuilder
+    func labelsHidden(_ hidden: Bool) -> some View {
         if hidden { labelsHidden() } else { self }
     }
 }
@@ -628,14 +766,19 @@ struct KeyGeneratorSheet: View {
     @State private var copied = false
     @State private var working = false
 
-    static var folder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ssh", isDirectory: true) }
+    static var folder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ssh", isDirectory: true)
+    }
 
     /// `id_ed25519`, or the first `id_ed25519_N` with no key or .pub file yet.
     static func freeName(in folder: URL = folder) -> String {
         var name = "id_ed25519", number = 2
-        while FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path)
-                || FileManager.default.fileExists(atPath: folder.appendingPathComponent(name + ".pub").path) {
-            name = "id_ed25519_\(number)"; number += 1
+        while
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path)
+            || FileManager.default.fileExists(atPath: folder.appendingPathComponent(name + ".pub").path)
+        {
+            name = "id_ed25519_\(number)"
+            number += 1
         }
         return name
     }
@@ -644,7 +787,11 @@ struct KeyGeneratorSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Label(T("Generate key file"), systemImage: "key.horizontal").appFont(.headline)
-                InfoButton(T("Creates an Ed25519 key in ~/.ssh, the same file ssh-keygen makes, so ssh and other apps can use it too. Add the public key to ~/.ssh/authorized_keys on the server."))
+                InfoButton(
+                    T(
+                        "Creates an Ed25519 key in ~/.ssh, the same file ssh-keygen makes, so ssh and other apps can use it too. Add the public key to ~/.ssh/authorized_keys on the server."
+                    )
+                )
             }
             if let publicKey {
                 Text(verbatim: publicKey).appFont(.callout.monospaced()).textSelection(.enabled)
@@ -653,7 +800,9 @@ struct KeyGeneratorSheet: View {
                 HStack {
                     Spacer()
                     Button(T(copied ? "Copied" : "Copy")) {
-                        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(publicKey, forType: .string); copied = true
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(publicKey, forType: .string)
+                        copied = true
                     }
                     Button(T("Done")) { dismiss() }.buttonStyle(.appProminent).keyboardShortcut(.defaultAction)
                 }
@@ -669,10 +818,18 @@ struct KeyGeneratorSheet: View {
                     SecureField(T("Passphrase (optional)"), text: $passphrase)
                     SecureField(T("Confirm passphrase"), text: $confirmation).disabled(passphrase.isEmpty)
                 }
-                if let error { Text(T(error)).foregroundStyle(.red).appFont(.callout) }
-                DialogActions(cancel: { dismiss() }, title: T("Generate"), enabled: !(working || name.isEmpty || passphrase != confirmation),
-                              confirm: generate) {
-                    if working { ProgressView().controlSize(.small) }
+                if let error {
+                    Text(T(error)).foregroundStyle(.red).appFont(.callout)
+                }
+                DialogActions(
+                    cancel: { dismiss() },
+                    title: T("Generate"),
+                    enabled: !(working || name.isEmpty || passphrase != confirmation),
+                    confirm: generate
+                ) {
+                    if working {
+                        ProgressView().controlSize(.small)
+                    }
                 }
             }
         }
@@ -681,15 +838,19 @@ struct KeyGeneratorSheet: View {
 
     private func generate() {
         let file = name.trimmingCharacters(in: .whitespaces)
-        guard !file.isEmpty, !file.contains("/"), !file.hasPrefix(".") else { error = "Enter a file name without slashes."; return }
+        guard !file.isEmpty, !file.contains("/"), !file.hasPrefix(".") else { error = "Enter a file name without slashes."
+            return
+        }
         let url = Self.folder.appendingPathComponent(file)
-        working = true; error = nil
+        working = true
+        error = nil
         let comment = comment, passphrase = passphrase
         Task {
             do {
                 let key = try await Task.detached { try GeneratedSSHKey.ed25519(comment: comment, passphrase: passphrase) }.value
                 try key.write(to: url)
-                self.passphrase = ""; confirmation = ""
+                self.passphrase = ""
+                confirmation = ""
                 publicKey = key.publicKeyLine
                 created(url)
             } catch CocoaError.fileWriteFileExists {

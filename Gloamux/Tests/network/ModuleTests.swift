@@ -1,9 +1,9 @@
-import XCTest
 import Foundation
+@testable import GloamuxNetwork
+import GloamuxShared
 import NIOCore
 import NIOPosix
-import GloamuxShared
-@testable import GloamuxNetwork
+import XCTest
 
 final class NetworkFeatureTests: XCTestCase {
     func testDeclaresPlannedInterface() {
@@ -15,15 +15,27 @@ final class NetworkFeatureTests: XCTestCase {
         let ready = try NetworkFeature.run(FeatureRequest(payload: ""), dependencies: FeatureOutputs([:]))
         XCTAssertTrue(ready.payload.contains("\"ready\":true"))
         XCTAssertTrue(ready.payload.contains("socks5"))
-        let r = try NetworkFeature.run(FeatureRequest(payload: #"{"op":"describe","host":"h","port":22,"proxy":{"kind":"socks5","host":"p","port":1080}}"#), dependencies: FeatureOutputs([:]))
+        let r = try NetworkFeature.run(
+            FeatureRequest(payload: #"{"op":"describe","host":"h","port":22,"proxy":{"kind":"socks5","host":"p","port":1080}}"#),
+            dependencies: FeatureOutputs([:])
+        )
         XCTAssertTrue(r.payload.contains("\"proxy\":\"socks5\""))
         XCTAssertTrue(r.payload.contains("\"proxyPort\":1080"))
     }
 
     func testDescribeRejectsBadTargetAndProxy() {
-        XCTAssertThrowsError(try NetworkFeature.run(FeatureRequest(payload: #"{"op":"describe","host":"","port":22}"#), dependencies: FeatureOutputs([:])))
-        XCTAssertThrowsError(try NetworkFeature.run(FeatureRequest(payload: #"{"op":"describe","host":"h","port":70000}"#), dependencies: FeatureOutputs([:])))
-        XCTAssertThrowsError(try NetworkFeature.run(FeatureRequest(payload: #"{"op":"describe","host":"h","port":22,"proxy":{"kind":"mystery"}}"#), dependencies: FeatureOutputs([:])))
+        XCTAssertThrowsError(try NetworkFeature.run(
+            FeatureRequest(payload: #"{"op":"describe","host":"","port":22}"#),
+            dependencies: FeatureOutputs([:])
+        ))
+        XCTAssertThrowsError(try NetworkFeature.run(
+            FeatureRequest(payload: #"{"op":"describe","host":"h","port":70000}"#),
+            dependencies: FeatureOutputs([:])
+        ))
+        XCTAssertThrowsError(try NetworkFeature.run(
+            FeatureRequest(payload: #"{"op":"describe","host":"h","port":22,"proxy":{"kind":"mystery"}}"#),
+            dependencies: FeatureOutputs([:])
+        ))
     }
 
     func testProxyConfigurationDefaults() {
@@ -36,7 +48,10 @@ final class NetworkFeatureTests: XCTestCase {
 private final class CollectHandler: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     let promise: EventLoopPromise<String>
-    init(_ p: EventLoopPromise<String>) { promise = p }
+    init(_ p: EventLoopPromise<String>) {
+        promise = p
+    }
+
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         var buf = unwrapInboundIn(data)
         promise.succeed(buf.readString(length: buf.readableBytes) ?? "")
@@ -63,7 +78,13 @@ final class NetworkDirectConnectTests: XCTestCase {
         defer { try? server.close().wait() }
         let port = try XCTUnwrap(server.localAddress?.port)
 
-        let channel = try await NetworkConnector.connect(host: "127.0.0.1", port: port, proxy: .direct, group: group, connectTimeout: .seconds(5))
+        let channel = try await NetworkConnector.connect(
+            host: "127.0.0.1",
+            port: port,
+            proxy: .direct,
+            group: group,
+            connectTimeout: .seconds(5)
+        )
         let reply = channel.eventLoop.makePromise(of: String.self)
         try await channel.pipeline.addHandler(CollectHandler(reply)).get()
         try await channel.writeAndFlush(ByteBuffer(string: "ping")).get()
@@ -76,7 +97,13 @@ final class NetworkDirectConnectTests: XCTestCase {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         defer { try? group.syncShutdownGracefully() }
         do {
-            _ = try await NetworkConnector.connect(host: "127.0.0.1", port: 9, proxy: .direct, group: group, connectTimeout: .seconds(3))
+            _ = try await NetworkConnector.connect(
+                host: "127.0.0.1",
+                port: 9,
+                proxy: .direct,
+                group: group,
+                connectTimeout: .seconds(3)
+            )
             XCTFail("expected failure")
         } catch let e as NetworkError {
             guard case .connectFailed = e else { return XCTFail("wrong error \(e)") }

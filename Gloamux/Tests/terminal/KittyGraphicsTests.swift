@@ -1,13 +1,16 @@
 import Compression
 import ImageIO
+@testable import Terminal
 import UniformTypeIdentifiers
 import XCTest
-@testable import Terminal
 
 final class KittyGraphicsTests: XCTestCase {
     private func screen(rows: Int = 10, cols: Int = 20, images: Bool = true) -> TerminalScreen {
         var options = TerminalOptions()
-        options.rows = rows; options.cols = cols; options.scrollbackSize = 50; options.inlineImages = images
+        options.rows = rows
+        options.cols = cols
+        options.scrollbackSize = 50
+        options.inlineImages = images
         let screen = TerminalScreen(options: options)
         screen.cellSize = (10, 16)
         return screen
@@ -19,8 +22,15 @@ final class KittyGraphicsTests: XCTestCase {
     }
 
     private func png(width: Int, height: Int) throws -> Data {
-        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let context = try XCTUnwrap(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
         context.setFillColor(red: 1, green: 0.5, blue: 0, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let data = NSMutableData()
@@ -35,9 +45,16 @@ final class KittyGraphicsTests: XCTestCase {
         var deflated = [UInt8](repeating: 0, count: data.count + 1024)
         let count = compression_encode_buffer(&deflated, deflated.count, data, data.count, nil, COMPRESSION_ZLIB)
         var a: UInt32 = 1, b: UInt32 = 0
-        for byte in data { a = (a + UInt32(byte)) % 65521; b = (b + a) % 65521 }
+        for byte in data { a = (a + UInt32(byte)) % 65521
+            b = (b + a) % 65521
+        }
         let adler = b << 16 | a
-        return [0x78, 0x9C] + deflated.prefix(count) + [UInt8(adler >> 24), UInt8(adler >> 16 & 0xFF), UInt8(adler >> 8 & 0xFF), UInt8(adler & 0xFF)]
+        return [0x78, 0x9C] + deflated.prefix(count) + [
+            UInt8(adler >> 24),
+            UInt8(adler >> 16 & 0xFF),
+            UInt8(adler >> 8 & 0xFF),
+            UInt8(adler & 0xFF),
+        ]
     }
 
     private func command(_ keys: String, _ payload: [UInt8] = []) -> String {
@@ -45,7 +62,14 @@ final class KittyGraphicsTests: XCTestCase {
     }
 
     private func replies(_ s: TerminalScreen) -> [String] {
-        s.takeEvents().compactMap { if case .reply(let bytes) = $0 { return String(decoding: bytes, as: UTF8.self) } else { return nil } }
+        s.takeEvents()
+            .compactMap {
+                if case .reply(let bytes) = $0 {
+                    return String(decoding: bytes, as: UTF8.self)
+                } else {
+                    return nil
+                }
+            }
     }
 
     func testTransmitAndDisplayRawPixels() throws {

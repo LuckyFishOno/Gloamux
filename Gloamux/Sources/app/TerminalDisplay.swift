@@ -1,8 +1,8 @@
-import SwiftUI
 import AppKit
 import CoreText
-import Terminal
 import Formats
+import SwiftUI
+import Terminal
 
 struct TerminalDisplay: NSViewRepresentable {
     @ObservedObject var tab: SessionTab
@@ -23,7 +23,9 @@ struct TerminalDisplay: NSViewRepresentable {
     @AppStorage(TerminalPreferences.minimumContrastKey) private var minimumContrast = 1.0
 
     init(tab: SessionTab, model: WorkspaceModel, resizes: Bool = true) {
-        self.tab = tab; self.model = model; self.resizes = resizes
+        self.tab = tab
+        self.model = model
+        self.resizes = resizes
         output = tab.output
     }
 
@@ -41,17 +43,33 @@ struct TerminalDisplay: NSViewRepresentable {
         var searchedRevision = -1
         var flash = 0
     }
-    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeNSView(context: Context) -> NSScrollView {
         // Rows never exceed the terminal width, so there is no horizontal scroller, and the vertical one
         // is an overlay that only appears while scrolling.
-        let scroll = TerminalScrollView(); scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = false; scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay; scroll.drawsBackground = true
-        let text = TerminalTextView(); text.isEditable = true; text.isSelectable = true
-        text.isAutomaticQuoteSubstitutionEnabled = false; text.isAutomaticDashSubstitutionEnabled = false
-        text.isAutomaticTextReplacementEnabled = false; text.isContinuousSpellCheckingEnabled = false; text.allowsUndo = false
-        text.isRichText = false; text.isVerticallyResizable = true; text.isHorizontallyResizable = true
-        text.autoresizingMask = [.width]; text.textContainer?.widthTracksTextView = false
+        let scroll = TerminalScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.drawsBackground = true
+        let text = TerminalTextView()
+        text.isEditable = true
+        text.isSelectable = true
+        text.isAutomaticQuoteSubstitutionEnabled = false
+        text.isAutomaticDashSubstitutionEnabled = false
+        text.isAutomaticTextReplacementEnabled = false
+        text.isContinuousSpellCheckingEnabled = false
+        text.allowsUndo = false
+        text.isRichText = false
+        text.isVerticallyResizable = true
+        text.isHorizontallyResizable = true
+        text.autoresizingMask = [.width]
+        text.textContainer?.widthTracksTextView = false
         text.textContainer?.containerSize = NSSize(width: 100000, height: CGFloat.greatestFiniteMagnitude)
         // The padding above and below lies outside the scrolling area (see TerminalScrollView), so scrollback never
         // shows through it.
@@ -59,12 +77,15 @@ struct TerminalDisplay: NSViewRepresentable {
         // Lay out only the visible part of a long scrollback.
         text.layoutManager?.allowsNonContiguousLayout = true
         text.input = { bytes in model.typeTerminal(tab, bytes: bytes) }
-        if resizes { text.sizeChanged = { rows, cols in model.resizeTerminal(tab, rows: rows, columns: cols) } }
+        if resizes {
+            text.sizeChanged = { rows, cols in model.resizeTerminal(tab, rows: rows, columns: cols) }
+        }
         text.openLink = { [weak tab] link in TerminalLinks.open(link, local: tab?.isLocal ?? false) }
         scroll.documentView = text
         scroll.lineHeight = text.fonts.lineHeight
         return scroll
     }
+
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? TerminalTextView else { return }
         ViewEvaluations.note("TerminalDisplay")
@@ -72,11 +93,17 @@ struct TerminalDisplay: NSViewRepresentable {
         let screen = tab.screen
         view.input = { bytes in model.typeTerminal(tab, bytes: bytes) }
         view.reply = { bytes in model.sendTerminal(tab, bytes: bytes) }
-        view.selectionLinesChanged = { [weak tab] lines in if tab?.selectedLines != lines { tab?.selectedLines = lines } }
-        view.closeRequest = model.tabs.contains { $0.id == tab.id } ? { [weak model, weak tab] in
-            guard let model, let tab else { return }
-            model.requestClose(tab)
-        } : nil
+        view.selectionLinesChanged = {
+            [weak tab] lines in if tab?.selectedLines != lines {
+                tab?.selectedLines = lines
+            }
+        }
+        view.closeRequest = model.tabs.contains { $0.id == tab.id }
+            ? { [weak model, weak tab] in
+                guard let model, let tab else { return }
+                model.requestClose(tab)
+            }
+            : nil
         view.sizeChanged = resizes ? { rows, cols in model.resizeTerminal(tab, rows: rows, columns: cols) } : nil
         view.onFocus = { [weak model, weak tab] in
             guard let model, let tab, model.split?.contains(tab.id) == true, model.selection != tab.id else { return }
@@ -87,15 +114,26 @@ struct TerminalDisplay: NSViewRepresentable {
             DispatchQueue.main.async { [weak model, weak tab, weak view] in
                 guard let model, let tab, let view else { return }
                 let workspaceTab = model.tabs.contains { $0.id == tab.id }
-                if !workspaceTab || model.selection == tab.id { view.window?.makeFirstResponder(view) }
+                if !workspaceTab || model.selection == tab.id {
+                    view.window?.makeFirstResponder(view)
+                }
             }
         }
         if let request = tab.navigation, coordinator.navigation != request.nonce {
             coordinator.navigation = request.nonce
-            DispatchQueue.main.async { [weak view] in view?.perform(request.action, marks: screen.commandMarks, trimmed: screen.trimmedLines) }
+            DispatchQueue.main.async { [weak view] in view?.perform(
+                request.action,
+                marks: screen.commandMarks,
+                trimmed: screen.trimmedLines
+            ) }
         }
-        let fonts = TerminalFonts.make(name: fontName, size: min(max(fontSize, TerminalPreferences.fontSizes.lowerBound), TerminalPreferences.fontSizes.upperBound),
-                                       lineSpacing: lineSpacing, characterSpacing: characterSpacing, ligatures: ligatures)
+        let fonts = TerminalFonts.make(
+            name: fontName,
+            size: min(max(fontSize, TerminalPreferences.fontSizes.lowerBound), TerminalPreferences.fontSizes.upperBound),
+            lineSpacing: lineSpacing,
+            characterSpacing: characterSpacing,
+            ligatures: ligatures
+        )
         view.fonts = fonts
         (scroll as? TerminalScrollView)?.lineHeight = fonts.lineHeight
         view.screen = screen
@@ -105,11 +143,19 @@ struct TerminalDisplay: NSViewRepresentable {
         view.firstLine = screen.trimmedLines
         view.images = screen.images.filter { $0.alternate == screen.usingAlternate }
         // Copy mode starts and ends outside the view update, so the tab can follow at once.
-        view.copyModeEnded = { [weak tab] in if tab?.copyMode == true { tab?.copyMode = false } }
+        view.copyModeEnded = {
+            [weak tab] in if tab?.copyMode == true {
+                tab?.copyMode = false
+            }
+        }
         if tab.copyMode != (view.copyMode != nil) {
             DispatchQueue.main.async { [weak view, weak tab] in
                 guard let view, let tab else { return }
-                if tab.copyMode { view.startCopyMode() } else { view.endCopyMode(copying: false) }
+                if tab.copyMode {
+                    view.startCopyMode()
+                } else {
+                    view.endCopyMode(copying: false)
+                }
             }
         }
         view.applicationCursorKeys = screen.applicationCursorKeys
@@ -123,26 +169,47 @@ struct TerminalDisplay: NSViewRepresentable {
         let styleKey = "\(theme.id)|\(fonts.key)|\(alpha)|\(contrast)"
         let background = tab.colorScheme.map { nsColor($0.background) } ?? theme.terminalBackground.nsColor
         let updateCursor = { [cursorSetting, blinkSetting] (view: TerminalTextView) in
-            view.updateCursor(shape: screen.cursorShape ?? CursorShape(rawValue: cursorSetting) ?? .block,
-                              blinks: screen.cursorBlinks ?? blinkSetting, color: theme.cursor.nsColor, visible: cursorVisible,
-                              background: background)
+            view.updateCursor(
+                shape: screen.cursorShape ?? CursorShape(rawValue: cursorSetting) ?? .block,
+                blinks: screen.cursorBlinks ?? blinkSetting,
+                color: theme.cursor.nsColor,
+                visible: cursorVisible,
+                background: background
+            )
         }
-        let changed = coordinator.revision != tab.screenRevision || coordinator.styleKey != styleKey || coordinator.cursorVisible != cursorVisible
+        let changed = coordinator.revision != tab.screenRevision || coordinator.styleKey != styleKey || coordinator
+            .cursorVisible != cursorVisible
         if view.selectingWithMouse {
             // The text, its scroll position, and the cursor on it wait for the button: see `selectingWithMouse`. Nothing
             // is redrawn meanwhile, so the latest update still sees every change since the last redraw.
             view.heldUpdate = { [weak view, weak scroll] in
                 guard let view, let scroll else { return }
                 if changed {
-                    redraw(view, scroll: scroll, coordinator: coordinator, fonts: fonts, background: background, alpha: alpha,
-                           styleKey: styleKey, cursorVisible: cursorVisible)
+                    redraw(
+                        view,
+                        scroll: scroll,
+                        coordinator: coordinator,
+                        fonts: fonts,
+                        background: background,
+                        alpha: alpha,
+                        styleKey: styleKey,
+                        cursorVisible: cursorVisible
+                    )
                 }
                 updateCursor(view)
             }
         } else {
             if changed {
-                redraw(view, scroll: scroll, coordinator: coordinator, fonts: fonts, background: background, alpha: alpha, styleKey: styleKey,
-                       cursorVisible: cursorVisible)
+                redraw(
+                    view,
+                    scroll: scroll,
+                    coordinator: coordinator,
+                    fonts: fonts,
+                    background: background,
+                    alpha: alpha,
+                    styleKey: styleKey,
+                    cursorVisible: cursorVisible
+                )
             }
             updateCursor(view)
         }
@@ -153,8 +220,16 @@ struct TerminalDisplay: NSViewRepresentable {
         updateSearch(view, coordinator: coordinator)
     }
 
-    private func redraw(_ view: TerminalTextView, scroll: NSScrollView, coordinator: Coordinator, fonts: TerminalFonts, background: NSColor,
-                        alpha: Double, styleKey: String, cursorVisible: Bool) {
+    private func redraw(
+        _ view: TerminalTextView,
+        scroll: NSScrollView,
+        coordinator: Coordinator,
+        fonts: TerminalFonts,
+        background: NSColor,
+        alpha: Double,
+        styleKey: String,
+        cursorVisible: Bool
+    ) {
         let theme = model.theme
         let foreground = tab.colorScheme.map { nsColor($0.text) } ?? theme.terminalForeground.nsColor
         let ansi: [NSColor]
@@ -166,7 +241,11 @@ struct TerminalDisplay: NSViewRepresentable {
         let screen = tab.screen
         let rows = screen.scrollback + (0..<screen.rows).map { row in (0..<screen.cols).map { screen.cell(row: row, col: $0) } }
         let cursorLine = screen.scrollback.count + screen.cursorRow
-        if coordinator.styleKey != styleKey { coordinator.rows = []; coordinator.lines = []; coordinator.cursorLine = nil }
+        if coordinator.styleKey != styleKey {
+            coordinator.rows = []
+            coordinator.lines = []
+            coordinator.cursorLine = nil
+        }
 
         // Rows only change at the bottom, and scrollback drops lines from the top once it is full.
         // Find how many old lines fell off the top, then reuse every unchanged row after that.
@@ -176,16 +255,27 @@ struct TerminalDisplay: NSViewRepresentable {
             dropped = old.indices.dropFirst().prefix(screen.scrollback.count).first { old[$0] == firstRow } ?? old.count
         }
         let oldCursor = coordinator.cursorLine.map { $0 - dropped }
-        var renderer = TerminalLineRenderer(background: background, foreground: foreground, ansi: ansi, color: color,
-                                            link: { screen.link($0) }, fonts: fonts,
-                                            minimumContrast: TerminalPreferences.clamp(minimumContrast, TerminalPreferences.contrasts))
-        var lines: [NSAttributedString] = []; lines.reserveCapacity(rows.count)
+        var renderer = TerminalLineRenderer(
+            background: background,
+            foreground: foreground,
+            ansi: ansi,
+            color: color,
+            link: { screen.link($0) },
+            fonts: fonts,
+            minimumContrast: TerminalPreferences.clamp(
+                minimumContrast,
+                TerminalPreferences.contrasts
+            )
+        )
+        var lines: [NSAttributedString] = []
+        lines.reserveCapacity(rows.count)
         var firstChanged = rows.count
         for (index, row) in rows.enumerated() {
             let oldIndex = dropped + index
             let isCursorLine = index == cursorLine || index == oldCursor
             if !isCursorLine, oldIndex < old.count, old[oldIndex] == row {
-                lines.append(coordinator.lines[oldIndex]); continue
+                lines.append(coordinator.lines[oldIndex])
+                continue
             }
             firstChanged = min(firstChanged, index)
             let line = renderer.line(row, cursorColumn: index == cursorLine ? screen.cursorCol : nil, cursorColor: nil)
@@ -193,14 +283,30 @@ struct TerminalDisplay: NSViewRepresentable {
                 for match in highlights.matches(in: line.string).matches {
                     let keyword = highlights.keywords[match.keyword]
                     let range = NSRange(location: match.start, length: match.length)
-                    if let rgb = highlights.color(index: keyword.textColorIndex) { line.addAttribute(.foregroundColor, value: nsColor(rgb), range: range) }
-                    if !keyword.termBackColor, let rgb = highlights.color(index: keyword.backColorIndex) { line.addAttribute(.backgroundColor, value: nsColor(rgb), range: range) }
-                    if keyword.bold { line.addAttribute(.font, value: fonts.bold, range: range) }
+                    if let rgb = highlights.color(index: keyword.textColorIndex) {
+                        line.addAttribute(
+                            .foregroundColor,
+                            value: nsColor(rgb),
+                            range: range
+                        )
+                    }
+                    if !keyword.termBackColor, let rgb = highlights.color(index: keyword.backColorIndex) {
+                        line.addAttribute(
+                            .backgroundColor,
+                            value: nsColor(rgb),
+                            range: range
+                        )
+                    }
+                    if keyword.bold {
+                        line.addAttribute(.font, value: fonts.bold, range: range)
+                    }
                 }
             }
             lines.append(line)
         }
-        if rows.count != old.count - dropped { firstChanged = min(firstChanged, min(rows.count, max(old.count - dropped, 0))) }
+        if rows.count != old.count - dropped {
+            firstChanged = min(firstChanged, min(rows.count, max(old.count - dropped, 0)))
+        }
         // Below full opacity the window's blurred background shows through the terminal's own color.
         view.drawsBackground = true
         view.backgroundColor = background.withAlphaComponent(alpha)
@@ -209,9 +315,16 @@ struct TerminalDisplay: NSViewRepresentable {
         view.selectedTextAttributes = [.backgroundColor: theme.selection.nsColor]
         // Read before the new lines make the view taller.
         let wasAtBottom = view.showsScreenBottom
-        view.showTerminalLines(lines, dropped: dropped, firstChanged: firstChanged, cursorLine: cursorLine,
-                               cursorColumnOffset: renderer.lastCursorOffset)
-        coordinator.rows = rows; coordinator.lines = lines; coordinator.cursorLine = cursorLine
+        view.showTerminalLines(
+            lines,
+            dropped: dropped,
+            firstChanged: firstChanged,
+            cursorLine: cursorLine,
+            cursorColumnOffset: renderer.lastCursorOffset
+        )
+        coordinator.rows = rows
+        coordinator.lines = lines
+        coordinator.cursorLine = cursorLine
         coordinator.styleKey = styleKey
         coordinator.cursorVisible = cursorVisible
         if coordinator.revision != tab.screenRevision {
@@ -230,41 +343,70 @@ struct TerminalDisplay: NSViewRepresentable {
     /// Runs the find bar's search: again when the text, the pattern, or the options change, and one step for Find Next or Previous.
     private func updateSearch(_ view: TerminalTextView, coordinator: Coordinator) {
         guard let search = tab.search else {
-            if coordinator.search != nil { view.clearFind(); coordinator.search = nil }
+            if coordinator.search != nil {
+                view.clearFind()
+                coordinator.search = nil
+            }
             return
         }
         let previous = coordinator.search
-        let patternChanged = previous?.query != search.query || previous?.regex != search.regex || previous?.caseSensitive != search.caseSensitive
+        let patternChanged = previous?.query != search.query || previous?.regex != search.regex || previous?
+            .caseSensitive != search.caseSensitive
         let moved = previous?.move != search.move
         let contentChanged = coordinator.searchedRevision != tab.screenRevision
         guard patternChanged || moved || contentChanged else { return }
         coordinator.search = search
         coordinator.searchedRevision = tab.screenRevision
         let report: (TerminalSearchStatus) -> Void = { [weak tab] status in
-            DispatchQueue.main.async { if let tab, tab.searchStatus != status { tab.searchStatus = status } }
+            DispatchQueue.main.async {
+                if let tab, tab.searchStatus != status {
+                    tab.searchStatus = status
+                }
+            }
         }
-        if patternChanged { report(view.find(search, mode: .latest)) }
-        else if moved { report(view.find(search, mode: search.backwards ? .previous : .next)) }
-        else { view.refreshFind(search, report: report) }
+        if patternChanged {
+            report(view.find(search, mode: .latest))
+        } else if moved {
+            report(view.find(search, mode: search.backwards ? .previous : .next))
+        } else {
+            view.refreshFind(search, report: report)
+        }
     }
 
-    private func nsColor(_ rgb: RGB) -> NSColor { Self.nsColor(rgb) }
-    fileprivate static func nsColor(_ rgb: RGB) -> NSColor { NSColor(srgbRed: Double(rgb.red)/255, green: Double(rgb.green)/255, blue: Double(rgb.blue)/255, alpha: 1) }
-    private var color: (TerminalColor, NSColor, [NSColor]) -> NSColor { Self.color }
+    private func nsColor(_ rgb: RGB) -> NSColor {
+        Self.nsColor(rgb)
+    }
+
+    fileprivate static func nsColor(_ rgb: RGB) -> NSColor {
+        NSColor(
+            srgbRed: Double(rgb.red) / 255,
+            green: Double(rgb.green) / 255,
+            blue: Double(rgb.blue) / 255,
+            alpha: 1
+        )
+    }
+
+    private var color: (TerminalColor, NSColor, [NSColor]) -> NSColor {
+        Self.color
+    }
+
     static func color(_ value: TerminalColor, fallback: NSColor, ansi: [NSColor]) -> NSColor {
         switch value {
         case .default: return fallback
         case .rgb(let rgb): return nsColor(rgb)
         case .indexed(let index):
             let n = Int(index)
-            if n < 16 { return ansi[n] }
-            if n >= 232 { return NSColor(white: Double(8 + (n-232)*10)/255, alpha: 1) }
+            if n < 16 {
+                return ansi[n]
+            }
+            if n >= 232 {
+                return NSColor(white: Double(8 + (n - 232) * 10) / 255, alpha: 1)
+            }
             let i = n - 16, levels = [0.0, 95, 135, 175, 215, 255]
-            return NSColor(srgbRed: levels[i/36]/255, green: levels[(i/6)%6]/255, blue: levels[i%6]/255, alpha: 1)
+            return NSColor(srgbRed: levels[i / 36] / 255, green: levels[(i / 6) % 6] / 255, blue: levels[i % 6] / 255, alpha: 1)
         }
     }
 }
-
 
 /// The remote PTY owns echo, line editing and history. Local edits never modify its transcript.
 final class TerminalTextView: NSTextView {
@@ -293,6 +435,7 @@ final class TerminalTextView: NSTextView {
             needsLayout = true
         }
     }
+
     private(set) var terminalInsertionRange = NSRange(location: 0, length: 0)
     /// Set by typing, so the next update follows the output even with text selected.
     var followsNextUpdate = false
@@ -318,11 +461,23 @@ final class TerminalTextView: NSTextView {
         scrollToScreen()
         input?(bytes)
     }
-    override var acceptsFirstResponder: Bool { true }
-    override var shouldDrawInsertionPoint: Bool { false }
+
+    override var acceptsFirstResponder: Bool {
+        true
+    }
+
+    override var shouldDrawInsertionPoint: Bool {
+        false
+    }
+
     // Dropping a tab on the terminal splits the pane, so the text view must not take drops itself.
-    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [] }
-    override func updateDragTypeRegistration() { unregisterDraggedTypes() }
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        []
+    }
+
+    override func updateDragTypeRegistration() {
+        unregisterDraggedTypes()
+    }
 
     /// The selected text with recognized secrets removed, nil without a selection. Rows the terminal wrapped are joined
     /// and the text around the selection is read too, so a wrapped or partly selected secret is recognized.
@@ -332,8 +487,11 @@ final class TerminalTextView: NSTextView {
         let limit = 65_536
         let part = joinedText(near: selection, limit: limit)
         let end = NSMaxRange(selection), length = (string as NSString).length
-        return SecretRedaction.redact(part(selection.location, end), before: part(max(0, selection.location - limit), selection.location),
-                                      after: part(end, min(length, end + limit)))
+        return SecretRedaction.redact(
+            part(selection.location, end),
+            before: part(max(0, selection.location - limit), selection.location),
+            after: part(end, min(length, end + limit))
+        )
     }
 
     /// What Copy puts on the clipboard, as iTerm2 copies: rows the terminal wrapped joined into one line, and the blank
@@ -348,6 +506,7 @@ final class TerminalTextView: NSTextView {
             return String(line)
         }.joined(separator: "\n")
     }
+
     /// Where Copy and Paste go; tests use a private one.
     var pasteboard = NSPasteboard.general
     override func copy(_ sender: Any?) {
@@ -367,9 +526,14 @@ final class TerminalTextView: NSTextView {
             let newline = full.range(of: "\n", range: NSRange(location: lineStart, length: full.length - lineStart))
             guard newline.location != NSNotFound else { break }
             // The view can be a moment behind the screen, so a row counts only while it still shows the same text.
-            if let screen, newline.location + limit >= selection.location, newline.location <= NSMaxRange(selection) + limit,
-               let cells = screen.row(absolute: screen.trimmedLines + line), cells.last?.wraps == true,
-               String(cells.filter { $0.width != 0 }.map(\.character)) == full.substring(with: NSRange(location: lineStart, length: newline.location - lineStart)) {
+            if
+                let screen, newline.location + limit >= selection.location, newline.location <= NSMaxRange(selection) + limit,
+                let cells = screen.row(absolute: screen.trimmedLines + line), cells.last?.wraps == true,
+                String(cells.filter { $0.width != 0 }.map(\.character)) == full.substring(with: NSRange(
+                    location: lineStart,
+                    length: newline.location - lineStart
+                ))
+            {
                 wraps.insert(newline.location)
             }
             lineStart = newline.location + 1
@@ -410,7 +574,14 @@ final class TerminalTextView: NSTextView {
     var copyMode: TerminalCopyMode?
     var copyModeEnded: (() -> Void)?
     /// Terminal › Show timestamps, and when each line last changed by its index in the view.
-    var showsTimestamps = false { didSet { if showsTimestamps != oldValue { needsDisplay = true } } }
+    var showsTimestamps = false {
+        didSet {
+            if showsTimestamps != oldValue {
+                needsDisplay = true
+            }
+        }
+    }
+
     var lineTime: (Int) -> Date? = { _ in nil }
     /// Pictures from sixel and OSC 1337 on the screen being shown, and the absolute number of the view's first line.
     var images: [TerminalImage] = [] {
@@ -421,19 +592,27 @@ final class TerminalTextView: NSTextView {
             needsDisplay = true
         }
     }
+
     var firstLine = 0
     var decodedImages: [Int: NSImage] = [:]
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        if !images.isEmpty { drawImages(in: dirtyRect) }
-        if showsTimestamps { drawTimestamps(in: dirtyRect) }
+        if !images.isEmpty {
+            drawImages(in: dirtyRect)
+        }
+        if showsTimestamps {
+            drawTimestamps(in: dirtyRect)
+        }
     }
 
     /// Draws each visible line's time at its right end, over the text, in the line's own height.
     private func drawTimestamps(in dirtyRect: NSRect) {
         guard let manager = layoutManager, let container = textContainer, !lineLengths.isEmpty else { return }
-        let glyphs = manager.glyphRange(forBoundingRect: dirtyRect.offsetBy(dx: -textContainerOrigin.x, dy: -textContainerOrigin.y), in: container)
+        let glyphs = manager.glyphRange(
+            forBoundingRect: dirtyRect.offsetBy(dx: -textContainerOrigin.x, dy: -textContainerOrigin.y),
+            in: container
+        )
         guard glyphs.length > 0 else { return }
         var number = line(containing: manager.characterIndexForGlyph(at: glyphs.location))
         let font = NSFont.monospacedDigitSystemFont(ofSize: max(9, fonts.regular.pointSize - 2), weight: .regular)
@@ -455,7 +634,13 @@ final class TerminalTextView: NSTextView {
 
     /// Replaces only what changed: lines that scrolled off the top, then everything from the first
     /// changed line down. Untouched lines keep their layout, which keeps long scrollback cheap.
-    func showTerminalLines(_ lines: [NSAttributedString], dropped: Int, firstChanged: Int, cursorLine: Int, cursorColumnOffset: Int?) {
+    func showTerminalLines(
+        _ lines: [NSAttributedString],
+        dropped: Int,
+        firstChanged: Int,
+        cursorLine: Int,
+        cursorColumnOffset: Int?
+    ) {
         guard let storage = textStorage else { return }
         let selection = selectedRange()
         storage.beginEditing()
@@ -463,7 +648,9 @@ final class TerminalTextView: NSTextView {
         var removedFromTop = 0
         if dropped > 0, dropped <= lengths.count {
             removedFromTop = lengths.prefix(dropped).reduce(0, +) + min(dropped, max(lengths.count - 1, 0))
-            if dropped == lengths.count { removedFromTop = storage.length }
+            if dropped == lengths.count {
+                removedFromTop = storage.length
+            }
             storage.deleteCharacters(in: NSRange(location: 0, length: min(removedFromTop, storage.length)))
             lengths.removeFirst(dropped)
         } else if dropped > lengths.count {
@@ -473,39 +660,56 @@ final class TerminalTextView: NSTextView {
         let start = kept == 0 ? 0 : lengths.prefix(kept).reduce(0, +) + kept - 1
         let tail = NSMutableAttributedString()
         for index in kept..<lines.count {
-            if index > 0 { tail.append(Self.newline) }
+            if index > 0 {
+                tail.append(Self.newline)
+            }
             tail.append(lines[index])
         }
-        storage.replaceCharacters(in: NSRange(location: min(start, storage.length), length: storage.length - min(start, storage.length)), with: tail)
+        storage.replaceCharacters(
+            in: NSRange(location: min(start, storage.length), length: storage.length - min(start, storage.length)),
+            with: tail
+        )
         storage.endEditing()
         lineLengths = lines.map(\.length)
         let cursorStart = lineLengths.prefix(min(cursorLine, lineLengths.count)).reduce(0, +) + min(cursorLine, lineLengths.count)
-        terminalInsertionRange = NSRange(location: min(cursorStart + (cursorColumnOffset ?? lineLengths[safe: cursorLine] ?? 0), storage.length), length: 0)
+        terminalInsertionRange = NSRange(
+            location: min(cursorStart + (cursorColumnOffset ?? lineLengths[safe: cursorLine] ?? 0), storage.length),
+            length: 0
+        )
         let shifted = NSRange(location: selection.location - removedFromTop, length: selection.length)
-        setSelectedRange(selection.length > 0 && shifted.location >= 0 && NSMaxRange(shifted) <= storage.length ? shifted : terminalInsertionRange)
+        setSelectedRange(selection.length > 0 && shifted.location >= 0 && NSMaxRange(shifted) <= storage.length
+            ? shifted
+            : terminalInsertionRange)
         findMatches = findMatches.compactMap { range in
             range.location - removedFromTop >= 0 ? NSRange(location: range.location - removedFromTop, length: range.length) : nil
         }
     }
+
     private static let newline = NSAttributedString(string: "\n")
 
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted {
             DispatchQueue.main.async { [weak self] in self?.onFocus?() }
-            if screen?.reportsFocus == true { reply?(Array("\u{1b}[I".utf8)) }
+            if screen?.reportsFocus == true {
+                reply?(Array("\u{1b}[I".utf8))
+            }
             DispatchQueue.main.async { [weak self] in self?.windowKeyChanged() }
         }
         return accepted
     }
+
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
-            if screen?.reportsFocus == true { reply?(Array("\u{1b}[O".utf8)) }
+            if screen?.reportsFocus == true {
+                reply?(Array("\u{1b}[O".utf8))
+            }
             DispatchQueue.main.async { [weak self] in self?.windowKeyChanged() }
         }
         return resigned
     }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
@@ -515,50 +719,129 @@ final class TerminalTextView: NSTextView {
             NotificationCenter.default.addObserver(self, selector: #selector(windowKeyChanged), name: name, object: window)
         }
     }
+
     /// A solid cursor while this terminal has the keyboard; a hollow or dimmed one otherwise.
-    @objc private func windowKeyChanged() {
+    @objc
+    private func windowKeyChanged() {
         cursorView.focused = window?.isKeyWindow == true && window?.firstResponder === self
     }
 
     // MARK: Keyboard and paste
 
     override func keyDown(with event: NSEvent) {
-        if copyMode != nil, !event.modifierFlags.contains(.command) { copyModeKey(event); return }
+        if copyMode != nil, !event.modifierFlags.contains(.command) {
+            copyModeKey(event)
+            return
+        }
         guard inputEnabled else { return }
-        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
+        if event.modifierFlags.contains(.command) {
+            super.keyDown(with: event)
+            return
+        }
+        if moveInCommand(event) {
+            return
+        }
         // Option as Meta: Option-key sends Escape and the key, for Emacs and readline word commands.
-        if !hasMarkedText(), TerminalPreferences.optionIsMeta, event.modifierFlags.contains(.option),
-           let bytes = TerminalKeyboard.metaBytes(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
-                                                  control: event.modifierFlags.contains(.control),
-                                                  applicationCursorKeys: applicationCursorKeys) {
-            type(bytes); return
+        if
+            !hasMarkedText(), TerminalPreferences.optionIsMeta, event.modifierFlags.contains(.option),
+            let bytes = TerminalKeyboard.metaBytes(
+                keyCode: event.keyCode,
+                characters: event.charactersIgnoringModifiers ?? "",
+                control: event.modifierFlags.contains(.control),
+                applicationCursorKeys: applicationCursorKeys
+            )
+        {
+            type(bytes)
+            return
         }
         // While an input method is composing, every key belongs to it, Return and the arrows included.
-        if !hasMarkedText(), let bytes = TerminalKeyboard.bytes(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
-                                                              control: event.modifierFlags.contains(.control),
-                                                              applicationCursorKeys: applicationCursorKeys,
-                                                              shift: event.modifierFlags.contains(.shift),
-                                                              option: event.modifierFlags.contains(.option)) {
-            type(bytes); return
+        if
+            !hasMarkedText(), let bytes = TerminalKeyboard.bytes(
+                keyCode: event.keyCode,
+                characters: event.charactersIgnoringModifiers ?? "",
+                control: event.modifierFlags.contains(.control),
+                applicationCursorKeys: applicationCursorKeys,
+                shift: event.modifierFlags.contains(.shift),
+                option: event.modifierFlags.contains(.option)
+            )
+        {
+            // In newline mode (LNM) Return sends CR LF.
+            type(bytes == [13] && screen?.newlineMode == true ? [13, 10] : bytes)
+            return
         }
         interpretKeyEvents([event])
     }
+
+    /// Where ↑ or ↓ last moved the cursor inside a command: the column it keeps across a shorter line, and the row it
+    /// moved to, which the shell may not have drawn yet.
+    private var commandCursorMove: (column: Int, row: Int, sent: Date)?
+
+    /// ↑ and ↓ inside a command that spans several rows go to the same column of the row above or below, as in
+    /// Terminal, by typing ← or → once for each character in between. On the first and last row they go to the shell,
+    /// so ↑ still shows the previous command.
+    private func moveInCommand(_ event: NSEvent) -> Bool {
+        guard
+            event.keyCode == 126 || event.keyCode == 125,
+            event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty, !hasMarkedText(),
+            TerminalPreferences.movesCommandCursor, let screen, let input = screen.commandInput,
+            input.firstRow < input.lastRow
+        else {
+            commandCursorMove = nil
+            return false
+        }
+        var origin = (row: screen.cursorRow, column: screen.cursorAtRowEnd ? screen.cols : screen.cursorCol)
+        var column = origin.column
+        if let last = commandCursorMove {
+            column = last.column
+            // Moves typed faster than the shell redraws start where the last one went, not where the cursor is drawn.
+            if Date().timeIntervalSince(last.sent) < 1 {
+                origin = (last.row, last.column)
+            }
+        }
+        let row = origin.row + (event.keyCode == 126 ? -1 : 1)
+        guard row >= input.firstRow, row <= input.lastRow else {
+            commandCursorMove = nil
+            return false
+        }
+        commandCursorMove = (column, row, Date())
+        typeArrows(screen.commandMove(to: row, column: column, in: input, from: origin), on: screen)
+        return true
+    }
+
+    /// Types ← for a negative count and → for a positive one.
+    private func typeArrows(_ count: Int, on screen: TerminalScreen) {
+        guard count != 0 else { return }
+        let key = screen.cursorKey(count < 0 ? "D" : "C")
+        type(Array(repeatElement(key, count: abs(count)).joined()))
+    }
+
     override func insertText(_ insertString: Any, replacementRange: NSRange) {
         guard inputEnabled else { return }
+        commandCursorMove = nil
         let text = (insertString as? NSAttributedString)?.string ?? (insertString as? String) ?? ""
-        unmarkText(); type(Array(text.utf8))
+        unmarkText()
+        type(Array(text.utf8))
     }
+
     /// Voice Control, dictation, and other assistive apps set the selected text or the whole value through
     /// accessibility. The transcript belongs to the remote program, so their text is typed into it instead.
     override func setAccessibilitySelectedText(_ text: String?) {
         guard inputEnabled, let text, !text.isEmpty else { return }
         type(Array(text.utf8))
     }
+
     override func setAccessibilityValue(_ value: Any?) { }
-    override func cut(_ sender: Any?) { copy(sender) }
+    override func cut(_ sender: Any?) {
+        copy(sender)
+    }
+
     override func paste(_ sender: Any?) {
         guard inputEnabled, let copied = pasteboard.string(forType: .string) else { return }
-        let text = TerminalKeyboard.prepared(paste: copied, trims: TerminalPreferences.pasteTrims, joinsLines: TerminalPreferences.pasteJoinsLines)
+        let text = TerminalKeyboard.prepared(
+            paste: copied,
+            trims: TerminalPreferences.pasteTrims,
+            joinsLines: TerminalPreferences.pasteJoinsLines
+        )
         guard !text.isEmpty else { return }
         PasteHistory.shared.add(copied)
         if TerminalPreferences.confirmsMultilinePaste, TerminalKeyboard.isMultiline(text), let window {
@@ -567,24 +850,35 @@ final class TerminalTextView: NSTextView {
         }
         send(paste: text)
     }
+
     private func send(paste text: String) {
-        guard let bytes = TerminalKeyboard.pasteBytes(text, bracketed: bracketedPaste) else { NSSound.beep(); return }
+        commandCursorMove = nil
+        guard let bytes = TerminalKeyboard.pasteBytes(text, bracketed: bracketedPaste) else { NSSound.beep()
+            return
+        }
         type(bytes)
     }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self else { return false }
         if event.modifierFlags.contains(.command) {
             switch event.charactersIgnoringModifiers?.lowercased() {
-            case "v": paste(nil); return true
-            case "c", "x": copy(nil); return true
-            case "a": selectAll(nil); return true
+            case "v": paste(nil)
+                return true
+            case "c",
+                 "x": copy(nil)
+                return true
+            case "a": selectAll(nil)
+                return true
             case "w" where closeRequest != nil && event.modifierFlags.intersection([.shift, .option, .control]).isEmpty:
-                closeRequest?(); return true
+                closeRequest?()
+                return true
             default: break
             }
         }
         return super.performKeyEquivalent(with: event)
     }
+
     override func doCommand(by selector: Selector) { }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
@@ -626,17 +920,28 @@ final class TerminalTextView: NSTextView {
         marked = text.isEmpty ? nil : NSAttributedString(string: text)
         showMarkedText()
     }
+
     override func unmarkText() {
         marked = nil
         showMarkedText()
     }
-    override func hasMarkedText() -> Bool { marked != nil }
+
+    override func hasMarkedText() -> Bool {
+        marked != nil
+    }
+
     override func markedRange() -> NSRange {
         guard let marked else { return NSRange(location: NSNotFound, length: 0) }
         return NSRange(location: terminalInsertionRange.location, length: marked.length)
     }
+
     override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
-        let rect = cursorRect() ?? NSRect(x: textContainerInset.width, y: textContainerInset.height, width: fonts.cellWidth, height: fonts.lineHeight)
+        let rect = cursorRect() ?? NSRect(
+            x: textContainerInset.width,
+            y: textContainerInset.height,
+            width: fonts.cellWidth,
+            height: fonts.lineHeight
+        )
         guard let window else { return .zero }
         return window.convertToScreen(convert(rect, to: nil))
     }
@@ -650,7 +955,10 @@ final class TerminalTextView: NSTextView {
         // The composition is drawn like the block cursor: the cursor color behind, the terminal background as text.
         markedLabel.backgroundColor = cursorView.color
         markedLabel.attributedStringValue = NSAttributedString(string: marked.string, attributes: [
-            .font: fonts.regular, .foregroundColor: cursorView.textColor, .underlineStyle: NSUnderlineStyle.single.rawValue])
+            .font: fonts.regular,
+            .foregroundColor: cursorView.textColor,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
         markedLabel.sizeToFit()
         markedLabel.frame = NSRect(x: rect.minX, y: rect.minY, width: markedLabel.frame.width, height: rect.height)
         markedLabel.isHidden = false
@@ -664,26 +972,41 @@ final class TerminalTextView: NSTextView {
         addSubview(view)
         return view
     }()
+
     private var cursorShown = false
 
     /// Places the cursor over its cell. A block shows the character under it in the background color.
     func updateCursor(shape: CursorShape, blinks: Bool, color: NSColor, visible: Bool, background: NSColor) {
         cursorShown = visible
-        guard visible, let rect = cursorRect() else { cursorView.isHidden = true; return }
+        guard visible, let rect = cursorRect() else { cursorView.isHidden = true
+            return
+        }
         cursorView.focused = window?.isKeyWindow == true && window?.firstResponder === self
         let location = terminalInsertionRange.location
         var character = " ", under = background
         if let storage = textStorage, location < storage.length {
             let range = (storage.string as NSString).rangeOfComposedCharacterSequence(at: location)
             character = (storage.string as NSString).substring(with: range)
-            if character == "\n" { character = " " }
+            if character == "\n" {
+                character = " "
+            }
             under = storage.attribute(.backgroundColor, at: location, effectiveRange: nil) as? NSColor ?? background
         }
-        cursorView.update(frame: rect, shape: shape, color: color, textColor: under.withAlphaComponent(1),
-                          character: NSAttributedString(string: character, attributes: [.font: fonts.regular, .foregroundColor: under.withAlphaComponent(1)]),
-                          blinks: blinks)
+        cursorView.update(
+            frame: rect,
+            shape: shape,
+            color: color,
+            textColor: under.withAlphaComponent(1),
+            character: NSAttributedString(
+                string: character,
+                attributes: [.font: fonts.regular, .foregroundColor: under.withAlphaComponent(1)]
+            ),
+            blinks: blinks
+        )
         cursorView.isHidden = marked != nil
-        if marked != nil { showMarkedText() }
+        if marked != nil {
+            showMarkedText()
+        }
     }
 
     /// The cell at the terminal cursor, in this view's coordinates.
@@ -691,7 +1014,12 @@ final class TerminalTextView: NSTextView {
         guard let storage = textStorage, let manager = layoutManager, let container = textContainer else { return nil }
         let origin = textContainerOrigin
         guard storage.length > 0 else {
-            return NSRect(x: origin.x + container.lineFragmentPadding, y: origin.y, width: fonts.cellWidth, height: fonts.lineHeight)
+            return NSRect(
+                x: origin.x + container.lineFragmentPadding,
+                y: origin.y,
+                width: fonts.cellWidth,
+                height: fonts.lineHeight
+            )
         }
         let location = min(terminalInsertionRange.location, storage.length - 1)
         let character = (storage.string as NSString).rangeOfComposedCharacterSequence(at: location)
@@ -718,11 +1046,13 @@ final class TerminalTextView: NSTextView {
         pendingResize?.cancel()
         guard !inLiveResize else { return }
         // The scroll view makes the viewport a whole number of rows tall.
-        let rows = Int((viewport.height / fonts.lineHeight + 0.01).rounded(.down)), cols = Int((viewport.width - 36) / fonts.cellWidth)
+        let rows = Int((viewport.height / fonts.lineHeight + 0.01).rounded(.down)),
+            cols = Int((viewport.width - 36) / fonts.cellWidth)
         let work = DispatchWorkItem { [weak self] in self?.sizeChanged?(max(5, rows), max(20, cols)) }
         pendingResize = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
     }
+
     override func viewDidEndLiveResize() {
         super.viewDidEndLiveResize()
         lastSize = .zero
@@ -738,9 +1068,13 @@ final class TerminalTextView: NSTextView {
 
     /// The screen row and column under the pointer, or nil above the screen (in the scrollback).
     private func cell(at event: NSEvent) -> (row: Int, column: Int)? {
-        guard let screen, let manager = layoutManager, let container = textContainer, let storage = textStorage, storage.length > 0 else { return nil }
+        guard
+            let screen, let manager = layoutManager, let container = textContainer, let storage = textStorage,
+            storage.length > 0
+        else { return nil }
         var point = convert(event.locationInWindow, from: nil)
-        point.x -= textContainerOrigin.x; point.y -= textContainerOrigin.y
+        point.x -= textContainerOrigin.x
+        point.y -= textContainerOrigin.y
         let index = manager.characterIndex(for: point, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
         let line = line(containing: index)
         let row = line - (lineLengths.count - screen.rows)
@@ -753,12 +1087,22 @@ final class TerminalTextView: NSTextView {
     private func report(_ button: TerminalScreen.MouseButton, _ action: TerminalScreen.MouseAction, _ event: NSEvent) {
         guard let screen, let cell = cell(at: event) else { return }
         if action == .drag || action == .move {
-            if let last = lastReportedCell, last == cell { return }
+            if let last = lastReportedCell, last == cell {
+                return
+            }
         }
         lastReportedCell = cell
         let flags = event.modifierFlags
-        if let bytes = screen.mouseReport(button, action, row: cell.row, column: cell.column,
-                                          shift: flags.contains(.shift), control: flags.contains(.control)) {
+        if
+            let bytes = screen.mouseReport(
+                button,
+                action,
+                row: cell.row,
+                column: cell.column,
+                shift: flags.contains(.shift),
+                control: flags.contains(.control)
+            )
+        {
             reply?(bytes)
         }
     }
@@ -767,18 +1111,46 @@ final class TerminalTextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.command), let link = link(at: convert(event.locationInWindow, from: nil)) {
-            if openLink?(link) != true { NSSound.beep() }
+            if openLink?(link) != true {
+                NSSound.beep()
+            }
             return
         }
+        // The click that brings a terminal the keyboard only does that.
+        let focused = window?.firstResponder === self
         window?.makeFirstResponder(self)
-        if sendsMouse(event) { pressedButton = .left; report(.left, .press, event); return }
+        if sendsMouse(event) {
+            pressedButton = .left
+            report(.left, .press, event)
+            return
+        }
         selectingWithMouse = true
         super.mouseDown(with: event)
         selectingWithMouse = false
+        let clicked = focused && event.clickCount == 1 && selectedRange().length == 0
         // NSTextView tracks the drag inside mouseDown, so the selection is final here.
         selectionFinished()
-        if let update = heldUpdate { heldUpdate = nil; update() }
+        if clicked {
+            moveCommandCursor(to: event)
+        }
+        if let update = heldUpdate {
+            heldUpdate = nil
+            update()
+        }
     }
+
+    /// A click in the command at the prompt types ← or → until the shell's cursor is where the click was.
+    private func moveCommandCursor(to event: NSEvent) {
+        commandCursorMove = nil
+        guard
+            inputEnabled, TerminalPreferences.movesCommandCursor,
+            event.modifierFlags.intersection([.shift, .control, .command]).isEmpty,
+            let screen, let input = screen.commandInput, let cell = cell(at: event),
+            (input.firstRow...input.lastRow).contains(cell.row)
+        else { return }
+        typeArrows(screen.commandMove(to: cell.row, column: cell.column, in: input), on: screen)
+    }
+
     /// True while the left button is down to select text. AppKit keeps where the button went down as a character
     /// offset and ends the selection under the pointer, so output must not change the text or scroll it until the
     /// button is up: a line moving under a plain click used to select it, and Copy on select copied it.
@@ -787,65 +1159,123 @@ final class TerminalTextView: NSTextView {
     var heldUpdate: (() -> Void)?
     /// After a mouse selection: an empty one returns to the cursor, and a real one is copied when Copy on select is on.
     func selectionFinished() {
-        if selectedRange().length == 0 { setSelectedRange(terminalInsertionRange) }
-        else if TerminalPreferences.copiesOnSelect { copy(nil) }
+        if selectedRange().length == 0 {
+            setSelectedRange(terminalInsertionRange)
+        } else if TerminalPreferences.copiesOnSelect {
+            copy(nil)
+        }
     }
+
     override func mouseDragged(with event: NSEvent) {
-        if pressedButton != nil { report(pressedButton ?? .left, .drag, event); return }
+        if pressedButton != nil {
+            report(pressedButton ?? .left, .drag, event)
+            return
+        }
         super.mouseDragged(with: event)
     }
+
     override func mouseUp(with event: NSEvent) {
-        if let button = pressedButton { pressedButton = nil; report(button, .release, event); return }
+        if let button = pressedButton {
+            pressedButton = nil
+            report(button, .release, event)
+            return
+        }
         super.mouseUp(with: event)
     }
+
     override func rightMouseDown(with event: NSEvent) {
-        if sendsMouse(event) { pressedButton = .right; report(.right, .press, event); return }
+        if sendsMouse(event) {
+            pressedButton = .right
+            report(.right, .press, event)
+            return
+        }
         // Right-click to paste, as in PuTTY. Control-click still shows the menu.
-        if TerminalPreferences.rightClickPastes, !event.modifierFlags.contains(.control) { paste(nil); return }
+        if TerminalPreferences.rightClickPastes, !event.modifierFlags.contains(.control) {
+            paste(nil)
+            return
+        }
         super.rightMouseDown(with: event)
     }
+
     override func rightMouseDragged(with event: NSEvent) {
-        if pressedButton != nil { report(.right, .drag, event); return }
+        if pressedButton != nil {
+            report(.right, .drag, event)
+            return
+        }
         super.rightMouseDragged(with: event)
     }
+
     override func rightMouseUp(with event: NSEvent) {
-        if pressedButton == .right { pressedButton = nil; report(.right, .release, event); return }
+        if pressedButton == .right {
+            pressedButton = nil
+            report(.right, .release, event)
+            return
+        }
         super.rightMouseUp(with: event)
     }
+
     override func otherMouseDown(with event: NSEvent) {
-        if sendsMouse(event) { pressedButton = .middle; report(.middle, .press, event); return }
-        if event.buttonNumber == 2, TerminalPreferences.middleClickPastes { window?.makeFirstResponder(self); paste(nil); return }
+        if sendsMouse(event) {
+            pressedButton = .middle
+            report(.middle, .press, event)
+            return
+        }
+        if event.buttonNumber == 2, TerminalPreferences.middleClickPastes {
+            window?.makeFirstResponder(self)
+            paste(nil)
+            return
+        }
         super.otherMouseDown(with: event)
     }
+
     override func otherMouseUp(with event: NSEvent) {
-        if pressedButton == .middle { pressedButton = nil; report(.middle, .release, event); return }
+        if pressedButton == .middle {
+            pressedButton = nil
+            report(.middle, .release, event)
+            return
+        }
         super.otherMouseUp(with: event)
     }
+
     override func mouseMoved(with event: NSEvent) {
-        if screen?.mouseTracking == .motion, sendsMouse(event) { report(.none, .move, event) }
+        if screen?.mouseTracking == .motion, sendsMouse(event) {
+            report(.none, .move, event)
+        }
         super.mouseMoved(with: event)
     }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for area in trackingAreas where area.owner === self && area.userInfo?["terminal"] != nil { removeTrackingArea(area) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self,
-                                       userInfo: ["terminal": true]))
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: ["terminal": true]
+        ))
     }
 
     private var wheelRemainder: CGFloat = 0
     /// With mouse reporting the wheel goes to the program. On the alternate screen without it (less, man, a pager in
     /// tmux), the wheel sends arrow keys, as other macOS terminals do.
     override func scrollWheel(with event: NSEvent) {
-        guard let screen, inputEnabled, !event.modifierFlags.contains(.option),
-              sendsMouse(event) || screen.usingAlternate else { super.scrollWheel(with: event); return }
+        guard
+            let screen, inputEnabled, !event.modifierFlags.contains(.option),
+            sendsMouse(event) || screen.usingAlternate
+        else { super.scrollWheel(with: event)
+            return
+        }
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / fonts.lineHeight : event.scrollingDeltaY
         wheelRemainder += delta
         let steps = Int(wheelRemainder.rounded(.towardZero))
         guard steps != 0 else { return }
         wheelRemainder -= CGFloat(steps)
         for _ in 0..<min(abs(steps), 10) {
-            if sendsMouse(event) { report(steps > 0 ? .wheelUp : .wheelDown, .press, event) }
-            else { reply?(screen.cursorKey(steps > 0 ? "A" : "B")) }
+            if sendsMouse(event) {
+                report(steps > 0 ? .wheelUp : .wheelDown, .press, event)
+            } else {
+                reply?(screen.cursorKey(steps > 0 ? "A" : "B"))
+            }
         }
         lastReportedCell = nil
     }
@@ -855,7 +1285,10 @@ final class TerminalTextView: NSTextView {
     private(set) var findMatches: [NSRange] = []
     private var findIndex = -1
     private var pendingFindRefresh: DispatchWorkItem?
-    var hasFindResult: Bool { findIndex >= 0 && findIndex < findMatches.count }
+    var hasFindResult: Bool {
+        findIndex >= 0 && findIndex < findMatches.count
+    }
+
     static let maximumFindMatches = 10_000
     private static let matchColor = NSColor.systemYellow.withAlphaComponent(0.35)
     private static let currentMatchColor = NSColor.systemOrange.withAlphaComponent(0.75)
@@ -863,23 +1296,33 @@ final class TerminalTextView: NSTextView {
     enum FindMode { case latest, next, previous, refresh }
 
     /// Highlights every match and moves to one: the latest for a new search, then up or down for Find Previous and Find Next.
-    @discardableResult func find(_ search: TerminalSearch, mode: FindMode) -> TerminalSearchStatus {
+    @discardableResult
+    func find(_ search: TerminalSearch, mode: FindMode) -> TerminalSearchStatus {
         pendingFindRefresh?.cancel()
         guard let storage = textStorage, let manager = layoutManager else { return TerminalSearchStatus() }
         let full = NSRange(location: 0, length: storage.length)
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: full)
         let previous = hasFindResult ? findMatches[findIndex] : nil
-        findMatches = []; findIndex = -1
+        findMatches = []
+        findIndex = -1
         guard !search.query.isEmpty else { return TerminalSearchStatus() }
         let pattern = search.regex ? search.query : NSRegularExpression.escapedPattern(for: search.query)
-        guard let expression = try? NSRegularExpression(pattern: pattern, options: search.caseSensitive ? [] : [.caseInsensitive]) else {
+        guard
+            let expression = try? NSRegularExpression(
+                pattern: pattern,
+                options: search.caseSensitive ? [] : [.caseInsensitive]
+            )
+        else {
             return TerminalSearchStatus(invalid: true)
         }
         var capped = false
         expression.enumerateMatches(in: storage.string, range: full) { match, _, stop in
             guard let range = match?.range, range.length > 0 else { return }
             findMatches.append(range)
-            if findMatches.count >= Self.maximumFindMatches { capped = true; stop.pointee = true }
+            if findMatches.count >= Self.maximumFindMatches {
+                capped = true
+                stop.pointee = true
+            }
         }
         guard !findMatches.isEmpty else { return TerminalSearchStatus(capped: capped) }
         switch mode {
@@ -887,12 +1330,20 @@ final class TerminalTextView: NSTextView {
         case .refresh:
             let location = previous?.location ?? Int.max
             findIndex = findMatches.firstIndex { $0.location >= location } ?? findMatches.count - 1
-        case .next, .previous:
+        case .next,
+             .previous:
             let location = previous?.location ?? storage.length
-            if mode == .next { findIndex = findMatches.firstIndex { $0.location > location } ?? 0 }
-            else { findIndex = findMatches.lastIndex { $0.location < location } ?? findMatches.count - 1 }
+            if mode == .next {
+                findIndex = findMatches.firstIndex { $0.location > location } ?? 0
+            } else {
+                findIndex = findMatches.lastIndex { $0.location < location } ?? findMatches.count - 1
+            }
         }
-        for range in findMatches { manager.addTemporaryAttribute(.backgroundColor, value: Self.matchColor, forCharacterRange: range) }
+        for range in findMatches { manager.addTemporaryAttribute(
+            .backgroundColor,
+            value: Self.matchColor,
+            forCharacterRange: range
+        ) }
         let current = findMatches[findIndex]
         manager.addTemporaryAttribute(.backgroundColor, value: Self.currentMatchColor, forCharacterRange: current)
         if mode != .refresh {
@@ -916,9 +1367,13 @@ final class TerminalTextView: NSTextView {
     func clearFind() {
         pendingFindRefresh?.cancel()
         if let storage = textStorage {
-            layoutManager?.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: storage.length))
+            layoutManager?.removeTemporaryAttribute(
+                .backgroundColor,
+                forCharacterRange: NSRange(location: 0, length: storage.length)
+            )
         }
-        findMatches = []; findIndex = -1
+        findMatches = []
+        findIndex = -1
         window?.makeFirstResponder(self)
     }
 
@@ -928,7 +1383,12 @@ final class TerminalTextView: NSTextView {
         guard let storage = textStorage, storage.length > 0 else { return nil }
         let index = characterIndexForInsertion(at: point)
         for candidate in [index, index - 1] where candidate >= 0 && candidate < storage.length {
-            if let link = storage.attribute(TerminalLinks.attribute, at: candidate, effectiveRange: nil) as? String { return link }
+            if
+                let link = storage
+                    .attribute(TerminalLinks.attribute, at: candidate, effectiveRange: nil) as? String
+            {
+                return link
+            }
         }
         return nil
     }
@@ -942,7 +1402,9 @@ final class TerminalTextView: NSTextView {
     private func line(containing offset: Int) -> Int {
         var start = 0
         for (index, length) in lineLengths.enumerated() {
-            if offset <= start + length { return index }
+            if offset <= start + length {
+                return index
+            }
             start += length + 1
         }
         return max(0, lineLengths.count - 1)
@@ -950,9 +1412,14 @@ final class TerminalTextView: NSTextView {
 
     /// The first line in view, or the end when the view follows the bottom, so ⌘↑ first finds the latest prompt.
     private func referenceLine() -> Int {
-        guard let scroll = enclosingScrollView, let manager = layoutManager, let container = textContainer else { return lineLengths.count }
+        guard
+            let scroll = enclosingScrollView, let manager = layoutManager,
+            let container = textContainer
+        else { return lineLengths.count }
         let visible = scroll.contentView.bounds
-        if visible.maxY >= bounds.maxY - fonts.lineHeight { return lineLengths.count }
+        if visible.maxY >= bounds.maxY - fonts.lineHeight {
+            return lineLengths.count
+        }
         let y = max(0, visible.minY - textContainerInset.height + 1)
         let glyph = manager.glyphIndex(for: NSPoint(x: 1, y: y), in: container)
         return line(containing: manager.characterIndexForGlyph(at: glyph))
@@ -978,27 +1445,39 @@ final class TerminalTextView: NSTextView {
     func perform(_ action: TerminalNavigation, marks: [CommandMark], trimmed: Int) {
         let prompts = marks.map { $0.promptLine - trimmed }.filter { $0 >= 0 && $0 < lineLengths.count }
         switch action {
-        case .previousPrompt, .nextPrompt:
+        case .previousPrompt,
+             .nextPrompt:
             let reference = referenceLine()
             let target = action == .previousPrompt ? prompts.last { $0 < reference } : prompts.first { $0 > reference }
-            guard let target else { NSSound.beep(); return }
+            guard let target else { NSSound.beep()
+                return
+            }
             scroll(toLine: target)
             showFindIndicator(for: range(lines: target..<(target + 1)))
         case .selectLastOutput:
-            guard let mark = marks.last(where: { $0.outputLine != nil && $0.endLine != nil }),
-                  let output = mark.outputLine.map({ $0 - trimmed }), let end = mark.endLine.map({ $0 - trimmed }),
-                  output >= 0, end > output else { NSSound.beep(); return }
+            guard
+                let mark = marks.last(where: { $0.outputLine != nil && $0.endLine != nil }),
+                let output = mark.outputLine.map({ $0 - trimmed }), let end = mark.endLine.map({ $0 - trimmed }),
+                output >= 0, end > output
+            else { NSSound.beep()
+                return
+            }
             let selection = range(lines: output..<min(end, lineLengths.count))
             window?.makeFirstResponder(self)
             setSelectedRange(selection)
             scroll(toLine: max(0, output - 1))
         case .lines(let first, let through):
             let start = first - trimmed
-            guard start >= 0, start < lineLengths.count else { NSSound.beep(); return }
+            guard start >= 0, start < lineLengths.count else { NSSound.beep()
+                return
+            }
             scroll(toLine: start)
             if let through {
                 let end = min(through - trimmed, lineLengths.count)
-                if end > start { window?.makeFirstResponder(self); setSelectedRange(range(lines: start..<end)) }
+                if end > start {
+                    window?.makeFirstResponder(self)
+                    setSelectedRange(range(lines: start..<end))
+                }
             } else {
                 showFindIndicator(for: range(lines: start..<(start + 1)))
             }
@@ -1010,7 +1489,9 @@ public enum TerminalKeyboard {
     /// Whether pasted text holds more than one line, ignoring one final line break.
     static func isMultiline(_ text: String) -> Bool {
         var text = text.replacingOccurrences(of: "\r\n", with: "\n")
-        if text.hasSuffix("\n") { text.removeLast() }
+        if text.hasSuffix("\n") {
+            text.removeLast()
+        }
         return text.contains("\n") || text.contains("\r")
     }
 
@@ -1018,9 +1499,15 @@ public enum TerminalKeyboard {
     /// Settings asks.
     static func prepared(paste text: String, trims: Bool, joinsLines: Bool) -> String {
         var text = text
-        if trims { text = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if trims {
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         if joinsLines {
-            text = text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+            text = text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+                .replacingOccurrences(
+                    of: "\r",
+                    with: " "
+                )
         }
         return text
     }
@@ -1036,10 +1523,21 @@ public enum TerminalKeyboard {
         return Array(payload.utf8)
     }
 
-
     /// Option as Meta: Escape followed by what the key sends without Option.
-    public static func metaBytes(keyCode: UInt16, characters: String, control: Bool, applicationCursorKeys: Bool = false) -> [UInt8]? {
-        if let bytes = bytes(keyCode: keyCode, characters: characters, control: control, applicationCursorKeys: applicationCursorKeys) {
+    public static func metaBytes(
+        keyCode: UInt16,
+        characters: String,
+        control: Bool,
+        applicationCursorKeys: Bool = false
+    ) -> [UInt8]? {
+        if
+            let bytes = bytes(
+                keyCode: keyCode,
+                characters: characters,
+                control: control,
+                applicationCursorKeys: applicationCursorKeys
+            )
+        {
             return [0x1B] + bytes
         }
         guard !characters.isEmpty else { return nil }
@@ -1048,28 +1546,46 @@ public enum TerminalKeyboard {
 
     /// What a key sends, as xterm and iTerm2 send it. Shift, Option, and Control on the cursor, editing, and function keys
     /// add xterm's modifier parameter (2 Shift, 3 Option, 5 Control, and their sums), as in `ESC [1;5D` for Control-←.
-    public static func bytes(keyCode: UInt16, characters: String, control: Bool, applicationCursorKeys: Bool = false,
-                             shift: Bool = false, option: Bool = false) -> [UInt8]? {
+    public static func bytes(
+        keyCode: UInt16,
+        characters: String,
+        control: Bool,
+        applicationCursorKeys: Bool = false,
+        shift: Bool = false,
+        option: Bool = false
+    ) -> [UInt8]? {
         // AppKit can already encode Control-letter events as C0 characters.
         // Keep physical Return, Tab and Escape on their key-code paths below.
-        if control, ![36, 76, 48, 53].contains(keyCode),
-           characters.unicodeScalars.count == 1,
-           let value = characters.unicodeScalars.first?.value, value < 0x20 {
+        if
+            control, ![36, 76, 48, 53].contains(keyCode),
+            characters.unicodeScalars.count == 1,
+            let value = characters.unicodeScalars.first?.value, value < 0x20
+        {
             return [UInt8(value)]
         }
-        if control, let value = characters.lowercased().unicodeScalars.first?.value, (0x40...0x7f).contains(value) || value == 0x20 { return [UInt8(value & 0x1f)] }
+        if
+            control, let value = characters.lowercased().unicodeScalars.first?.value,
+            (0x40...0x7f).contains(value) || value == 0x20
+        {
+            return [UInt8(value & 0x1f)]
+        }
         // Control with a digit or a symbol, as xterm and iTerm2 send them: ⌃2 NUL, ⌃6 RS, ⌃- and ⌃/ US.
-        if control, let byte = ["2": 0x00, "6": 0x1e, "-": 0x1f, "/": 0x1f][characters] as UInt8? { return [byte] }
+        if control, let byte = ["2": 0x00, "6": 0x1e, "-": 0x1f, "/": 0x1f][characters] as UInt8? {
+            return [byte]
+        }
         let modifier = 1 + (shift ? 1 : 0) + (option ? 2 : 0) + (control ? 4 : 0)
         /// `ESC [ 1 ; m X` with modifiers; otherwise `ESC O X` in application mode or `ESC [ X`.
         func cursor(_ final: String, application: Bool = applicationCursorKeys) -> String {
             modifier > 1 ? "\u{1b}[1;\(modifier)\(final)" : (application ? "\u{1b}O" : "\u{1b}[") + final
         }
         /// `ESC [ n ~`, or `ESC [ n ; m ~` with modifiers.
-        func tilde(_ number: Int) -> String { modifier > 1 ? "\u{1b}[\(number);\(modifier)~" : "\u{1b}[\(number)~" }
+        func tilde(_ number: Int) -> String {
+            modifier > 1 ? "\u{1b}[\(number);\(modifier)~" : "\u{1b}[\(number)~"
+        }
         let value: String
         switch keyCode {
-        case 36, 76: value = "\r"
+        case 36,
+             76: value = "\r"
         case 48: value = shift ? "\u{1b}[Z" : "\t"
         case 51: value = "\u{7f}"
         case 53: value = "\u{1b}"
@@ -1102,7 +1618,6 @@ public enum TerminalKeyboard {
     }
 }
 
-
 /// A scroll view whose scrollers always overlay the text and fade out, whatever the system setting,
 /// so no scroll bar appears in a terminal that is not being scrolled.
 final class TerminalScrollView: NSScrollView {
@@ -1117,7 +1632,11 @@ final class TerminalScrollView: NSScrollView {
     /// The terminal's line height. The clip view is a whole number of lines tall, so at the bottom it shows exactly the
     /// screen's rows: no part of a scrollback line above them, and none of them cut off. What is left over goes below.
     var lineHeight: CGFloat = 0 {
-        didSet { if lineHeight != oldValue { tile() } }
+        didSet {
+            if lineHeight != oldValue {
+                tile()
+            }
+        }
     }
 
     override func tile() {
@@ -1170,30 +1689,67 @@ final class TerminalCursorView: NSView {
     private(set) var textColor = NSColor.black
     private var character = NSAttributedString(string: " ")
     private var blinks = false
-    var focused = true { didSet { if focused != oldValue { needsDisplay = true; updateBlink(restart: true) } } }
+    var focused = true {
+        didSet {
+            if focused != oldValue {
+                needsDisplay = true
+                updateBlink(restart: true)
+            }
+        }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
     }
-    required init?(coder: NSCoder) { fatalError("TerminalCursorView is created in code.") }
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func update(frame newFrame: NSRect, shape: CursorShape, color: NSColor, textColor: NSColor, character: NSAttributedString, blinks: Bool) {
+    required init?(coder: NSCoder) {
+        fatalError("TerminalCursorView is created in code.")
+    }
+
+    override var isFlipped: Bool {
+        true
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    func update(
+        frame newFrame: NSRect,
+        shape: CursorShape,
+        color: NSColor,
+        textColor: NSColor,
+        character: NSAttributedString,
+        blinks: Bool
+    ) {
         let moved = newFrame != frame
         let changed = shape != self.shape || color != self.color || textColor != self.textColor || character != self.character
-        if moved { frame = newFrame }
-        self.shape = shape; self.color = color; self.textColor = textColor; self.character = character
-        if changed || moved { needsDisplay = true }
-        if blinks != self.blinks || moved { self.blinks = blinks; updateBlink(restart: moved) }
+        if moved {
+            frame = newFrame
+        }
+        self.shape = shape
+        self.color = color
+        self.textColor = textColor
+        self.character = character
+        if changed || moved {
+            needsDisplay = true
+        }
+        if blinks != self.blinks || moved {
+            self.blinks = blinks
+            updateBlink(restart: moved)
+        }
     }
 
     /// Blinking is a layer animation, so it costs no drawing. Moving the cursor shows it solid again, as typing does.
     private func updateBlink(restart: Bool) {
         guard let layer else { return }
-        guard blinks && focused else { layer.removeAnimation(forKey: "blink"); return }
-        if !restart, layer.animation(forKey: "blink") != nil { return }
+        guard blinks && focused else { layer.removeAnimation(forKey: "blink")
+            return
+        }
+        if !restart, layer.animation(forKey: "blink") != nil {
+            return
+        }
         let animation = CAKeyframeAnimation(keyPath: "opacity")
         animation.values = [1, 0]
         animation.keyTimes = [0, 0.5]
@@ -1210,16 +1766,21 @@ final class TerminalCursorView: NSView {
         switch shape {
         case .block:
             if focused {
-                fill.setFill(); bounds.fill()
+                fill.setFill()
+                bounds.fill()
                 character.draw(at: .zero)
             } else {
                 fill.setStroke()
-                let path = NSBezierPath(rect: bounds.insetBy(dx: 0.5, dy: 0.5)); path.lineWidth = 1; path.stroke()
+                let path = NSBezierPath(rect: bounds.insetBy(dx: 0.5, dy: 0.5))
+                path.lineWidth = 1
+                path.stroke()
             }
         case .underline:
-            fill.setFill(); NSRect(x: 0, y: bounds.height - 2, width: bounds.width, height: 2).fill()
+            fill.setFill()
+            NSRect(x: 0, y: bounds.height - 2, width: bounds.width, height: 2).fill()
         case .bar:
-            fill.setFill(); NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill()
+            fill.setFill()
+            NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill()
         }
     }
 }
@@ -1227,18 +1788,23 @@ final class TerminalCursorView: NSView {
 /// Asks before pasting more than one line, showing the text so it can be checked or edited first.
 enum PastePreview {
     static func confirm(_ text: String, in window: NSWindow, paste: @escaping (String) -> Void) {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).count
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false)
+            .count
         let alert = NSAlert()
         alert.messageText = String(format: T("Paste %d lines?"), lines)
         alert.informativeText = T("Each line break can run a command. Check the text, or edit it here.")
         alert.addButton(withTitle: T("Paste"))
         alert.addButton(withTitle: T("Cancel"))
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: 220))
-        scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
         let editor = NSTextView(frame: scroll.bounds)
-        editor.isRichText = false; editor.allowsUndo = true
-        editor.isAutomaticQuoteSubstitutionEnabled = false; editor.isAutomaticDashSubstitutionEnabled = false
-        editor.isAutomaticTextReplacementEnabled = false; editor.isContinuousSpellCheckingEnabled = false
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+        editor.isAutomaticTextReplacementEnabled = false
+        editor.isContinuousSpellCheckingEnabled = false
         editor.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         editor.string = text
         editor.autoresizingMask = [.width]
@@ -1264,7 +1830,11 @@ struct TerminalLineRenderer {
     let fonts: TerminalFonts
     private var cache: [CellStyle: [NSAttributedString.Key: Any]] = [:]
     private let paragraph: NSParagraphStyle
-    private struct SymbolKey: Hashable { let character: Character; let bold: Bool; let width: UInt8 }
+    private struct SymbolKey: Hashable { let character: Character
+        let bold: Bool
+        let width: UInt8
+    }
+
     private var symbols: [SymbolKey: (font: NSFont, kern: CGFloat)] = [:]
     /// UTF-16 offset of the cursor within the last line built with a cursor column.
     private(set) var lastCursorOffset: Int?
@@ -1272,10 +1842,22 @@ struct TerminalLineRenderer {
     /// The lowest contrast ratio between text and its background; 1 leaves colors alone.
     let minimumContrast: Double
 
-    init(background: NSColor, foreground: NSColor, ansi: [NSColor], color: @escaping (TerminalColor, NSColor, [NSColor]) -> NSColor,
-         link: @escaping (UInt16) -> String? = { _ in nil }, fonts: TerminalFonts = .standard, minimumContrast: Double = 1) {
-        self.background = background; self.foreground = foreground; self.ansi = ansi; self.color = color; self.link = link
-        self.fonts = fonts; self.minimumContrast = minimumContrast
+    init(
+        background: NSColor,
+        foreground: NSColor,
+        ansi: [NSColor],
+        color: @escaping (TerminalColor, NSColor, [NSColor]) -> NSColor,
+        link: @escaping (UInt16) -> String? = { _ in nil },
+        fonts: TerminalFonts = .standard,
+        minimumContrast: Double = 1
+    ) {
+        self.background = background
+        self.foreground = foreground
+        self.ansi = ansi
+        self.color = color
+        self.link = link
+        self.fonts = fonts
+        self.minimumContrast = minimumContrast
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = fonts.lineHeight
         paragraph.maximumLineHeight = fonts.lineHeight
@@ -1283,26 +1865,54 @@ struct TerminalLineRenderer {
     }
 
     mutating func attributes(_ style: CellStyle) -> [NSAttributedString.Key: Any] {
-        if let cached = cache[style] { return cached }
+        if let cached = cache[style] {
+            return cached
+        }
         // Bold text in one of the eight basic colors shows in its bright version, as xterm and iTerm2 do by default.
         var foregroundColor = style.foreground
-        if style.bold, case .indexed(let index) = foregroundColor, index < 8 { foregroundColor = .indexed(index + 8) }
+        if style.bold, case .indexed(let index) = foregroundColor, index < 8 {
+            foregroundColor = .indexed(index + 8)
+        }
         var cellForeground = color(foregroundColor, foreground, ansi)
         var cellBackground = color(style.background, background, ansi)
-        if style.inverse { swap(&cellForeground, &cellBackground) }
+        if style.inverse {
+            swap(&cellForeground, &cellBackground)
+        }
         // Faint text is drawn halfway to its background, as in xterm and iTerm2.
-        var text = style.faint ? (cellForeground.blended(withFraction: 0.5, of: cellBackground) ?? cellForeground) : cellForeground
-        if minimumContrast > 1 { text = Self.contrasting(text, on: cellBackground, ratio: minimumContrast) }
+        var text = style.faint
+            ? (cellForeground.blended(withFraction: 0.5, of: cellBackground) ?? cellForeground)
+            : cellForeground
+        if minimumContrast > 1 {
+            text = Self.contrasting(text, on: cellBackground, ratio: minimumContrast)
+        }
         let font = style.italic ? (style.bold ? fonts.boldItalic : fonts.italic) : (style.bold ? fonts.bold : fonts.regular)
-        var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: style.invisible ? cellBackground : text,
-            .font: font, .paragraphStyle: paragraph, .ligature: fonts.ligatures ? 1 : 0]
-        if fonts.extraWidth != 0 { attributes[.kern] = fonts.extraWidth }
-        if fonts.baselineOffset != 0 { attributes[.baselineOffset] = fonts.baselineOffset }
-        if style.italic && fonts.slantsItalic { attributes[.obliqueness] = 0.2 }
+        var attributes: [NSAttributedString.Key: Any] = [
+            .foregroundColor: style.invisible ? cellBackground : text,
+            .font: font,
+            .paragraphStyle: paragraph,
+            .ligature: fonts.ligatures
+                ? 1
+                : 0,
+        ]
+        if fonts.extraWidth != 0 {
+            attributes[.kern] = fonts.extraWidth
+        }
+        if fonts.baselineOffset != 0 {
+            attributes[.baselineOffset] = fonts.baselineOffset
+        }
+        if style.italic && fonts.slantsItalic {
+            attributes[.obliqueness] = 0.2
+        }
         // The default background is the view's own, so it can be see-through; only colored cells paint their own.
-        if style.background != .default || style.inverse { attributes[.backgroundColor] = cellBackground }
-        if style.underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
-        if style.strikethrough { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if style.background != .default || style.inverse {
+            attributes[.backgroundColor] = cellBackground
+        }
+        if style.underline {
+            attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+        }
+        if style.strikethrough {
+            attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+        }
         if style.link != 0, let target = link(style.link) {
             attributes[TerminalLinks.attribute] = target
             attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue
@@ -1322,10 +1932,12 @@ struct TerminalLineRenderer {
         }
         return 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
     }
+
     static func contrast(_ first: NSColor, _ second: NSColor) -> Double {
         let (a, b) = (luminance(first), luminance(second))
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
+
     /// The text color moved toward white or black, whichever the background allows more of, until it reaches `ratio`.
     static func contrasting(_ text: NSColor, on background: NSColor, ratio: Double) -> NSColor {
         guard contrast(text, background) < ratio else { return text }
@@ -1334,18 +1946,26 @@ struct TerminalLineRenderer {
         for _ in 0..<12 {
             let middle = (low + high) / 2
             let candidate = text.blended(withFraction: middle, of: target) ?? target
-            if contrast(candidate, background) >= ratio { high = middle } else { low = middle }
+            if contrast(candidate, background) >= ratio {
+                high = middle
+            } else {
+                low = middle
+            }
         }
         return text.blended(withFraction: high, of: target) ?? target
     }
 
     private mutating func symbol(_ cell: Cell) -> (font: NSFont, kern: CGFloat)? {
         // Private-use icons, and ambiguous-width characters drawn two cells wide, are spaced to fill their cells.
-        guard let value = cell.character.unicodeScalars.first?.value,
-              (0xE000...0xF8FF).contains(value) || (0xF0000...0xFFFFD).contains(value) || (0x100000...0x10FFFD).contains(value)
-              || (cell.width == 2 && TerminalScreen.width(of: cell.character, ambiguousWide: false) == 1) else { return nil }
+        guard
+            let value = cell.character.unicodeScalars.first?.value,
+            (0xE000...0xF8FF).contains(value) || (0xF0000...0xFFFFD).contains(value) || (0x100000...0x10FFFD).contains(value)
+            || (cell.width == 2 && TerminalScreen.width(of: cell.character, ambiguousWide: false) == 1)
+        else { return nil }
         let key = SymbolKey(character: cell.character, bold: cell.style.bold, width: cell.width)
-        if let cached = symbols[key] { return cached }
+        if let cached = symbols[key] {
+            return cached
+        }
         let text = String(cell.character) as NSString
         let base = cell.style.bold ? fonts.bold : fonts.regular
         let font = CTFontCreateForString(base as CTFont, text, CFRange(location: 0, length: text.length)) as NSFont
@@ -1371,19 +1991,24 @@ struct TerminalLineRenderer {
                 cursor = NSRange(location: length, length: glyphLength)
             }
             if let symbol = symbol(cell) {
-                flush(); runStyle = nil
+                flush()
+                runStyle = nil
                 var attributes = attributes(cell.style)
                 attributes[.font] = symbol.font
                 attributes[.kern] = symbol.kern
                 line.append(NSAttributedString(string: glyph, attributes: attributes))
             } else if cell.width == 2 && fonts.extraWidth != 0 {
                 // A wide character gets the extra space of both its cells.
-                flush(); runStyle = nil
+                flush()
+                runStyle = nil
                 var attributes = attributes(cell.style)
                 attributes[.kern] = fonts.extraWidth * 2
                 line.append(NSAttributedString(string: glyph, attributes: attributes))
             } else {
-                if cell.style != runStyle { flush(); runStyle = cell.style }
+                if cell.style != runStyle {
+                    flush()
+                    runStyle = cell.style
+                }
                 run += glyph
             }
             length += glyphLength
@@ -1391,10 +2016,13 @@ struct TerminalLineRenderer {
         flush()
         // Plain web addresses can be ⌘-clicked too.
         for (range, target) in TerminalLinks.detect(in: line.string)
-        where line.attribute(TerminalLinks.attribute, at: range.location, effectiveRange: nil) == nil {
+            where line.attribute(TerminalLinks.attribute, at: range.location, effectiveRange: nil) == nil
+        {
             line.addAttribute(TerminalLinks.attribute, value: target, range: range)
         }
-        if cursorColumn != nil { lastCursorOffset = cursor?.location ?? length }
+        if cursorColumn != nil {
+            lastCursorOffset = cursor?.location ?? length
+        }
         if let cursor, let cursorColor {
             let under = line.attribute(.backgroundColor, at: cursor.location, effectiveRange: nil) as? NSColor ?? background
             line.addAttributes([.backgroundColor: cursorColor, .foregroundColor: under], range: cursor)
@@ -1404,5 +2032,7 @@ struct TerminalLineRenderer {
 }
 
 private extension Array {
-    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
 }

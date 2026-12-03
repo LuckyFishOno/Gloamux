@@ -10,14 +10,24 @@ public enum WorkspaceLayout: String, CaseIterable, Codable, Identifiable {
     /// and a remote monitoring bar.
     case transfer
 
-    public var id: String { rawValue }
+    public var id: String {
+        rawValue
+    }
 
     /// Accepts the layout names, the stored values, and the names earlier versions used.
     public init?(argument: String) {
         switch argument.lowercased() {
-        case "default", "macos", "native", "mac": self = .native
-        case "classic", "terminal", "xshell": self = .terminal
-        case "workbench", "transfer", "mobaxterm", "moba": self = .transfer
+        case "default",
+             "macos",
+             "native",
+             "mac": self = .native
+        case "classic",
+             "terminal",
+             "xshell": self = .terminal
+        case "workbench",
+             "transfer",
+             "mobaxterm",
+             "moba": self = .transfer
         default: return nil
         }
     }

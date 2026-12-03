@@ -1,6 +1,6 @@
-import XCTest
-import Foundation
 @testable import App
+import Foundation
+import XCTest
 
 final class PrivateFileTests: XCTestCase {
     func testWritesAPrivateFileWholeAndLeavesNoTemporaryFile() throws {
@@ -24,7 +24,9 @@ final class PrivateFileTests: XCTestCase {
         let done = ManagedAtomicFlag()
         let taker = Thread {
             while !done.value {
-                for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".request") {
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+                    where name.hasSuffix(".request")
+                {
                     unlink(folder.appendingPathComponent(name).path)
                 }
             }
@@ -32,7 +34,10 @@ final class PrivateFileTests: XCTestCase {
         taker.start()
         defer { done.value = true }
         for index in 0..<3000 {
-            XCTAssertNoThrow(try writePrivate(Data("{}".utf8), to: folder.appendingPathComponent("\(index).request")), "write \(index)")
+            XCTAssertNoThrow(
+                try writePrivate(Data("{}".utf8), to: folder.appendingPathComponent("\(index).request")),
+                "write \(index)"
+            )
         }
     }
 }

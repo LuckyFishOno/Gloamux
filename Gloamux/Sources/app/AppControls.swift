@@ -15,9 +15,17 @@ struct AppButtonStyle: ButtonStyle {
 }
 
 extension ButtonStyle where Self == AppButtonStyle {
-    static var app: AppButtonStyle { AppButtonStyle() }
-    static var appProminent: AppButtonStyle { AppButtonStyle(kind: .prominent) }
-    static var appTinted: AppButtonStyle { AppButtonStyle(kind: .tinted) }
+    static var app: AppButtonStyle {
+        AppButtonStyle()
+    }
+
+    static var appProminent: AppButtonStyle {
+        AppButtonStyle(kind: .prominent)
+    }
+
+    static var appTinted: AppButtonStyle {
+        AppButtonStyle(kind: .tinted)
+    }
 }
 
 private struct AppButtonBody: View {
@@ -35,22 +43,24 @@ private struct AppButtonBody: View {
         configuration.label
             .appFont(.system(size: small ? 11 : 12, weight: prominent || tinted ? .medium : .regular))
             .lineLimit(1)
-            .foregroundStyle(prominent ? AnyShapeStyle(Color.white) :
-                                configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
-            .padding(.horizontal, ((small ? 8 : 11) * scale).rounded())
-            .frame(minHeight: ((small ? 20 : 24) * scale).rounded())
-            .background {
-                if prominent { shape.fill(.tint) }
-                else if tinted {
-                    shape.fill(.tint.opacity(hovering && isEnabled ? 0.42 : 0.32))
-                        .overlay { shape.strokeBorder(.tint.opacity(0.85), lineWidth: 1) }
+            .foregroundStyle(prominent
+                ? AnyShapeStyle(Color.white)
+                : configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
+                .padding(.horizontal, ((small ? 8 : 11) * scale).rounded())
+                .frame(minHeight: ((small ? 20 : 24) * scale).rounded())
+                .background {
+                    if prominent { shape.fill(.tint) }
+                    else if tinted {
+                        shape.fill(.tint.opacity(hovering && isEnabled ? 0.42 : 0.32))
+                            .overlay { shape.strokeBorder(.tint.opacity(0.85), lineWidth: 1) }
+                    } else { shape.fill(Color.primary.opacity(hovering && isEnabled ? 0.12 : 0.08)) }
                 }
-                else { shape.fill(Color.primary.opacity(hovering && isEnabled ? 0.12 : 0.08)) }
-            }
-            .overlay { shape.fill(Color.black.opacity(configuration.isPressed ? 0.14 : prominent && hovering && isEnabled ? 0.05 : 0)) }
-            .contentShape(shape)
-            .opacity(isEnabled ? 1 : 0.45)
-            .onHover { hovering = $0 }
+                .overlay { shape.fill(Color.black.opacity(configuration.isPressed
+                        ? 0.14
+                        : prominent && hovering && isEnabled ? 0.05 : 0)) }
+                    .contentShape(shape)
+                    .opacity(isEnabled ? 1 : 0.45)
+                    .onHover { hovering = $0 }
     }
 }
 
@@ -65,13 +75,24 @@ struct AppPicker<Value: Hashable, Content: View, Title: View>: View {
     private let content: Content
     private let label: Title
 
-    init(_ title: String, selection: Binding<Value>, current: String, fills: Bool = false,
-         @ViewBuilder content: () -> Content) where Title == Text {
+    init(
+        _ title: String,
+        selection: Binding<Value>,
+        current: String,
+        fills: Bool = false,
+        @ViewBuilder content: () -> Content
+    ) where Title == Text {
         self.init(title: title, selection: selection, current: current, fills: fills, content: content) { Text(title) }
     }
 
-    init(title: String, selection: Binding<Value>, current: String, fills: Bool = false,
-         @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Title) {
+    init(
+        title: String,
+        selection: Binding<Value>,
+        current: String,
+        fills: Bool = false,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder label: () -> Title
+    ) {
         self.title = title
         self._selection = selection
         self.current = current
@@ -116,7 +137,9 @@ struct AppPicker<Value: Hashable, Content: View, Title: View>: View {
     private var face: some View {
         HStack(spacing: 6) {
             Text(current).lineLimit(1).truncationMode(.tail)
-            if fills { Spacer(minLength: 4) }
+            if fills {
+                Spacer(minLength: 4)
+            }
             Image(systemName: "chevron.up.chevron.down").imageScale(.small).fontWeight(.semibold)
                 .foregroundStyle(.secondary)
         }
@@ -136,8 +159,15 @@ struct AppPicker<Value: Hashable, Content: View, Title: View>: View {
 private struct MenuAnchor: NSViewRepresentable {
     final class Box { weak var view: NSView? }
     let box: Box
-    func makeNSView(context: Context) -> NSView { let view = NSView(); box.view = view; return view }
-    func updateNSView(_ view: NSView, context: Context) { box.view = view }
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        box.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        box.view = view
+    }
 }
 
 /// The buttons at the foot of every Gloamux dialog, so they look and sit the same everywhere: other controls on the
@@ -172,9 +202,25 @@ struct DialogActions<Extra: View>: View {
 }
 
 extension DialogActions where Extra == EmptyView {
-    init(cancelTitle: String = T("Cancel"), cancel: @escaping () -> Void, title: String, enabled: Bool = true, warns: Bool = false,
-         returnConfirms: Bool = true, identifier: String? = nil, confirm: @escaping () -> Void) {
-        self.init(cancelTitle: cancelTitle, cancel: cancel, title: title, enabled: enabled, warns: warns, returnConfirms: returnConfirms,
-                  identifier: identifier, confirm: confirm) { EmptyView() }
+    init(
+        cancelTitle: String = T("Cancel"),
+        cancel: @escaping () -> Void,
+        title: String,
+        enabled: Bool = true,
+        warns: Bool = false,
+        returnConfirms: Bool = true,
+        identifier: String? = nil,
+        confirm: @escaping () -> Void
+    ) {
+        self.init(
+            cancelTitle: cancelTitle,
+            cancel: cancel,
+            title: title,
+            enabled: enabled,
+            warns: warns,
+            returnConfirms: returnConfirms,
+            identifier: identifier,
+            confirm: confirm
+        ) { EmptyView() }
     }
 }

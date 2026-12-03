@@ -10,11 +10,17 @@ struct SerialDevice: Equatable {
     static func connected() -> [SerialDevice] {
         var usbPaths = Set<String>()
         var iterator: io_iterator_t = 0
-        if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(kIOSerialBSDServiceValue), &iterator) == KERN_SUCCESS {
+        if
+            IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(kIOSerialBSDServiceValue), &iterator) ==
+            KERN_SUCCESS
+        {
             defer { IOObjectRelease(iterator) }
             while case let service = IOIteratorNext(iterator), service != 0 {
-                if let path = IORegistryEntryCreateCFProperty(service, kIOCalloutDeviceKey as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String,
-                   hasUSBAncestor(service) {
+                if
+                    let path = IORegistryEntryCreateCFProperty(service, kIOCalloutDeviceKey as CFString, kCFAllocatorDefault, 0)?
+                        .takeRetainedValue() as? String,
+                    hasUSBAncestor(service)
+                {
                     usbPaths.insert(path)
                 }
                 IOObjectRelease(service)
@@ -39,7 +45,9 @@ struct SerialDevice: Equatable {
             var parent: io_registry_entry_t = 0
             let result = isUSB ? KERN_FAILURE : IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent)
             IOObjectRelease(entry)
-            if isUSB { return true }
+            if isUSB {
+                return true
+            }
             guard result == KERN_SUCCESS else { return false }
             entry = parent
         }

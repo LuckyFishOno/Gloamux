@@ -2,7 +2,8 @@ import Foundation
 
 /// `gloamux web`: the browser panel of the running app's active window and its pages.
 extension WorkspaceCommand {
-    @MainActor static func web(_ action: String, _ args: [String], _ model: WorkspaceModel) async throws -> Any {
+    @MainActor
+    static func web(_ action: String, _ args: [String], _ model: WorkspaceModel) async throws -> Any {
         let browser = model.browser
         /// The page PAGE names: `current` for the page the panel shows, or a page's ID from `gloamux web list`.
         func page(_ selector: String) throws -> WebPageSession {
@@ -16,17 +17,23 @@ extension WorkspaceCommand {
             return page
         }
         func address(_ text: String) throws -> URL {
-            guard let url = WebAddress.destination(from: text) else { throw Usage("Enter a web address, such as https://192.0.2.10.") }
+            guard let url = WebAddress.destination(from: text)
+            else { throw Usage("Enter a web address, such as https://192.0.2.10.") }
             return url
         }
         func listing() -> [String: Any] {
-            ["shown": model.browserPanelShown, "current": browser.selected?.id.uuidString ?? "",
-             "pages": browser.pages.map(\.status)]
+            [
+                "shown": model.browserPanelShown,
+                "current": browser.selected?.id.uuidString ?? "",
+                "pages": browser.pages.map(\.status),
+            ]
         }
         switch action {
         case "show":
             try count(args, 0...1)
-            if let text = args.first { browser.currentPage().load(try address(text)) }
+            if let text = args.first {
+                browser.currentPage().load(try address(text))
+            }
             model.browserPanelRequest = true
             return listing().merging(["shown": true]) { _, new in new }
         case "hide":
@@ -60,7 +67,12 @@ extension WorkspaceCommand {
             let page = try page(args[0])
             page.load(try address(args[1]))
             return page.status
-        case "back", "forward", "reload", "stop", "external", "refuse":
+        case "back",
+             "forward",
+             "reload",
+             "stop",
+             "external",
+             "refuse":
             try count(args, 1...1)
             let page = try page(args[0])
             switch action {

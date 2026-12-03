@@ -1,7 +1,7 @@
+import _CryptoExtras
 import CCitadelBcrypt
 import CommonCrypto
 import Crypto
-import _CryptoExtras
 import Foundation
 import NIOCore
 import NIOSSH
@@ -31,7 +31,11 @@ public enum SSHKeyFileError: LocalizedError, Equatable {
 
 /// The key types Gloamux can sign with, for display.
 public enum SSHKeyKind: String, Sendable {
-    case ed25519 = "Ed25519", ecdsaP256 = "ECDSA P-256", ecdsaP384 = "ECDSA P-384", ecdsaP521 = "ECDSA P-521", rsa = "RSA"
+    case ed25519 = "Ed25519"
+    case ecdsaP256 = "ECDSA P-256"
+    case ecdsaP384 = "ECDSA P-384"
+    case ecdsaP521 = "ECDSA P-521"
+    case rsa = "RSA"
 }
 
 extension SSHCredential {
@@ -70,11 +74,17 @@ public struct SSHPrivateKeyFile {
     public static func needsPassphrase(at url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return true }
         defer { try? handle.close() }
-        guard let bytes = try? handle.read(upToCount: 65_537), bytes.count <= 65_536,
-              let text = String(data: bytes, encoding: .utf8) else { return true }
+        guard
+            let bytes = try? handle.read(upToCount: 65_537), bytes.count <= 65_536,
+            let text = String(data: bytes, encoding: .utf8)
+        else { return true }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix(SecureEnclaveSSHIdentity.prefix) { return false }
-        do { _ = try parse(trimmed, passphrase: ""); return false } catch { return true }
+        if trimmed.hasPrefix(SecureEnclaveSSHIdentity.prefix) {
+            return false
+        }
+        do { _ = try parse(trimmed, passphrase: "")
+            return false
+        } catch { return true }
     }
 
     public static func parse(_ text: String, passphrase: String) throws -> SSHPrivateKeyFile {
@@ -83,9 +93,18 @@ public struct SSHPrivateKeyFile {
             let (key, publicKey) = try SecureEnclaveSSHIdentity.load(trimmed)
             return SSHPrivateKeyFile(key: key, kind: .ecdsaP256, publicKeyLine: publicKey)
         }
-        if trimmed.hasPrefix("-----BEGIN OPENSSH PRIVATE KEY-----") { return try OpenSSHKeyFormat.parse(trimmed, passphrase: passphrase) }
-        if trimmed.hasPrefix("PuTTY-User-Key-File-") { return try PuTTYKeyFormat.parse(trimmed, passphrase: passphrase) }
-        if trimmed.hasPrefix("-----BEGIN ") { return try PEMKeyFormat.parse(trimmed) }
+        if trimmed.hasPrefix("-----BEGIN OPENSSH PRIVATE KEY-----") {
+            return try OpenSSHKeyFormat.parse(
+                trimmed,
+                passphrase: passphrase
+            )
+        }
+        if trimmed.hasPrefix("PuTTY-User-Key-File-") {
+            return try PuTTYKeyFormat.parse(trimmed, passphrase: passphrase)
+        }
+        if trimmed.hasPrefix("-----BEGIN ") {
+            return try PEMKeyFormat.parse(trimmed)
+        }
         throw SSHKeyFileError.invalid
     }
 
@@ -98,16 +117,21 @@ public struct SSHPrivateKeyFile {
     init(_ material: KeyMaterial) throws {
         switch material {
         case .ed25519(let key):
-            self.key = NIOSSHPrivateKey(ed25519Key: key); kind = .ed25519
+            self.key = NIOSSHPrivateKey(ed25519Key: key)
+            kind = .ed25519
         case .p256(let key):
-            self.key = NIOSSHPrivateKey(p256Key: key); kind = .ecdsaP256
+            self.key = NIOSSHPrivateKey(p256Key: key)
+            kind = .ecdsaP256
         case .p384(let key):
-            self.key = NIOSSHPrivateKey(p384Key: key); kind = .ecdsaP384
+            self.key = NIOSSHPrivateKey(p384Key: key)
+            kind = .ecdsaP384
         case .p521(let key):
-            self.key = NIOSSHPrivateKey(p521Key: key); kind = .ecdsaP521
+            self.key = NIOSSHPrivateKey(p521Key: key)
+            kind = .ecdsaP521
         case .rsa(let key):
             guard key.keySizeInBits >= 2048 else { throw SSHKeyFileError.unsupported("RSA keys must be at least 2048 bits.") }
-            self.key = NIOSSHPrivateKey(custom: try SSHRSAPrivateKey(key)); kind = .rsa
+            self.key = NIOSSHPrivateKey(custom: try SSHRSAPrivateKey(key))
+            kind = .rsa
         }
         publicKeyLine = try material.publicKeyLine()
     }
@@ -125,16 +149,25 @@ enum KeyMaterial {
         var out = SSHWireWriter()
         switch self {
         case .ed25519(let key):
-            out.string("ssh-ed25519"); out.string(Array(key.publicKey.rawRepresentation))
+            out.string("ssh-ed25519")
+            out.string(Array(key.publicKey.rawRepresentation))
         case .p256(let key):
-            out.string("ecdsa-sha2-nistp256"); out.string("nistp256"); out.string(Array(key.publicKey.x963Representation))
+            out.string("ecdsa-sha2-nistp256")
+            out.string("nistp256")
+            out.string(Array(key.publicKey.x963Representation))
         case .p384(let key):
-            out.string("ecdsa-sha2-nistp384"); out.string("nistp384"); out.string(Array(key.publicKey.x963Representation))
+            out.string("ecdsa-sha2-nistp384")
+            out.string("nistp384")
+            out.string(Array(key.publicKey.x963Representation))
         case .p521(let key):
-            out.string("ecdsa-sha2-nistp521"); out.string("nistp521"); out.string(Array(key.publicKey.x963Representation))
+            out.string("ecdsa-sha2-nistp521")
+            out.string("nistp521")
+            out.string(Array(key.publicKey.x963Representation))
         case .rsa(let key):
             let primitives = try key.publicKey.getKeyPrimitives()
-            out.string("ssh-rsa"); out.mpint(Array(primitives.publicExponent)); out.mpint(Array(primitives.modulus))
+            out.string("ssh-rsa")
+            out.mpint(Array(primitives.publicExponent))
+            out.mpint(Array(primitives.modulus))
         }
         return out.bytes
     }
@@ -153,7 +186,9 @@ struct SSHRSAPrivateKey: NIOSSHPrivateKeyProtocol {
     static let keyPrefix = "rsa-sha2-512"
     let key: _RSA.Signing.PrivateKey
     let rsaPublicKey: SSHRSAPublicKey
-    var publicKey: NIOSSHPublicKeyProtocol { rsaPublicKey }
+    var publicKey: NIOSSHPublicKeyProtocol {
+        rsaPublicKey
+    }
 
     init(_ key: _RSA.Signing.PrivateKey) throws {
         self.key = key
@@ -172,17 +207,26 @@ struct SSHRSAPublicKey: NIOSSHPublicKeyProtocol {
     // and the signed payload uses the same blob, so verification matches.
     static let publicKeyPrefix = "rsa-sha2-512"
     let e: [UInt8], n: [UInt8]
-    var rawRepresentation: Data { Data(e + n) }
+    var rawRepresentation: Data {
+        Data(e + n)
+    }
 
     func isValidSignature<D: DataProtocol>(_ signature: NIOSSHSignatureProtocol, for data: D) -> Bool {
-        guard let signature = signature as? SSHRSASignature,
-              let key = try? _RSA.Signing.PublicKey(n: n, e: e) else { return false }
-        return key.isValidSignature(_RSA.Signing.RSASignature(rawRepresentation: signature.rawRepresentation),
-                                    for: SHA512.hash(data: data), padding: .insecurePKCS1v1_5)
+        guard
+            let signature = signature as? SSHRSASignature,
+            let key = try? _RSA.Signing.PublicKey(n: n, e: e)
+        else { return false }
+        return key.isValidSignature(
+            _RSA.Signing.RSASignature(rawRepresentation: signature.rawRepresentation),
+            for: SHA512.hash(data: data),
+            padding: .insecurePKCS1v1_5
+        )
     }
 
     func write(to buffer: inout ByteBuffer) -> Int {
-        var out = SSHWireWriter(); out.mpint(e); out.mpint(n)
+        var out = SSHWireWriter()
+        out.mpint(e)
+        out.mpint(n)
         return buffer.writeBytes(out.bytes)
     }
 
@@ -196,9 +240,11 @@ struct SSHRSASignature: NIOSSHSignatureProtocol {
     static let signaturePrefix = "rsa-sha2-512"
     let rawRepresentation: Data
     func write(to buffer: inout ByteBuffer) -> Int {
-        var out = SSHWireWriter(); out.string(Array(rawRepresentation))
+        var out = SSHWireWriter()
+        out.string(Array(rawRepresentation))
         return buffer.writeBytes(out.bytes)
     }
+
     static func read(from buffer: inout ByteBuffer) throws -> SSHRSASignature {
         var reader = SSHWireReader(buffer.readBytes(length: buffer.readableBytes) ?? [])
         return SSHRSASignature(rawRepresentation: Data(try reader.string()))
@@ -210,47 +256,83 @@ struct SSHRSASignature: NIOSSHSignatureProtocol {
 struct SSHWireReader {
     private var bytes: [UInt8]
     private var offset = 0
-    init(_ bytes: [UInt8]) { self.bytes = bytes }
-    var remaining: Int { bytes.count - offset }
-    var rest: [UInt8] { Array(bytes[offset...]) }
+    init(_ bytes: [UInt8]) {
+        self.bytes = bytes
+    }
+
+    var remaining: Int {
+        bytes.count - offset
+    }
+
+    var rest: [UInt8] {
+        Array(bytes[offset...])
+    }
 
     mutating func uint32() throws -> UInt32 {
         guard remaining >= 4 else { throw SSHKeyFileError.invalid }
         defer { offset += 4 }
         return bytes[offset..<offset + 4].reduce(0) { $0 << 8 | UInt32($1) }
     }
+
     mutating func take(_ count: Int) throws -> [UInt8] {
         guard count >= 0, remaining >= count else { throw SSHKeyFileError.invalid }
         defer { offset += count }
         return Array(bytes[offset..<offset + count])
     }
+
     mutating func string() throws -> [UInt8] {
         let length = Int(try uint32())
         guard length <= 1 << 20 else { throw SSHKeyFileError.invalid }
         return try take(length)
     }
+
     mutating func text() throws -> String {
         guard let text = String(bytes: try string(), encoding: .utf8) else { throw SSHKeyFileError.invalid }
         return text
     }
+
     /// An unsigned big-endian integer with the sign byte removed.
-    mutating func mpint() throws -> [UInt8] { Array(try string().drop { $0 == 0 }) }
+    mutating func mpint() throws -> [UInt8] {
+        Array(try string().drop { $0 == 0 })
+    }
 }
 
 struct SSHWireWriter {
     var bytes: [UInt8] = []
-    mutating func uint32(_ value: UInt32) { bytes += [UInt8(value >> 24), UInt8(value >> 16 & 0xff), UInt8(value >> 8 & 0xff), UInt8(value & 0xff)] }
-    mutating func string(_ value: [UInt8]) { uint32(UInt32(value.count)); bytes += value }
-    mutating func string(_ value: String) { string(Array(value.utf8)) }
+    mutating func uint32(_ value: UInt32) {
+        bytes += [
+            UInt8(value >> 24),
+            UInt8(value >> 16 & 0xff),
+            UInt8(value >> 8 & 0xff),
+            UInt8(value & 0xff),
+        ]
+    }
+
+    mutating func string(_ value: [UInt8]) {
+        uint32(UInt32(value.count))
+        bytes += value
+    }
+
+    mutating func string(_ value: String) {
+        string(Array(value.utf8))
+    }
+
     mutating func mpint(_ value: [UInt8]) {
         var trimmed = Array(value.drop { $0 == 0 })
-        if let first = trimmed.first, first & 0x80 != 0 { trimmed.insert(0, at: 0) }
+        if let first = trimmed.first, first & 0x80 != 0 {
+            trimmed.insert(0, at: 0)
+        }
         string(trimmed)
     }
 }
 
 /// Builds key material from the private fields that follow a key type name.
-private func readKeyMaterial(type: String, publicKey: [UInt8]?, from reader: inout SSHWireReader, rsaOrder: RSAFieldOrder) throws -> KeyMaterial {
+private func readKeyMaterial(
+    type: String,
+    publicKey: [UInt8]?,
+    from reader: inout SSHWireReader,
+    rsaOrder: RSAFieldOrder
+) throws -> KeyMaterial {
     switch type {
     case "ssh-ed25519":
         switch rsaOrder {
@@ -264,8 +346,13 @@ private func readKeyMaterial(type: String, publicKey: [UInt8]?, from reader: ino
             guard secret.count == 32 else { throw SSHKeyFileError.invalid }
             return .ed25519(try Curve25519.Signing.PrivateKey(rawRepresentation: secret))
         }
-    case "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521":
-        if rsaOrder == .openSSH { _ = try reader.string(); _ = try reader.string() }
+    case "ecdsa-sha2-nistp256",
+         "ecdsa-sha2-nistp384",
+         "ecdsa-sha2-nistp521":
+        if rsaOrder == .openSSH {
+            _ = try reader.string()
+            _ = try reader.string()
+        }
         let scalar = try reader.mpint()
         func padded(_ size: Int) throws -> [UInt8] {
             guard scalar.count <= size else { throw SSHKeyFileError.invalid }
@@ -280,13 +367,22 @@ private func readKeyMaterial(type: String, publicKey: [UInt8]?, from reader: ino
         let n: [UInt8], e: [UInt8], d: [UInt8], p: [UInt8], q: [UInt8]
         switch rsaOrder {
         case .openSSH:
-            n = try reader.mpint(); e = try reader.mpint(); d = try reader.mpint()
-            _ = try reader.mpint(); p = try reader.mpint(); q = try reader.mpint()
+            n = try reader.mpint()
+            e = try reader.mpint()
+            d = try reader.mpint()
+            _ = try reader.mpint()
+            p = try reader.mpint()
+            q = try reader.mpint()
         case .putty:
             guard let publicKey else { throw SSHKeyFileError.invalid }
             var pub = SSHWireReader(publicKey)
-            _ = try pub.string(); e = try pub.mpint(); n = try pub.mpint()
-            d = try reader.mpint(); p = try reader.mpint(); q = try reader.mpint(); _ = try reader.mpint()
+            _ = try pub.string()
+            e = try pub.mpint()
+            n = try pub.mpint()
+            d = try reader.mpint()
+            p = try reader.mpint()
+            q = try reader.mpint()
+            _ = try reader.mpint()
         }
         do { return .rsa(try _RSA.Signing.PrivateKey(n: n, e: e, d: d, p: p, q: q)) }
         catch { throw SSHKeyFileError.invalid }
@@ -306,20 +402,24 @@ private enum RSAFieldOrder { case openSSH, putty }
 enum OpenSSHKeyFormat {
     static func parse(_ text: String, passphrase: String) throws -> SSHPrivateKeyFile {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard lines.count >= 3, lines.last == "-----END OPENSSH PRIVATE KEY-----",
-              let payload = Data(base64Encoded: lines.dropFirst().dropLast().joined()) else { throw SSHKeyFileError.invalid }
+        guard
+            lines.count >= 3, lines.last == "-----END OPENSSH PRIVATE KEY-----",
+            let payload = Data(base64Encoded: lines.dropFirst().dropLast().joined())
+        else { throw SSHKeyFileError.invalid }
         var envelope = SSHWireReader(Array(payload))
         guard try envelope.take(15) == Array("openssh-key-v1\0".utf8) else { throw SSHKeyFileError.invalid }
         let cipher = try envelope.text(), kdf = try envelope.text()
         var options = SSHWireReader(try envelope.string())
-        guard try envelope.uint32() == 1 else { throw SSHKeyFileError.unsupported("Files with more than one key are not supported.") }
+        guard try envelope.uint32() == 1
+        else { throw SSHKeyFileError.unsupported("Files with more than one key are not supported.") }
         _ = try envelope.string()
         var secret = try envelope.string()
 
         if cipher != "none" {
             guard kdf == "bcrypt" else { throw SSHKeyFileError.invalid }
             guard let spec = AESSpec(openSSH: cipher) else {
-                throw SSHKeyFileError.unsupported("This key uses the \(cipher) cipher. Re-encrypt it with `ssh-keygen -p -Z aes256-ctr`.")
+                throw SSHKeyFileError
+                    .unsupported("This key uses the \(cipher) cipher. Re-encrypt it with `ssh-keygen -p -Z aes256-ctr`.")
             }
             guard !passphrase.isEmpty else { throw SSHKeyFileError.passphraseRequired }
             let salt = try options.string(), rounds = try options.uint32()
@@ -363,23 +463,44 @@ struct AESSpec {
 
     init?(openSSH name: String) {
         switch name {
-        case "aes128-ctr": keyLength = 16; mode = CCMode(kCCModeCTR)
-        case "aes192-ctr": keyLength = 24; mode = CCMode(kCCModeCTR)
-        case "aes256-ctr": keyLength = 32; mode = CCMode(kCCModeCTR)
-        case "aes128-cbc": keyLength = 16; mode = CCMode(kCCModeCBC)
-        case "aes192-cbc": keyLength = 24; mode = CCMode(kCCModeCBC)
-        case "aes256-cbc": keyLength = 32; mode = CCMode(kCCModeCBC)
+        case "aes128-ctr": keyLength = 16
+            mode = CCMode(kCCModeCTR)
+        case "aes192-ctr": keyLength = 24
+            mode = CCMode(kCCModeCTR)
+        case "aes256-ctr": keyLength = 32
+            mode = CCMode(kCCModeCTR)
+        case "aes128-cbc": keyLength = 16
+            mode = CCMode(kCCModeCBC)
+        case "aes192-cbc": keyLength = 24
+            mode = CCMode(kCCModeCBC)
+        case "aes256-cbc": keyLength = 32
+            mode = CCMode(kCCModeCBC)
         default: return nil
         }
     }
-    init(keyLength: Int, mode: CCMode) { self.keyLength = keyLength; self.mode = mode }
+
+    init(keyLength: Int, mode: CCMode) {
+        self.keyLength = keyLength
+        self.mode = mode
+    }
 
     func decrypt(_ data: [UInt8], key: [UInt8], iv: [UInt8]) throws -> [UInt8] {
         guard data.count % 16 == 0 || mode == CCMode(kCCModeCTR) else { throw SSHKeyFileError.invalid }
         var cryptor: CCCryptorRef?
-        let created = CCCryptorCreateWithMode(CCOperation(kCCDecrypt), mode, CCAlgorithm(kCCAlgorithmAES), CCPadding(ccNoPadding),
-                                              iv, key, key.count, nil, 0, 0,
-                                              mode == CCMode(kCCModeCTR) ? CCModeOptions(kCCModeOptionCTR_BE) : 0, &cryptor)
+        let created = CCCryptorCreateWithMode(
+            CCOperation(kCCDecrypt),
+            mode,
+            CCAlgorithm(kCCAlgorithmAES),
+            CCPadding(ccNoPadding),
+            iv,
+            key,
+            key.count,
+            nil,
+            0,
+            0,
+            mode == CCMode(kCCModeCTR) ? CCModeOptions(kCCModeOptionCTR_BE) : 0,
+            &cryptor
+        )
         guard created == kCCSuccess, let cryptor else { throw SSHKeyFileError.cannotUnlock }
         defer { CCCryptorRelease(cryptor) }
         var output = [UInt8](repeating: 0, count: data.count)
@@ -400,25 +521,42 @@ enum PuTTYKeyFormat {
         var headers: [String: String] = [:]
         var publicLines: [String] = [], privateLines: [String] = []
         func block(count: String?) throws -> [String] {
-            guard let count, let number = Int(count), (0...4096).contains(number), index + number <= lines.count else { throw SSHKeyFileError.invalid }
+            guard
+                let count, let number = Int(count), (0...4096).contains(number),
+                index + number <= lines.count
+            else { throw SSHKeyFileError.invalid }
             defer { index += number }
             return Array(lines[index..<index + number])
         }
         while index < lines.count {
-            let line = lines[index]; index += 1
+            let line = lines[index]
+            index += 1
             guard let colon = line.firstIndex(of: ":") else { throw SSHKeyFileError.invalid }
             let name = String(line[..<colon]), value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
             headers[name] = value
-            if name == "Public-Lines" { publicLines = try block(count: value) }
-            if name == "Private-Lines" { privateLines = try block(count: value) }
+            if name == "Public-Lines" {
+                publicLines = try block(count: value)
+            }
+            if name == "Private-Lines" {
+                privateLines = try block(count: value)
+            }
         }
         let version: Int
-        if let type = headers["PuTTY-User-Key-File-2"] { version = 2; headers["type"] = type }
-        else if let type = headers["PuTTY-User-Key-File-3"] { version = 3; headers["type"] = type }
-        else { throw SSHKeyFileError.unsupported("Only PuTTY key files of format 2 or 3 are supported.") }
-        guard let type = headers["type"], let encryption = headers["Encryption"],
-              let publicBlob = Data(base64Encoded: publicLines.joined()), var privateBlob = Data(base64Encoded: privateLines.joined()).map(Array.init),
-              let macHex = headers["Private-MAC"], let mac = hexBytes(macHex) else { throw SSHKeyFileError.invalid }
+        if let type = headers["PuTTY-User-Key-File-2"] {
+            version = 2
+            headers["type"] = type
+        } else if let type = headers["PuTTY-User-Key-File-3"] {
+            version = 3
+            headers["type"] = type
+        } else {
+            throw SSHKeyFileError.unsupported("Only PuTTY key files of format 2 or 3 are supported.")
+        }
+        guard
+            let type = headers["type"], let encryption = headers["Encryption"],
+            let publicBlob = Data(base64Encoded: publicLines.joined()),
+            var privateBlob = Data(base64Encoded: privateLines.joined()).map(Array.init),
+            let macHex = headers["Private-MAC"], let mac = hexBytes(macHex)
+        else { throw SSHKeyFileError.invalid }
         let comment = headers["Comment"] ?? ""
 
         let macKey: [UInt8]
@@ -429,17 +567,27 @@ enum PuTTYKeyFormat {
             guard !passphrase.isEmpty else { throw SSHKeyFileError.passphraseRequired }
             let pass = Array(passphrase.utf8)
             let key = Array((sha1([0, 0, 0, 0] + pass) + sha1([0, 0, 0, 1] + pass)).prefix(32))
-            privateBlob = try AESSpec(keyLength: 32, mode: CCMode(kCCModeCBC)).decrypt(privateBlob, key: key, iv: [UInt8](repeating: 0, count: 16))
+            privateBlob = try AESSpec(keyLength: 32, mode: CCMode(kCCModeCBC)).decrypt(
+                privateBlob,
+                key: key,
+                iv: [UInt8](repeating: 0, count: 16)
+            )
             macKey = sha1(Array("putty-private-key-file-mac-key".utf8) + pass)
         case (3, _):
-            throw SSHKeyFileError.unsupported("Encrypted PuTTY v3 keys use Argon2. Export the key from PuTTYgen as an OpenSSH key, or save it with format 2.")
+            throw SSHKeyFileError
+                .unsupported(
+                    "Encrypted PuTTY v3 keys use Argon2. Export the key from PuTTYgen as an OpenSSH key, or save it with format 2."
+                )
         default:
             throw SSHKeyFileError.unsupported("This PuTTY key encryption is not supported: \(encryption)")
         }
 
         var signed = SSHWireWriter()
-        signed.string(type); signed.string(encryption); signed.string(comment)
-        signed.string(Array(publicBlob)); signed.string(privateBlob)
+        signed.string(type)
+        signed.string(encryption)
+        signed.string(comment)
+        signed.string(Array(publicBlob))
+        signed.string(privateBlob)
         let expected = version == 2 ? hmacSHA1(key: macKey, data: signed.bytes) : hmacSHA256(key: macKey, data: signed.bytes)
         guard expected == mac else { throw encryption == "none" ? SSHKeyFileError.invalid : SSHKeyFileError.cannotUnlock }
 
@@ -452,13 +600,20 @@ enum PuTTYKeyFormat {
     private static func hexBytes(_ text: String) -> [UInt8]? {
         let chars = Array(text)
         guard chars.count % 2 == 0 else { return nil }
-        return stride(from: 0, to: chars.count, by: 2).compactMap { UInt8(String(chars[$0...$0 + 1]), radix: 16) }.count == chars.count / 2
-            ? stride(from: 0, to: chars.count, by: 2).map { UInt8(String(chars[$0...$0 + 1]), radix: 16)! } : nil
+        return stride(from: 0, to: chars.count, by: 2).compactMap { UInt8(String(chars[$0...$0 + 1]), radix: 16) }.count == chars
+            .count / 2
+            ? stride(from: 0, to: chars.count, by: 2).map { UInt8(String(chars[$0...$0 + 1]), radix: 16)! }
+            : nil
     }
-    private static func sha1(_ data: [UInt8]) -> [UInt8] { Array(Insecure.SHA1.hash(data: data)) }
+
+    private static func sha1(_ data: [UInt8]) -> [UInt8] {
+        Array(Insecure.SHA1.hash(data: data))
+    }
+
     private static func hmacSHA1(key: [UInt8], data: [UInt8]) -> [UInt8] {
         Array(HMAC<Insecure.SHA1>.authenticationCode(for: data, using: SymmetricKey(data: key)))
     }
+
     private static func hmacSHA256(key: [UInt8], data: [UInt8]) -> [UInt8] {
         Array(HMAC<SHA256>.authenticationCode(for: data, using: SymmetricKey(data: key)))
     }
@@ -469,19 +624,36 @@ enum PuTTYKeyFormat {
 enum PEMKeyFormat {
     static func parse(_ text: String) throws -> SSHPrivateKeyFile {
         if text.contains("ENCRYPTED") {
-            throw SSHKeyFileError.unsupported("Encrypted PEM keys are not supported. Convert the key with `ssh-keygen -p -f KEY` to the OpenSSH format.")
+            throw SSHKeyFileError
+                .unsupported(
+                    "Encrypted PEM keys are not supported. Convert the key with `ssh-keygen -p -f KEY` to the OpenSSH format."
+                )
         }
         if text.hasPrefix("-----BEGIN RSA PRIVATE KEY-----") {
             return try SSHPrivateKeyFile(.rsa(rsa(text)))
         }
-        if text.hasPrefix("-----BEGIN EC PRIVATE KEY-----"), let key = try sec1(der(text)) { return try SSHPrivateKeyFile(key) }
-        if text.hasPrefix("-----BEGIN PRIVATE KEY-----"), let key = try pkcs8EC(der(text)) { return try SSHPrivateKeyFile(key) }
+        if text.hasPrefix("-----BEGIN EC PRIVATE KEY-----"), let key = try sec1(der(text)) {
+            return try SSHPrivateKeyFile(key)
+        }
+        if text.hasPrefix("-----BEGIN PRIVATE KEY-----"), let key = try pkcs8EC(der(text)) {
+            return try SSHPrivateKeyFile(key)
+        }
         if text.hasPrefix("-----BEGIN EC PRIVATE KEY-----") || text.hasPrefix("-----BEGIN PRIVATE KEY-----") {
-            if let key = try? P256.Signing.PrivateKey(pemRepresentation: text) { return try SSHPrivateKeyFile(.p256(key)) }
-            if let key = try? P384.Signing.PrivateKey(pemRepresentation: text) { return try SSHPrivateKeyFile(.p384(key)) }
-            if let key = try? P521.Signing.PrivateKey(pemRepresentation: text) { return try SSHPrivateKeyFile(.p521(key)) }
-            if let key = ed25519PKCS8(text) { return try SSHPrivateKeyFile(.ed25519(key)) }
-            if text.hasPrefix("-----BEGIN PRIVATE KEY-----") { return try SSHPrivateKeyFile(.rsa(rsa(text))) }
+            if let key = try? P256.Signing.PrivateKey(pemRepresentation: text) {
+                return try SSHPrivateKeyFile(.p256(key))
+            }
+            if let key = try? P384.Signing.PrivateKey(pemRepresentation: text) {
+                return try SSHPrivateKeyFile(.p384(key))
+            }
+            if let key = try? P521.Signing.PrivateKey(pemRepresentation: text) {
+                return try SSHPrivateKeyFile(.p521(key))
+            }
+            if let key = ed25519PKCS8(text) {
+                return try SSHPrivateKeyFile(.ed25519(key))
+            }
+            if text.hasPrefix("-----BEGIN PRIVATE KEY-----") {
+                return try SSHPrivateKeyFile(.rsa(rsa(text)))
+            }
         }
         throw SSHKeyFileError.invalid
     }
@@ -507,7 +679,8 @@ enum PEMKeyFormat {
             guard index + 2 <= der.count else { return nil }
             let tag = der[index]
             var position = index + 1
-            var size = Int(der[position]); position += 1
+            var size = Int(der[position])
+            position += 1
             if size >= 0x80 {
                 let count = size & 0x7f
                 guard (1...3).contains(count), position + count <= der.count else { return nil }
@@ -519,9 +692,11 @@ enum PEMKeyFormat {
             return (tag, position..<position + size)
         }
         let ecPublicKey: [UInt8] = [0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]
-        guard element(enter: true)?.tag == 0x30, let version = element(), version.tag == 0x02, der[version.contents] == [0x00],
-              let algorithm = element(), algorithm.tag == 0x30, der[algorithm.contents].starts(with: ecPublicKey),
-              let key = element(), key.tag == 0x04 else { return nil }
+        guard
+            element(enter: true)?.tag == 0x30, let version = element(), version.tag == 0x02, der[version.contents] == [0x00],
+            let algorithm = element(), algorithm.tag == 0x30, der[algorithm.contents].starts(with: ecPublicKey),
+            let key = element(), key.tag == 0x04
+        else { return nil }
         return try sec1(Array(der[key.contents]), parameters: Array(der[algorithm.contents]))
     }
 
@@ -532,8 +707,11 @@ enum PEMKeyFormat {
         var index = 0
         func length() -> Int? {
             guard index < der.count else { return nil }
-            let first = Int(der[index]); index += 1
-            if first < 0x80 { return first }
+            let first = Int(der[index])
+            index += 1
+            if first < 0x80 {
+                return first
+            }
             let count = first & 0x7f
             guard count <= 2, index + count <= der.count else { return nil }
             defer { index += count }
@@ -548,31 +726,53 @@ enum PEMKeyFormat {
         guard let size = length(), index + size <= der.count else { return nil }
         let scalar = Array(der[index..<index + size])
         let rest = (Array(der[(index + size)...]) + parameters)[...]
-        func contains(_ oid: [UInt8]) -> Bool { rest.windows(oid.count).contains(oid) }
+        func contains(_ oid: [UInt8]) -> Bool {
+            rest.windows(oid.count).contains(oid)
+        }
         func padded(_ width: Int) throws -> [UInt8] {
             guard scalar.count <= width else { throw SSHKeyFileError.invalid }
             return [UInt8](repeating: 0, count: width - scalar.count) + scalar
         }
-        if contains([0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]) { return .p256(try P256.Signing.PrivateKey(rawRepresentation: padded(32))) }
-        if contains([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22]) { return .p384(try P384.Signing.PrivateKey(rawRepresentation: padded(48))) }
-        if contains([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x23]) { return .p521(try P521.Signing.PrivateKey(rawRepresentation: padded(66))) }
+        if contains([0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]) {
+            return .p256(try P256.Signing.PrivateKey(rawRepresentation: padded(32)))
+        }
+        if contains([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22]) {
+            return .p384(try P384.Signing.PrivateKey(rawRepresentation: padded(48)))
+        }
+        if contains([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x23]) {
+            return .p521(try P521.Signing.PrivateKey(rawRepresentation: padded(66)))
+        }
         // Explicit curve parameters (as ssh-keygen writes them): the curve is the one whose public key, derived from
         // the scalar, is the one embedded. OpenSSL leaves out the scalar's leading zero bytes, so a P-521 key often has
         // 65 bytes and a P-256 key now and then 31.
-        if scalar.count <= 32, let key = try? P256.Signing.PrivateKey(rawRepresentation: padded(32)),
-           contains(Array(key.publicKey.x963Representation)) { return .p256(key) }
-        if scalar.count <= 48, let key = try? P384.Signing.PrivateKey(rawRepresentation: padded(48)),
-           contains(Array(key.publicKey.x963Representation)) { return .p384(key) }
-        if scalar.count <= 66, let key = try? P521.Signing.PrivateKey(rawRepresentation: padded(66)),
-           contains(Array(key.publicKey.x963Representation)) { return .p521(key) }
+        if
+            scalar.count <= 32, let key = try? P256.Signing.PrivateKey(rawRepresentation: padded(32)),
+            contains(Array(key.publicKey.x963Representation))
+        {
+            return .p256(key)
+        }
+        if
+            scalar.count <= 48, let key = try? P384.Signing.PrivateKey(rawRepresentation: padded(48)),
+            contains(Array(key.publicKey.x963Representation))
+        {
+            return .p384(key)
+        }
+        if
+            scalar.count <= 66, let key = try? P521.Signing.PrivateKey(rawRepresentation: padded(66)),
+            contains(Array(key.publicKey.x963Representation))
+        {
+            return .p521(key)
+        }
         return nil
     }
 
     /// PKCS#8 Ed25519 keys have a fixed 48-byte DER layout ending in the 32-byte seed.
     private static func ed25519PKCS8(_ text: String) -> Curve25519.Signing.PrivateKey? {
         let body = text.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()
-        guard let der = Data(base64Encoded: body).map(Array.init), der.count == 48,
-              Array(der[..<16]) == [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20] else { return nil }
+        guard
+            let der = Data(base64Encoded: body).map(Array.init), der.count == 48,
+            Array(der[..<16]) == [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20]
+        else { return nil }
         return try? Curve25519.Signing.PrivateKey(rawRepresentation: der[16...])
     }
 }

@@ -1,13 +1,20 @@
-import XCTest
 import ImageIO
-import UniformTypeIdentifiers
 @testable import Terminal
+import UniformTypeIdentifiers
+import XCTest
 
 final class InlineImageTests: XCTestCase {
     /// A solid PNG of the given pixel size.
     private func png(width: Int, height: Int) throws -> Data {
-        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let context = try XCTUnwrap(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
         context.setFillColor(red: 0, green: 0.5, blue: 1, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let image = try XCTUnwrap(context.makeImage())
@@ -20,7 +27,9 @@ final class InlineImageTests: XCTestCase {
 
     private func screen(rows: Int = 10, cols: Int = 20) -> TerminalScreen {
         var options = TerminalOptions()
-        options.rows = rows; options.cols = cols; options.scrollbackSize = 50
+        options.rows = rows
+        options.cols = cols
+        options.scrollbackSize = 50
         let screen = TerminalScreen(options: options)
         screen.cellSize = (10, 16)
         return screen
@@ -37,7 +46,11 @@ final class InlineImageTests: XCTestCase {
         XCTAssertEqual(image.line, 0)
         XCTAssertEqual(s.cursorRow, 1, "The cursor ends on the picture's last row")
         XCTAssertEqual(s.cursorCol, 4, "just after it")
-        if case .encoded(let stored) = image.content { XCTAssertEqual(stored, data) } else { XCTFail("Kept as the file") }
+        if case .encoded(let stored) = image.content {
+            XCTAssertEqual(stored, data)
+        } else {
+            XCTFail("Kept as the file")
+        }
 
         // A requested width in cells keeps the proportions; a file not marked inline is never shown.
         s.feed("\r\n\u{1B}]1337;File=width=4;inline=1:\(data.base64EncodedString())\u{1B}\\")
@@ -73,7 +86,9 @@ final class InlineImageTests: XCTestCase {
 
         // HLS: DEC hue 120 is red. A repeat past the size limit is refused rather than allocated.
         s.feed("\u{1B}Pq#2;1;120;50;100#2~\u{1B}\\")
-        if case .rgba(let pixels, _, _)? = s.images.last?.content { XCTAssertEqual(Array(pixels.prefix(4)), [255, 0, 0, 255]) }
+        if case .rgba(let pixels, _, _)? = s.images.last?.content {
+            XCTAssertEqual(Array(pixels.prefix(4)), [255, 0, 0, 255])
+        }
         s.feed("\u{1B}Pq!99999~\u{1B}\\")
         XCTAssertEqual(s.images.count, 2)
         // Other DCS strings are skipped, and text after them prints as usual.
@@ -113,7 +128,10 @@ final class InlineImageTests: XCTestCase {
         var options = TerminalOptions()
         options.inlineImages = false
         let plain = TerminalScreen(options: options)
-        plain.feed("\u{1B}[c\u{1B}Pq#1~\u{1B}\\\u{1B}]1337;File=inline=1:\(try png(width: 4, height: 4).base64EncodedString())\u{07}")
+        plain
+            .feed(
+                "\u{1B}[c\u{1B}Pq#1~\u{1B}\\\u{1B}]1337;File=inline=1:\(try png(width: 4, height: 4).base64EncodedString())\u{07}"
+            )
         XCTAssertEqual(plain.takeEvents(), [.reply(Array("\u{1B}[?62;22c".utf8))])
         XCTAssertTrue(plain.images.isEmpty)
     }

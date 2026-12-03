@@ -1,9 +1,10 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// The command catalog is the one list of public commands and operations: help, completion, and the workspace
 /// commands that run must all agree with it.
-@MainActor final class CLICatalogTests: XCTestCase {
+@MainActor
+final class CLICatalogTests: XCTestCase {
     private func workspace() throws -> WorkspaceModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-catalog-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
@@ -66,12 +67,16 @@ import XCTest
     func testLocalPathArgumentsAreResolvedAtTheCommandLine() {
         let here = URL(fileURLWithPath: "/Users/ops/work", isDirectory: true)
         let resolve = { CLICatalog.resolvingLocalPaths($0, from: here) }
-        XCTAssertEqual(resolve(["sessions", "import", "openssh", "config", "Imported"]),
-                       ["sessions", "import", "openssh", "/Users/ops/work/config", "Imported"])
+        XCTAssertEqual(
+            resolve(["sessions", "import", "openssh", "config", "Imported"]),
+            ["sessions", "import", "openssh", "/Users/ops/work/config", "Imported"]
+        )
         XCTAssertEqual(resolve(["sessions", "export", "csv", "../out.csv"]), ["sessions", "export", "csv", "/Users/ops/out.csv"])
         XCTAssertEqual(resolve(["runbooks", "import", "deploy.md"]), ["runbooks", "import", "/Users/ops/work/deploy.md"])
         XCTAssertEqual(resolve(["config", "export", "/tmp/backup.json"]), ["config", "export", "/tmp/backup.json"])
         XCTAssertEqual(resolve(["tabs", "colors", "TAB", "./dark.xcs"]), ["tabs", "colors", "TAB", "/Users/ops/work/dark.xcs"])
+        XCTAssertEqual(resolve(["tabs", "colors", "TAB", "-"]), ["tabs", "colors", "TAB", "-"], "- is the default colors")
+        XCTAssertEqual(resolve(["tabs", "colors", "TAB", "./-"]), ["tabs", "colors", "TAB", "/Users/ops/work/-"])
         XCTAssertEqual(resolve(["sessions", "rename", "Web", "web.md"]), ["sessions", "rename", "Web", "web.md"], "Not a path")
         XCTAssertEqual(resolve(["sessions", "import"]), ["sessions", "import"], "Missing arguments stay missing")
         for command in CLICatalog.commands {
@@ -94,9 +99,11 @@ import XCTest
                 do {
                     _ = try await WorkspaceCommand.run([command.name, operation, missing], model: model, live: true)
                 } catch let usage as WorkspaceCommand.Usage {
-                    XCTAssertFalse(usage.detail.hasSuffix(" operation.") || usage.detail == "Unknown workspace command.",
-                                   "\(command.name) \(operation): \(usage.detail)")
-                } catch {}
+                    XCTAssertFalse(
+                        usage.detail.hasSuffix(" operation.") || usage.detail == "Unknown workspace command.",
+                        "\(command.name) \(operation): \(usage.detail)"
+                    )
+                } catch { }
             }
         }
     }

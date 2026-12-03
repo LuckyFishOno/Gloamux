@@ -1,8 +1,8 @@
-import XCTest
 import Foundation
+@testable import GloamuxNetwork
 import NIOCore
 import NIOPosix
-@testable import GloamuxNetwork
+import XCTest
 
 final class TelnetTests: XCTestCase {
     typealias B = TelnetProtocol.Byte
@@ -19,7 +19,8 @@ final class TelnetTests: XCTestCase {
         var telnet = TelnetProtocol()
         XCTAssertEqual(telnet.receive([0x41, B.iac]).data, [0x41])
         let second = telnet.receive([B.will])
-        XCTAssertEqual(second.data, []); XCTAssertEqual(second.replies, [])
+        XCTAssertEqual(second.data, [])
+        XCTAssertEqual(second.replies, [])
         let third = telnet.receive([O.echo, 0x42])
         XCTAssertEqual(third.data, [0x42])
         XCTAssertEqual(third.replies, [B.iac, B.doOption, O.echo])
@@ -31,12 +32,21 @@ final class TelnetTests: XCTestCase {
         XCTAssertEqual(telnet.receive([B.iac, B.will, O.suppressGoAhead]).replies, [], "no reply loop for a repeated offer")
         XCTAssertEqual(telnet.receive([B.iac, B.will, 39]).replies, [B.iac, B.dont, 39])
         XCTAssertEqual(telnet.receive([B.iac, B.doOption, 39]).replies, [B.iac, B.wont, 39])
-        XCTAssertEqual(telnet.receive([B.iac, B.doOption, O.echo]).replies, [B.iac, B.wont, O.echo], "the client never echoes for the server")
+        XCTAssertEqual(
+            telnet.receive([B.iac, B.doOption, O.echo]).replies,
+            [B.iac, B.wont, O.echo],
+            "the client never echoes for the server"
+        )
         // NAWS: agree, then report 120 × 40 right away.
-        XCTAssertEqual(telnet.receive([B.iac, B.doOption, O.windowSize]).replies,
-                       [B.iac, B.will, O.windowSize, B.iac, B.sb, O.windowSize, 0, 120, 0, 40, B.iac, B.se])
-        XCTAssertEqual(telnet.resize(rows: 50, columns: 255),
-                       [B.iac, B.sb, O.windowSize, 0, 255, 255, 0, 50, B.iac, B.se], "a 255 in the size is doubled")
+        XCTAssertEqual(
+            telnet.receive([B.iac, B.doOption, O.windowSize]).replies,
+            [B.iac, B.will, O.windowSize, B.iac, B.sb, O.windowSize, 0, 120, 0, 40, B.iac, B.se]
+        )
+        XCTAssertEqual(
+            telnet.resize(rows: 50, columns: 255),
+            [B.iac, B.sb, O.windowSize, 0, 255, 255, 0, 50, B.iac, B.se],
+            "a 255 in the size is doubled"
+        )
         XCTAssertEqual(telnet.receive([B.iac, B.dont, O.windowSize]).replies, [B.iac, B.wont, O.windowSize])
         XCTAssertEqual(telnet.resize(rows: 30, columns: 90), [], "no reports after the server turns NAWS off")
     }
@@ -65,8 +75,13 @@ final class TelnetTests: XCTestCase {
             .bind(host: "127.0.0.1", port: 0).get()
         defer { server.close(promise: nil) }
         let output = Collected()
-        let connection = try await TelnetConnection.connect(host: "127.0.0.1", port: server.localAddress!.port!, terminalType: "xterm-256color",
-                                                            rows: 30, columns: 100) { output.append($0) }
+        let connection = try await TelnetConnection.connect(
+            host: "127.0.0.1",
+            port: server.localAddress!.port!,
+            terminalType: "xterm-256color",
+            rows: 30,
+            columns: 100
+        ) { output.append($0) }
         defer { connection.close() }
         try await waitUntil { output.bytes.count >= 12 }
         XCTAssertEqual(output.bytes, Array("login: ".utf8) + [0xFF] + Array("ok\r\n".utf8))
@@ -74,7 +89,10 @@ final class TelnetTests: XCTestCase {
         let replies = received.bytes
         XCTAssertTrue(replies.starts(with: [B.iac, B.doOption, O.echo, B.iac, B.doOption, O.suppressGoAhead]))
         XCTAssertTrue(replies.contains(subsequence: [B.iac, B.sb, O.windowSize, 0, 100, 0, 30, B.iac, B.se]))
-        XCTAssertTrue(replies.contains(subsequence: [B.iac, B.sb, O.terminalType, 0] + Array("XTERM-256COLOR".utf8) + [B.iac, B.se]))
+        XCTAssertTrue(replies.contains(subsequence: [B.iac, B.sb, O.terminalType, 0] + Array("XTERM-256COLOR".utf8) + [
+            B.iac,
+            B.se,
+        ]))
         let before = received.bytes.count
         connection.send(Array("ls\r".utf8))
         try await waitUntil { received.bytes.count >= before + 4 }
@@ -82,7 +100,12 @@ final class TelnetTests: XCTestCase {
     }
 
     private func waitUntil(_ condition: @escaping () -> Bool) async throws {
-        for _ in 0..<200 { if condition() { return }; try await Task.sleep(nanoseconds: 10_000_000) }
+        for _ in 0..<200 {
+            if condition() {
+                return
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
         XCTFail("timed out")
     }
 }
@@ -90,21 +113,46 @@ final class TelnetTests: XCTestCase {
 private final class Collected: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [UInt8] = []
-    var bytes: [UInt8] { lock.withLock { storage } }
-    func append(_ new: [UInt8]) { lock.withLock { storage += new } }
+    var bytes: [UInt8] {
+        lock.withLock { storage }
+    }
+
+    func append(_ new: [UInt8]) {
+        lock.withLock { storage += new }
+    }
 }
 
 /// Offers ECHO and SGA, asks for NAWS and TTYPE, asks for the type, then prints a prompt with an escaped 255.
 private final class FakeTelnetServer: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     let received: Collected
-    init(received: Collected) { self.received = received }
+    init(received: Collected) {
+        self.received = received
+    }
 
     func channelActive(context: ChannelHandlerContext) {
         typealias B = TelnetProtocol.Byte
         typealias O = TelnetProtocol.Option
-        var bytes: [UInt8] = [B.iac, B.will, O.echo, B.iac, B.will, O.suppressGoAhead, B.iac, B.doOption, O.windowSize,
-                              B.iac, B.doOption, O.terminalType, B.iac, B.sb, O.terminalType, 1, B.iac, B.se]
+        var bytes: [UInt8] = [
+            B.iac,
+            B.will,
+            O.echo,
+            B.iac,
+            B.will,
+            O.suppressGoAhead,
+            B.iac,
+            B.doOption,
+            O.windowSize,
+            B.iac,
+            B.doOption,
+            O.terminalType,
+            B.iac,
+            B.sb,
+            O.terminalType,
+            1,
+            B.iac,
+            B.se,
+        ]
         bytes += Array("login: ".utf8) + [B.iac, B.iac] + Array("ok\r\n".utf8)
         context.writeAndFlush(NIOAny(context.channel.allocator.buffer(bytes: bytes)), promise: nil)
     }

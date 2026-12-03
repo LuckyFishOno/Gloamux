@@ -8,9 +8,13 @@ import os
 
 /// The languages Gloamux ships, plus following the Mac.
 public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
-    case system, traditionalChinese = "zh-Hant", simplifiedChinese = "zh-Hans"
+    case system
+    case traditionalChinese = "zh-Hant"
+    case simplifiedChinese = "zh-Hans"
     case english = "en", japanese = "ja", spanish = "es"
-    public var id: String { rawValue }
+    public var id: String {
+        rawValue
+    }
 
     /// Localizations in `Resources`, in order of preference when nothing else matches.
     static let supported = allCases.filter { $0 != .system }.map(\.rawValue)
@@ -43,8 +47,12 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         case "es": return .spanish
         case "zh":
             let rest = Set(parts.dropFirst())
-            if rest.contains("hant") { return .traditionalChinese }
-            if rest.contains("hans") { return .simplifiedChinese }
+            if rest.contains("hant") {
+                return .traditionalChinese
+            }
+            if rest.contains("hans") {
+                return .simplifiedChinese
+            }
             return rest.isDisjoint(with: ["tw", "hk", "mo"]) ? .simplifiedChinese : .traditionalChinese
         default: return nil
         }
@@ -65,7 +73,9 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
 
 // UI state is changed only from the application's main actor.
 public enum UIStrings {
-    public static func text(_ key: String) -> String { text(key, language: language) }
+    public static func text(_ key: String) -> String {
+        text(key, language: language)
+    }
 
     private static let appleLanguages = "AppleLanguages"
     /// The key earlier versions stored the choice under; read once and moved to `AppleLanguages`.
@@ -73,7 +83,10 @@ public enum UIStrings {
 
     static var language: AppLanguage = {
         let args = ProcessInfo.processInfo.arguments
-        if let index = args.firstIndex(of: "--language"), index + 1 < args.count, let language = AppLanguage(rawValue: args[index + 1]) {
+        if
+            let index = args.firstIndex(of: "--language"), index + 1 < args.count,
+            let language = AppLanguage(rawValue: args[index + 1])
+        {
             return language
         }
         if let legacy = UserDefaults.standard.string(forKey: legacyKey) {
@@ -89,25 +102,39 @@ public enum UIStrings {
     /// it, so tests and command-line runs leave the user's setting alone.
     static func store(_ language: AppLanguage) {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-        if language == .system { UserDefaults.standard.removeObject(forKey: appleLanguages) }
-        else { UserDefaults.standard.set([language.rawValue], forKey: appleLanguages) }
+        if language == .system {
+            UserDefaults.standard.removeObject(forKey: appleLanguages)
+        } else {
+            UserDefaults.standard.set([language.rawValue], forKey: appleLanguages)
+        }
     }
 
     /// `AppleLanguages` set for this app alone, not inherited from the Mac.
     private static func appLanguages() -> [String]? {
-        CFPreferencesCopyValue(appleLanguages as CFString, kCFPreferencesCurrentApplication, kCFPreferencesCurrentUser,
-                               kCFPreferencesAnyHost) as? [String]
+        CFPreferencesCopyValue(
+            appleLanguages as CFString,
+            kCFPreferencesCurrentApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        ) as? [String]
     }
 
     /// The Mac's preferred languages, ignoring this app's own choice.
     public static func systemLanguages() -> [String] {
-        CFPreferencesCopyValue(appleLanguages as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
-                               kCFPreferencesAnyHost) as? [String] ?? Locale.preferredLanguages
+        CFPreferencesCopyValue(
+            appleLanguages as CFString,
+            kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        ) as? [String] ?? Locale.preferredLanguages
     }
 
     /// One `.lproj` bundle per shipped language, loaded once so lookups are safe from any thread.
     static let bundles: [String: Bundle] = Dictionary(uniqueKeysWithValues: AppLanguage.supported.map { code in
-        let path = Bundle.module.path(forResource: code, ofType: "lproj") ?? Bundle.module.path(forResource: code.lowercased(), ofType: "lproj")
+        let path = Bundle.module.path(forResource: code, ofType: "lproj") ?? Bundle.module.path(
+            forResource: code.lowercased(),
+            ofType: "lproj"
+        )
         return (code, path.flatMap(Bundle.init(path:)) ?? Bundle.module)
     })
 
@@ -123,9 +150,13 @@ public enum UIStrings {
     static func withoutTrailingEllipsis(_ text: String) -> String {
         var result = Substring(text)
         while true {
-            if result.hasSuffix("…") { result = result.dropLast() }
-            else if result.hasSuffix("...") { result = result.dropLast(3) }
-            else { break }
+            if result.hasSuffix("…") {
+                result = result.dropLast()
+            } else if result.hasSuffix("...") {
+                result = result.dropLast(3)
+            } else {
+                break
+            }
             while result.last == " " { result = result.dropLast() }
         }
         return String(result)
@@ -133,7 +164,10 @@ public enum UIStrings {
 
     /// Translated text by language code and key. Views ask for the same strings on every redraw, and a bundle lookup
     /// each time was a large share of the main thread's work while the window redrew.
-    private struct CacheKey: Hashable { let code: String; let key: String }
+    private struct CacheKey: Hashable { let code: String
+        let key: String
+    }
+
     private static let cache = OSAllocatedUnfairLock(initialState: [CacheKey: String]())
     /// Following the Mac reads its preferred languages; that is read again at most once a second, so a change in
     /// System Settings still shows up at once.
@@ -143,7 +177,9 @@ public enum UIStrings {
         guard language == .system else { return language.rawValue }
         let now = ProcessInfo.processInfo.systemUptime
         return systemCode.withLock { cached in
-            if let cached, now - cached.uptime < 1 { return cached.code }
+            if let cached, now - cached.uptime < 1 {
+                return cached.code
+            }
             let code = language.resolved()
             cached = (code, now)
             return code
@@ -152,20 +188,31 @@ public enum UIStrings {
 
     public static func text(_ key: String, language: AppLanguage) -> String {
         let cacheKey = CacheKey(code: code(for: language), key: key)
-        if let text = cache.withLock({ $0[cacheKey] }) { return text }
+        if let text = cache.withLock({ $0[cacheKey] }) {
+            return text
+        }
         let text = withoutTrailingEllipsis(translated(key, code: cacheKey.code))
         cache.withLock { cache in
             // Messages with details in them are keys too; start over rather than grow without end.
-            if cache.count > 5000 { cache.removeAll(keepingCapacity: true) }
+            if cache.count > 5000 {
+                cache.removeAll(keepingCapacity: true)
+            }
             cache[cacheKey] = text
         }
         return text
     }
 
     private static func translated(_ key: String, code: String) -> String {
-        if let translated = lookup(key, in: code) { return translated }
+        if let translated = lookup(key, in: code) {
+            return translated
+        }
         // Error messages are built from a translated lead-in and a translated detail.
-        for prefix in ["Connection failed: ", "Command failed: ", "Invalid connection settings: ", "The HTTP proxy refused the connection: "] {
+        for prefix in [
+            "Connection failed: ",
+            "Command failed: ",
+            "Invalid connection settings: ",
+            "The HTTP proxy refused the connection: ",
+        ] {
             if key.hasPrefix(prefix), let translated = lookup(prefix, in: code) {
                 return translated + Self.translated(String(key.dropFirst(prefix.count)), code: code)
             }
@@ -174,4 +221,6 @@ public enum UIStrings {
     }
 }
 
-func T(_ key: String) -> String { UIStrings.text(key, language: UIStrings.language) }
+func T(_ key: String) -> String {
+    UIStrings.text(key, language: UIStrings.language)
+}

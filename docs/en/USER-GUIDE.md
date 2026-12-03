@@ -140,7 +140,7 @@ Right-click a folder for **Open all in tabs**, **Save current connection here**,
 
 ### Discover hosts
 
-**Discover hosts** finds SSH services on this network through Bonjour, Tailscale peers, and running EC2 instances through the AWS command-line tool with your own profile. Review the list, choose a username, and add the ones you want to a new folder. EC2 instances can be added as AWS Systems Manager (SSM) sessions. Nothing is added until you choose. Switching the source or closing the sheet stops the search in progress. The Tailscale and AWS tools must finish within their time limit and print at most 16 MB.
+**Discover hosts** finds SSH services on this network through Bonjour, Tailscale peers, and running EC2 instances through the AWS command-line tool with your own profile. Review the list, choose a username, and add the ones you want to a new folder. EC2 instances can be added as AWS Systems Manager (SSM) sessions. Nothing is added until you choose. Switching the source or closing the sheet stops the search in progress. The Tailscale and AWS tools must finish within their time limit and print at most 16 MB; if one is not installed, the sheet says so.
 
 ## 3. SSH
 
@@ -179,7 +179,7 @@ Some access gateways allow only `sftp` and give a new session key in place of th
 
 1. In a connected SSH pane, choose the **Port forwarding** button (⇄) in the pane header.
 2. Choose the **Forwarding type**: **Local port forwarding**, **Remote port forwarding**, or **Dynamic SOCKS proxy**. Then enter the port, and for local and remote forwards the **Destination host** and **Destination port**.
-3. Choose **Start forwarding** to run it now, or **Save rule** to start it every time the session connects.
+3. Choose **Start forwarding** to run it now, or **Save rule** to start it every time the session connects. A quick connection that is not saved keeps the rule only while its tab is open.
 
 **Active forwards** lists what is running, with connection counts, and **Stop** ends one. Listeners use loopback by default. In the Workbench layout, **Tunneling** lists running forwards with their connection counts; stop one there, or choose **Manage** to edit the session's rules. The menu bar icon starts and stops sessions that have saved rules.
 
@@ -232,10 +232,11 @@ Each window locks on its own. While a window is locked, `gloamux` commands and a
 - ⌘-click a link to open it, both links that programs mark (OSC 8) and plain web addresses.
 - vim, tmux, htop, and similar programs get mouse clicks, drags, and the wheel. Hold Option to select text instead.
 - Pasting several lines shows them first, so you can check or edit them.
+- At a shell prompt, click in the command to move the cursor there. In a command of several lines, such as one pasted with `\` at the end of each line, ↑ and ↓ move to the same column of the line above or below, as in Terminal; ↑ on the first line still shows the previous command. Gloamux types ← and → for you, so this works in bash, zsh, and other shells, local or over SSH. Full-screen programs, programs that read the mouse, and password prompts are left alone. Turn it off with **Click to move the cursor in a command** in [Settings › Terminal](#terminal).
 - Copy joins lines the terminal wrapped and leaves out the blank space at the end of each line. Double-click selects a whole path or host name, including `/ - + \ ~ _ .`.
 - Control-letter shortcuts such as Ctrl-B (tmux) and Ctrl-U are forwarded even when macOS supplies an already-encoded control character.
 - Keys send what xterm and iTerm2 send: Shift-Tab, F1 to F12, Insert, Home, End, and Page Up/Down, with Shift, Option, and Control on the arrows and function keys (for example `ESC [1;5D` for Control-←), and ⌃2, ⌃6, ⌃-, and ⌃/ as control characters. Bold text in the eight basic colors shows in their bright versions, italic text in the font's italic (or slanted when it has none), and faint text dimmed.
-- Bold text in the eight basic colors shows in their bright versions, as in xterm, and italic and faint text show slanted and dimmed.
+- Programs written for VT100 and VT220 terminals, such as older menus and network devices, draw as they expect: DEC line-drawing characters (through G0 or, with Shift Out, G1), the British character set, repeated characters, horizontal scrolling, soft reset, and newline mode, in which Return also sends a line feed.
 - The bell flashes the terminal or plays a sound, and marks a tab you are not looking at. When Gloamux is in the background it also bounces the Dock icon.
 - Copy on select, middle-click paste, word characters for double-click, and trimming or joining pasted lines are in [Settings › Terminal](#terminal).
 - **Terminal › Paste from history** (⇧⌘H) lists text copied from or pasted into terminals since Gloamux opened, newest first. Text with a recognized secret is never kept.
@@ -509,9 +510,14 @@ What an agent can do:
 - See the allowed sessions by name and destination. It never receives passwords or keys.
 - Open an allowed session in Gloamux.
 - Read text you share with **Terminal › Share with Agents**: the selection, the last command's output, or the screen. Recognized passwords, tokens, and private keys are replaced with `[REDACTED]` first. Check what you share, because a secret in another form can be missed.
-- Propose a command. Gloamux brings the tab forward and shows the agent, session, destination, reason, and full command. It runs only when you choose **Run**, and only in the same live terminal.
+- Run a command on an SSH session that is open and connected (`run_command`). It runs beside your terminal, on the same connection, and the agent gets its output, error text, and exit status. Gloamux brings the tab forward and shows the agent, session, destination, reason, and full command; it runs only when you choose **Run**. If Gloamux is in the background, a notification says an agent is waiting, without the command. While it runs and for a few seconds after, the pane shows what ran and its exit status. Output is limited to 64 KB, recognized secrets are removed, and a command stops after 30 seconds unless the agent asks for up to 600. At that limit, servers that run SSH as root stop the command; others let it finish.
+- Propose a command to type into your terminal (`propose_command`). It is typed only when you choose **Run**, and only into the same live terminal. The agent does not get the output; share it with **Terminal › Share with Agents**.
 
-**Activity** lists every request, including refused ones. **Revoke all access** turns agent access off, removes every allowed session, and stops commands waiting for review.
+**Read-only commands** next to an allowed session lets read-only commands run at once, without review. A command qualifies only when it is one of `cat`, `date`, `df`, `du`, `free`, `grep`, `groups`, `head`, `hostname`, `id`, `ls`, `lsblk`, `lscpu`, `nproc`, `ps`, `pwd`, `stat`, `systemctl` (reporting subcommands such as `status`), `tail`, `uname`, `uptime`, `w`, `wc`, `which`, `who`, `whoami`, with plain arguments: no pipes, redirection, variables, globs, or several commands at once, and no form that changes the date or host name or reaches another host. Everything else still waits for review, and so does every command in a session tagged Production.
+
+**Activity** lists every request, including refused ones, and every command an agent ran, with its exit status. **Revoke all access** turns agent access off, removes every allowed session, and stops commands waiting for review.
+
+**MCP or the command line.** MCP gives an agent only the allowed sessions, your review, secret removal, and the activity list. `gloamux` on the command line acts with your full access instead: `gloamux tabs read` returns terminal text as it is, and `gloamux tabs run` types without review (risky-command confirmation in tagged environments still applies). An agent that can run shell commands on this Mac can use either. To hold an agent to the MCP rules, deny it `gloamux` commands in the agent's own permission settings.
 
 ## 16. Updates
 
@@ -614,7 +620,7 @@ Open Settings with **Gloamux › Settings** (⌘,). Changes apply at once. Each 
 | **Lock the workspace** (`workspace.lock-after-minutes`) | Locks the workspace after this long without use, or **Never**. |
 | **Show in menu bar** (`menu-bar-extra`) | The menu bar icon with quick connect, recent sessions, and tunnels. |
 | **Dropdown window** (`dropdown-hotkey`) | A key (⌃\`, ⌥\`, ⌥Space, or F12) that shows a Gloamux window across the top of the screen from any app, and hides it again. Its tabs stay open while it is hidden. A warning shows when another app already uses the key. `gloamux layout dropdown` does the same. |
-| **Check for updates automatically** | Checks GitHub for a new version once a day. |
+| **Check for updates automatically** (`updates.check-automatically`) | Checks GitHub for a new version once a day. |
 | **All settings** · **Export** / **Import** | Saves or restores everything in one file. See [Backup](#all-settings-in-one-file). |
 
 #### Window video settings
@@ -652,6 +658,7 @@ The settings are grouped under **New tabs**, **Shell integration**, **SSH connec
 | **Word characters** (`terminal.word-characters`) | Characters that double-click keeps inside a word, besides letters and digits. Default `/-+\~_.`. |
 | **Copy on select** (`terminal.copy-on-select`) | Copies text as soon as you select it. |
 | **Middle-click pastes** (`terminal.middle-click-paste`) | On by default. |
+| **Click to move the cursor in a command** (`terminal.command-cursor`) | A click in the command at a shell prompt moves the cursor there, and ↑ and ↓ move between its lines. On by default. |
 | **Trim spaces when pasting** (`terminal.paste-trims`) | Removes spaces and line breaks around pasted text. |
 | **Paste as one line** (`terminal.paste-joins-lines`) | Joins pasted lines with spaces. |
 | **Confirm multiline paste** (`terminal.confirm-multiline-paste`) | Shows pasted text with line breaks before sending it. |
@@ -695,7 +702,7 @@ The settings are grouped under **New tabs**, **Shell integration**, **SSH connec
 
 ### Agents
 
-**Allow AI agents**, **MCP command** with **Copy**, **Allowed sessions** with **Add** and **Remove**, **Activity** with **Clear**, and **Revoke all access**. See [AI agents](#15-ai-agents-mcp).
+**Allow AI agents**, **MCP command** with **Copy**, **Allowed sessions** with **Add**, **Read-only commands**, and **Remove**, **Activity** with **Clear**, and **Revoke all access**. See [AI agents](#15-ai-agents-mcp).
 
 ### Appearance
 
@@ -722,14 +729,15 @@ While Gloamux is open, workspace commands run in the app. A command that waits f
 
 | Command | Operations |
 |---|---|
+| `gloamux feedback` | Submit general feedback or a problem report. `--rating 1..5`, `--message TEXT` or `--message-stdin`, `--category feedback\|bug\|feature\|other`, `--area AREA`, `--steps TEXT`, optional `--email ADDRESS`, `--dry-run`. From 1.9. |
 | `gloamux ssh SESSION` | Opens a saved SSH session's shell in this terminal and exits with the remote shell's status. Options: `--password-stdin`, `--vault-password-stdin`, `--host-key FINGERPRINT`, `--interactive`. |
 | `gloamux files OP --session S` | `ls`, `pwd`, `stat`, `get`, `put`, `mkdir`, `mv`, `rm`, `rmdir`, `chmod`. Options: `--protocol sftp\|scp\|ftp\|ftps`, `--recursive`, `--overwrite`, `--resume`, `--allow-plain-ftp`, `--json`, and the sign-in options of `ssh`. Ctrl-C removes the partial file. |
 | `gloamux sftp SESSION` | Signs in once and reads `sftp` commands (`ls`, `cd`, `get`, `put`, `mkdir`, `rename`, `rm`, `chmod`, and more) from the terminal or standard input. Also takes `sftp` options with a host, or a whole pasted command with `--command FILE\|-`. Options: `--password-stdin` (the password or session key), `--vault-password-stdin`, `--host-key FINGERPRINT`, `--overwrite`. |
 | `gloamux history` | `list [COUNT [SEARCH]]`, `show`, `log ID PATH`, `export PATH.csv\|PATH.json`, `remove`, `clear`. |
-| `gloamux sessions` | `list`, `show`, `mkdir`, `add`, `edit`, `options`, `add-other`, `edit-other`, `serial-ports`, `rename`, `move`, `remove`, `env`, `auth`, `cert`, `from-sftp`, `import`, `export`. |
+| `gloamux sessions` | `list`, `show`, `mkdir`, `add`, `edit`, `options` (as from the form, `add` starts a session with `confirm` on; turn it off with `confirm=off`, which asks for Touch ID in Gloamux; with `agent=on`, a key file and the SSH agent are both tried, as with the form's SSH agent box), `add-other`, `edit-other`, `serial-ports`, `rename`, `move`, `remove`, `env`, `auth`, `cert` (an FTPS certificate fingerprint, or `-` to forget it), `from-sftp`, `import`, `export`. |
 | `gloamux hosts` | `list`, `history`, `clear-history`, `trust`, `replace`, `remove`, `export` (as `known_hosts`), `discover bonjour\|tailscale\|aws`. |
 | `gloamux web` | The [browser panel](#browser-panel): `show [URL]`, `hide`, `list`, `open URL` (a new page), `select PAGE`, `close PAGE`, `status PAGE`, `go PAGE URL`, `back PAGE`, `forward PAGE`, `reload PAGE`, `stop PAGE`, `zoom PAGE PERCENT` (50 to 300), `external PAGE`, `trust PAGE SHA256`, `refuse PAGE`, `clear-data`. PAGE is `current` or a page ID from `list`. Needs the running app. |
-| `gloamux tabs` | `list`, `show`, `open`, `open-window`, `connect`, `local`, `select`, `rename`, `duplicate`, `close`, `disconnect`, `reconnect`, `split`, `unsplit`, `broadcast`, `multiexec`, `window`, `attach`, `read`, `send`, `run`, `paste-history`, `readonly`, `timestamps`, `copy-mode`, `zmodem` (`status`, `send PATH...` to answer `rz`, `cancel`), `log`, `record`, `encoding`, `integration`, `view`, `colors`, `highlights`. Needs the running app. |
+| `gloamux tabs` | `list`, `show`, `open`, `open-window`, `connect`, `local`, `select`, `rename`, `duplicate`, `close`, `disconnect`, `reconnect`, `split`, `unsplit`, `broadcast`, `multiexec`, `window`, `attach`, `read`, `send`, `run`, `paste-history`, `readonly`, `timestamps`, `copy-mode`, `zmodem` (`status`, `send PATH...` to answer `rz`, `cancel`), `log`, `record`, `encoding`, `integration`, `view`, `colors`, `highlights` (`-` for either goes back to the default colors). `connect USER@HOST[:PORT]` also takes `key=PATH`, `agent=on` (either or both) and the settings of `sessions options` except `confirm`. `run TAB ''` presses Return alone. `show` includes what the Terminal menu shows checked: timestamps, copy mode, recording, colors, highlight set, and broadcast for a split. Needs the running app. |
 | `gloamux forwards` | `list`, `add`, `remove` (saved rules); `live-list`, `start`, `stop` (running forwards). Kinds: `local`, `remote`, `dynamic`. |
 | `gloamux commands` | `list`, `add`, `edit`, `remove`, `send`, `run` (quick commands). |
 | `gloamux triggers` | `list`, `add`, `edit`, `enable`, `disable`, `remove`. Actions: `notify`, `sound`, `mark`. |
@@ -741,7 +749,7 @@ While Gloamux is open, workspace commands run in the app. A command that waits f
 | `gloamux layout` | `get`, `set default\|classic\|workbench`, `dropdown` (shows or hides the dropdown window). |
 | `gloamux config` | `export PATH`, `import PATH` (quit Gloamux first). |
 | `gloamux mcp` | Serves allowed sessions to an AI agent over MCP. |
-| `gloamux agents` | `status`, `history`, `clear-history`, `revoke`, `off`. |
+| `gloamux agents` | `status` (with each session's read-only setting), `history`, `clear-history`, `review SESSION` (every command waits for review again; letting read-only commands run is set in Gloamux), `revoke`, `off`. |
 | `gloamux vault` | `status`, `lock`. |
 | `gloamux signins` | `list`, `remove` (after Touch ID or the Mac password; passwords are never printed). |
 | `gloamux workspace` | `lock`. |
@@ -763,9 +771,31 @@ gloamux files get --session "Work server" /var/log/app.log ./app.log
 gloamux files put --session "Work server" ./build.tar.gz /srv/releases/ --overwrite
 gloamux tabs list
 gloamux tabs run TAB_ID "uptime"
+gloamux tabs connect deploy@server.example.com key=~/.ssh/id_ed25519 jump=Bastion
 gloamux forwards start TAB_ID local 8080 localhost 80
 gloamux hosts discover bonjour
 gloamux settings set terminal.font-size 14
 ```
 
 For shell completion, run `source <(gloamux completion zsh)` in zsh (after `autoload -Uz compinit && compinit`), or save `gloamux completion bash` to a file and `source` it in bash.
+
+
+### Feedback and problem reports
+
+**Help › Gloamux Help** (⌘?) opens this guide on GitHub, in Traditional Chinese when that is the app's language and in English otherwise; the command palette has it too.
+
+**Help › Send Feedback** opens a small window: choose one to five stars, add a comment if you like, and press **Send**. **Help › Report Problem** opens another: choose the problem type (connection, terminal, file transfer, remote desktop, or something else), describe what happened, and optionally add the steps to reproduce it and an email address for a reply. The command palette has both. After sending, the window shows the seven-digit report ID. If the service cannot be reached, nothing is lost: the window keeps what you wrote, says whether anything was sent, and offers **Email Instead**, which opens a prefilled message to support@gloamkit.net in your mail app.
+
+Gloamux asks at most twice, 60 days apart, whether you would like to send feedback: only after 14 days and seven days of use, at launch, while Gloamux is in front and nothing is connected. **Don't ask again** or sending a report stops it. The reminder is kept on this Mac and sends nothing by itself.
+
+`gloamux feedback` submits directly over HTTPS without opening a workspace or the App. General feedback accepts a rating from 1 to 5, text, or both. A bug report requires a problem description and `--area connection|terminal|file_transfer|remote_desktop|other`; `--steps` adds optional reproduction steps. The older `feature` and `other` categories require text. Results are JSON with the report ID. Notification failure does not invalidate an already saved report.
+
+```sh
+gloamux feedback --rating 5 --dry-run
+gloamux feedback --message 'A useful feature' --dry-run
+gloamux feedback --category bug --area terminal --message 'Describe the problem' --steps 'Describe how to reproduce it' --dry-run
+```
+
+`--dry-run` prints the exact payload and sends nothing. Remove it only when ready to submit. `--message-stdin` reads a bounded UTF-8 message instead of putting its text in shell arguments. Contact email is optional. The command sends supplied content, rating, problem area, source (`cli`), and the app version to the feedback service. It does not attach terminal output, hosts, credentials or logs. There is no automatic retry; an uncertain result might already have been saved.
+
+Neither the windows nor the command attach terminal output, hosts, files, or logs. Sending needs the updated feedback service; until it is deployed, the service refuses reports from this version and says so.

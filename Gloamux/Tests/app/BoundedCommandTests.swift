@@ -1,16 +1,23 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// External programs run with bounded output, a deadline, and cancellation that stops them and everything they started.
 final class BoundedCommandTests: XCTestCase {
-    private func sh(_ script: String, timeout: TimeInterval = 10, limit: Int = 1024 * 1024, errors: Int = 4096) async throws -> BoundedCommand.Output {
+    private func sh(
+        _ script: String,
+        timeout: TimeInterval = 10,
+        limit: Int = 1024 * 1024,
+        errors: Int = 4096
+    ) async throws -> BoundedCommand.Output {
         try await BoundedCommand.run("/bin/sh", ["-c", script], timeout: timeout, outputLimit: limit, errorLimit: errors)
     }
 
     /// Waits up to `seconds` for a process to be gone.
     private func gone(_ pid: pid_t, within seconds: Double = 4) async throws -> Bool {
         for _ in 0..<Int(seconds * 20) {
-            if kill(pid, 0) != 0 && errno == ESRCH { return true }
+            if kill(pid, 0) != 0 && errno == ESRCH {
+                return true
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         return false
@@ -18,7 +25,10 @@ final class BoundedCommandTests: XCTestCase {
 
     private func pid(in file: URL) async throws -> pid_t {
         for _ in 0..<100 {
-            if let text = try? String(contentsOf: file, encoding: .utf8), let value = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            if
+                let text = try? String(contentsOf: file, encoding: .utf8),
+                let value = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            {
                 return value
             }
             try await Task.sleep(nanoseconds: 20_000_000)
@@ -53,8 +63,12 @@ final class BoundedCommandTests: XCTestCase {
 
     func testHeavyOutputOnBothStreamsDoesNotStall() async throws {
         // 2 MB on each stream, interleaved: neither pipe may fill up and block the other.
-        let result = try await sh("i=0; while [ $i -lt 2048 ]; do printf '%01024d' 0; printf '%01024d' 1 >&2; i=$((i+1)); done",
-                                  timeout: 20, limit: 4 * 1024 * 1024, errors: 8192)
+        let result = try await sh(
+            "i=0; while [ $i -lt 2048 ]; do printf '%01024d' 0; printf '%01024d' 1 >&2; i=$((i+1)); done",
+            timeout: 20,
+            limit: 4 * 1024 * 1024,
+            errors: 8192
+        )
         XCTAssertEqual(result.output.count, 2 * 1024 * 1024)
         XCTAssertEqual(result.errors.count, 8192, "Error text is kept up to its limit")
         XCTAssertEqual(result.status, 0)
@@ -111,8 +125,15 @@ final class BoundedCommandTests: XCTestCase {
         try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0..<60 {
                 group.addTask {
-                    let task = Task { try await BoundedCommand.run("/usr/bin/true", [], timeout: index % 3 == 0 ? 0.001 : 5, outputLimit: 1024) }
-                    if index % 2 == 0 { task.cancel() }
+                    let task = Task { try await BoundedCommand.run(
+                        "/usr/bin/true",
+                        [],
+                        timeout: index % 3 == 0 ? 0.001 : 5,
+                        outputLimit: 1024
+                    ) }
+                    if index % 2 == 0 {
+                        task.cancel()
+                    }
                     _ = await task.result
                 }
             }
@@ -131,15 +152,22 @@ final class BoundedCommandTests: XCTestCase {
 }
 
 /// Host discovery keeps one search at a time: an earlier search's late result never replaces a newer one.
-@MainActor final class HostDiscoveryOrderTests: XCTestCase {
+@MainActor
+final class HostDiscoveryOrderTests: XCTestCase {
     /// Commands that wait until the test answers them.
     private final class Gate: @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: [(command: String, reply: CheckedContinuation<String, Error>)] = []
         func run(_ command: String) async throws -> String {
-            try await withCheckedThrowingContinuation { continuation in lock.withLock { waiting.append((command, continuation)) } }
+            try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { waiting.append((command, continuation)) }
+            }
         }
-        var count: Int { lock.withLock { waiting.count } }
+
+        var count: Int {
+            lock.withLock { waiting.count }
+        }
+
         func answer(_ index: Int, _ text: String) {
             let reply = lock.withLock { waiting[index].reply }
             reply.resume(returning: text)
@@ -147,7 +175,12 @@ final class BoundedCommandTests: XCTestCase {
     }
 
     private func requests(_ gate: Gate, _ count: Int) async throws {
-        for _ in 0..<500 { if gate.count >= count { return }; try await Task.sleep(nanoseconds: 2_000_000) }
+        for _ in 0..<500 {
+            if gate.count >= count {
+                return
+            }
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
         XCTFail("The search did not start")
     }
 

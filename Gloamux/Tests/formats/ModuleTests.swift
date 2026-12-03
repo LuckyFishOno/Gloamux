@@ -1,6 +1,6 @@
-import XCTest
-import GloamuxShared
 @testable import Formats
+import GloamuxShared
+import XCTest
 
 final class FormatTests: XCTestCase {
     private func installedSamples() throws -> URL {
@@ -12,14 +12,19 @@ final class FormatTests: XCTestCase {
 
     func testAllBundledColorSchemesParseAndRoundTripByteForByte() throws {
         let dir = try installedSamples().appendingPathComponent("ColorSchemes")
-        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "scs" }), !files.isEmpty else { throw XCTSkip("no installed color schemes") }
+        guard
+            let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+                .filter({ $0.pathExtension == "scs" }), !files.isEmpty
+        else { throw XCTSkip("no installed color schemes") }
         XCTAssertEqual(files.count, 20)
         var exact = 0
         for f in files {
             let data = try Data(contentsOf: f), s = try ColorScheme(contentsOf: f)
             XCTAssertEqual(s.ansiPalette.count, 16)
             XCTAssertEqual(try ColorScheme(data: s.encoded(), name: s.name), s, f.lastPathComponent)
-            if s.encoded() == data { exact += 1 }
+            if s.encoded() == data {
+                exact += 1
+            }
         }
         print("XSHELL-SCS exact-byte round trips: \(exact)/\(files.count)")
         XCTAssertEqual(exact, files.count)
@@ -54,19 +59,41 @@ final class FormatTests: XCTestCase {
     func testFeatureEntryOnRealScheme() throws {
         let f = try installedSamples().appendingPathComponent("ColorSchemes/XTerm.scs")
         guard FileManager.default.fileExists(atPath: f.path) else { throw XCTSkip("missing") }
-        let r = try FormatsFeature.run(FeatureRequest(payload: "{\"kind\":\"scs\",\"path\":\"\(f.path)\"}"), dependencies: FeatureOutputs([:]))
+        let r = try FormatsFeature.run(
+            FeatureRequest(payload: "{\"kind\":\"scs\",\"path\":\"\(f.path)\"}"),
+            dependencies: FeatureOutputs([:])
+        )
         XCTAssertTrue(r.payload.contains("\"name\":\"XTerm\""))
     }
 
     func testSyntheticInputsAndRefusals() throws {
         XCTAssertEqual(try TerminalKeyMap.output("^A^?x"), .sequence([0x01, 0x7F, 0x78]))
-        XCTAssertThrowsError(try TerminalKeyMap.output("abc^")) { XCTAssertEqual($0 as? XshellFormatError, .invalidCaretSequence("abc^")) }
-        XCTAssertThrowsError(try ColorScheme(data: Data("[Color Scheme]\r\ntext=zzzzzz\r\n".utf8), name: "x")) { XCTAssertEqual($0 as? XshellFormatError, .invalidColor(key: "text", value: "zzzzzz")) }
-        XCTAssertThrowsError(try ColorScheme(data: Data("[Other]\r\n".utf8), name: "x")) { XCTAssertEqual($0 as? XshellFormatError, .missingSection("Color Scheme")) }
+        XCTAssertThrowsError(try TerminalKeyMap.output("abc^")) { XCTAssertEqual(
+            $0 as? XshellFormatError,
+            .invalidCaretSequence("abc^")
+        ) }
+        XCTAssertThrowsError(try ColorScheme(data: Data("[Color Scheme]\r\ntext=zzzzzz\r\n".utf8), name: "x")) { XCTAssertEqual(
+            $0 as? XshellFormatError,
+            .invalidColor(key: "text", value: "zzzzzz")
+        ) }
+        XCTAssertThrowsError(try ColorScheme(data: Data("[Other]\r\n".utf8), name: "x")) { XCTAssertEqual(
+            $0 as? XshellFormatError,
+            .missingSection("Color Scheme")
+        ) }
         let g = (0..<8).map { RGB(red: UInt8($0), green: 0, blue: 0) }
-        var s = ColorScheme(name: "n", text: RGB(hex: "ffffff")!, boldText: RGB(hex: "ffffff")!, background: RGB(hex: "000000")!, normal: g, bold: g)
+        var s = ColorScheme(
+            name: "n",
+            text: RGB(hex: "ffffff")!,
+            boldText: RGB(hex: "ffffff")!,
+            background: RGB(hex: "000000")!,
+            normal: g,
+            bold: g
+        )
         s.encoding = .utf8
         XCTAssertEqual(try ColorScheme(data: s.encoded(), name: "n"), s)
-        XCTAssertEqual(try ColorScheme(data: { var x = s; x.encoding = .utf16LittleEndianBOM; return x.encoded() }(), name: "n"), s)
+        XCTAssertEqual(try ColorScheme(data: { var x = s
+            x.encoding = .utf16LittleEndianBOM
+            return x.encoded()
+        }(), name: "n"), s)
     }
 }

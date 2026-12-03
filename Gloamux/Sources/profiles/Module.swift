@@ -1,3 +1,6 @@
+import Formats
+import Foundation
+
 // The "profiles" feature. contractSha256 pins the declared interface below; the self-test reports
 // contract-mismatch when it changes.
 // Declared interface:
@@ -10,14 +13,17 @@
 //   errors:
 //     Typed parse errors
 import GloamuxShared
-import Foundation
-import Formats
 
 // Imports Xshell session files (.xsh) and transfer-session files (.xfp), which are INI files. Unknown
 // sections and keys are ignored, so a file with a different grouping still imports what it can.
 
 public enum Protocol: String, Sendable, CaseIterable {
-    case ssh = "SSH", sftp = "SFTP", telnet = "TELNET", rlogin = "RLOGIN", serial = "SERIAL", local = "LOCAL"
+    case ssh = "SSH"
+    case sftp = "SFTP"
+    case telnet = "TELNET"
+    case rlogin = "RLOGIN"
+    case serial = "SERIAL"
+    case local = "LOCAL"
     /// Session files store the protocol as text; an unrecognized value is kept verbatim here as `.other`.
     case other = ""
 }
@@ -70,14 +76,22 @@ public struct SessionProfile: Equatable, Sendable {
         self.encoding = encoding
 
         func find(_ key: String) -> String? {
-            for s in sections { if let v = s.value(key) { return v } }
+            for s in sections {
+                if let v = s.value(key) {
+                    return v
+                }
+            }
             return nil
         }
-        func int(_ key: String, _ fallback: Int) -> Int { find(key).flatMap { Int($0) } ?? fallback }
+        func int(_ key: String, _ fallback: Int) -> Int {
+            find(key).flatMap { Int($0) } ?? fallback
+        }
 
         var c = ConnectionSettings()
         c.host = find("Host") ?? ""
-        if let p = find("Port").flatMap({ UInt16($0) }) { c.port = p }
+        if let p = find("Port").flatMap({ UInt16($0) }) {
+            c.port = p
+        }
         c.protocolName = find("Protocol") ?? ""
         c.userName = find("UserName") ?? ""
         c.authMethod = find("AuthMethod") ?? ""
@@ -105,7 +119,9 @@ public struct SessionProfile: Equatable, Sendable {
     }
 
     /// Resolved protocol, or `.other` when the stored text is not a value we recognize.
-    public var resolvedProtocol: Protocol { Protocol(rawValue: connection.protocolName.uppercased()) ?? .other }
+    public var resolvedProtocol: Protocol {
+        Protocol(rawValue: connection.protocolName.uppercased()) ?? .other
+    }
 }
 
 /// A folder tree of session files, matching Xshell's "Sessions" folder. Mirrors CProfileFolder/CProfileManager by name only.
@@ -119,10 +135,12 @@ public struct SessionFolder: Sendable {
         var failed: [(URL, Error)] = []
         func walk(_ dir: URL) -> SessionFolder {
             var sessions: [SessionProfile] = [], subs: [SessionFolder] = []
-            let items = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+            let items = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])) ??
+                []
             for url in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { subs.append(walk(url)) }
-                else if ["xsh", "xfp"].contains(url.pathExtension.lowercased()) {
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                    subs.append(walk(url))
+                } else if ["xsh", "xfp"].contains(url.pathExtension.lowercased()) {
                     do { sessions.append(try SessionProfile(contentsOf: url)) } catch { failed.append((url, error)) }
                 }
             }
@@ -131,7 +149,9 @@ public struct SessionFolder: Sendable {
         return (walk(root), failed)
     }
 
-    public var allSessions: [SessionProfile] { sessions + subfolders.flatMap(\.allSessions) }
+    public var allSessions: [SessionProfile] {
+        sessions + subfolders.flatMap(\.allSessions)
+    }
 }
 
 // Feature entry: payload is JSON {"path": "..."} for one session file, or {"folder": "..."} for a tree.
@@ -141,13 +161,18 @@ public enum ProfilesFeature: GloamuxFeature {
     public static let dependsOn: [String] = ["formats"]
 
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
-        if request.payload.isEmpty { return FeatureResponse(payload: #"{"ready":true,"extensions":["xsh","xfp"]}"#) }
+        if request.payload.isEmpty {
+            return FeatureResponse(payload: #"{"ready":true,"extensions":["xsh","xfp"]}"#)
+        }
         guard let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: String] else {
             throw FeatureError.failed(id, "expected JSON {path} or {folder}")
         }
         if let folder = obj["folder"] {
             let (tree, failed) = try SessionFolder.load(URL(fileURLWithPath: folder))
-            let out: [String: Any] = ["sessions": tree.allSessions.map(describe), "failed": failed.map { ["path": $0.0.path, "error": "\($0.1)"] }]
+            let out: [String: Any] = [
+                "sessions": tree.allSessions.map(describe),
+                "failed": failed.map { ["path": $0.0.path, "error": "\($0.1)"] },
+            ]
             return FeatureResponse(payload: encode(out))
         }
         guard let path = obj["path"] else { throw FeatureError.failed(id, "expected JSON {path} or {folder}") }
@@ -155,9 +180,18 @@ public enum ProfilesFeature: GloamuxFeature {
     }
 
     static func describe(_ p: SessionProfile) -> [String: Any] {
-        ["name": p.name, "protocol": p.resolvedProtocol.rawValue, "host": p.connection.host, "port": Int(p.connection.port),
-         "user": p.connection.userName, "encoding": p.terminal.encoding, "rows": p.terminal.rows, "cols": p.terminal.cols,
-         "colorScheme": p.appearance.colorScheme, "sections": p.sections.map(\.name)]
+        [
+            "name": p.name,
+            "protocol": p.resolvedProtocol.rawValue,
+            "host": p.connection.host,
+            "port": Int(p.connection.port),
+            "user": p.connection.userName,
+            "encoding": p.terminal.encoding,
+            "rows": p.terminal.rows,
+            "cols": p.terminal.cols,
+            "colorScheme": p.appearance.colorScheme,
+            "sections": p.sections.map(\.name),
+        ]
     }
 
     static func encode(_ obj: [String: Any]) -> String {

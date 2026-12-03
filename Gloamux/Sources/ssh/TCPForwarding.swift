@@ -47,7 +47,10 @@ extension SSHSession {
         guard (0...65535).contains(localPort), validTCPDestination(targetHost, targetPort) else {
             throw SSHError.invalidSettings("Enter a forwarding host and valid TCP ports.")
         }
-        return try await startListener(localPort: localPort, state: LocalForwardState(parent: channel, host: targetHost, port: targetPort))
+        return try await startListener(
+            localPort: localPort,
+            state: LocalForwardState(parent: channel, host: targetHost, port: targetPort)
+        )
     }
 
     /// Starts a SOCKS4/4a/5 proxy on 127.0.0.1. Each CONNECT request is opened by the SSH server, as `ssh -D` does.
@@ -78,25 +81,41 @@ extension SSHSession {
         return SSHLocalForward(port: port, channel: listener, state: state)
     }
 
-    func openTCPChannel(host: String, port: Int, timeoutSeconds: Int64,
-                        initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) async throws -> Channel {
+    func openTCPChannel(
+        host: String,
+        port: Int,
+        timeoutSeconds: Int64,
+        initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>
+    ) async throws -> Channel {
         guard !closed, channel.isActive else { throw SSHError.notConnected }
         guard validTCPDestination(host, port) else { throw SSHError.invalidSettings("Invalid SSH destination.") }
         let origin = try SocketAddress(ipAddress: "127.0.0.1", port: 0)
-        return try await openDirectTCPIP(on: channel, host: host, port: port, origin: origin,
-                                       timeoutSeconds: timeoutSeconds, initializer: initializer).get()
+        return try await openDirectTCPIP(
+            on: channel,
+            host: host,
+            port: port,
+            origin: origin,
+            timeoutSeconds: timeoutSeconds,
+            initializer: initializer
+        ).get()
     }
 }
 
 func validTCPDestination(_ host: String, _ port: Int) -> Bool {
     !host.isEmpty && host.utf8.count <= 1024 && (1...65535).contains(port) &&
-        !host.unicodeScalars.contains { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }
+        !host.unicodeScalars
+        .contains { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }
 }
 
 /// NIOSSH owns the raw promise. A separate deadline handles slow or nonresponsive peers.
-func openDirectTCPIP(on parent: Channel, host: String, port: Int, origin: SocketAddress,
-                             timeoutSeconds: Int64 = 15,
-                             initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) -> EventLoopFuture<Channel> {
+func openDirectTCPIP(
+    on parent: Channel,
+    host: String,
+    port: Int,
+    origin: SocketAddress,
+    timeoutSeconds: Int64 = 15,
+    initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>
+) -> EventLoopFuture<Channel> {
     let loop = parent.eventLoop
     return loop.flatSubmit {
         guard parent.isActive else { return loop.makeFailedFuture(SSHError.notConnected) }
@@ -115,7 +134,9 @@ func openDirectTCPIP(on parent: Channel, host: String, port: Int, origin: Socket
             raw.futureResult.whenComplete { response in
                 deadline.cancel()
                 if timedOut {
-                    if case let .success(channel) = response { channel.close(promise: nil) }
+                    if case let .success(channel) = response {
+                        channel.close(promise: nil)
+                    }
                 } else {
                     result.completeWith(response)
                 }
@@ -136,7 +157,9 @@ private final class LocalForwardState: @unchecked Sendable {
     private var peers: [ObjectIdentifier: Channel] = [:]
     private var stopped = false
     private var pending = 0
-    var connectionCount: Int { peers.count }
+    var connectionCount: Int {
+        peers.count
+    }
 
     init(parent: Channel, host: String?, port: Int) {
         self.parent = parent
@@ -163,8 +186,14 @@ private final class LocalForwardState: @unchecked Sendable {
     }
 
     /// Opens the SSH channel for one client. For SOCKS, the success reply is written before any server bytes.
-    private func tunnel(_ local: Channel, id: ObjectIdentifier, origin: SocketAddress, host: String, port: Int,
-                        reply: [UInt8]?) -> EventLoopFuture<Void> {
+    private func tunnel(
+        _ local: Channel,
+        id: ObjectIdentifier,
+        origin: SocketAddress,
+        host: String,
+        port: Int,
+        reply: [UInt8]?
+    ) -> EventLoopFuture<Void> {
         let loop = parent.eventLoop
         pending += 1
         let (client, tunnel) = RelaySide.pair()
@@ -173,7 +202,9 @@ private final class LocalForwardState: @unchecked Sendable {
             return remote.setOption(ChannelOptions.allowRemoteHalfClosure, value: true).flatMap {
                 remote.pipeline.addHandlers([SSHByteStream(), tunnel])
             }.flatMap {
-                if let reply { local.writeAndFlush(local.allocator.buffer(bytes: reply), promise: nil) }
+                if let reply {
+                    local.writeAndFlush(local.allocator.buffer(bytes: reply), promise: nil)
+                }
                 return local.pipeline.addHandler(client)
             }
         }
@@ -195,7 +226,9 @@ private final class LocalForwardState: @unchecked Sendable {
         loop.preconditionInEventLoop()
         stopped = true
         var channels = Array(peers.values)
-        if let listener { channels.append(listener) }
+        if let listener {
+            channels.append(listener)
+        }
         self.listener = nil
         peers.removeAll()
         return EventLoopFuture.andAllComplete(channels.map { channel in
@@ -245,7 +278,9 @@ final class RelaySide: ChannelDuplexHandler, @unchecked Sendable {
 
     func handlerAdded(context: ChannelHandlerContext) {
         self.context = context
-        if context.channel.isWritable { peer?.resumeRead() }
+        if context.channel.isWritable {
+            peer?.resumeRead()
+        }
     }
 
     func handlerRemoved(context: ChannelHandlerContext) {
@@ -254,8 +289,11 @@ final class RelaySide: ChannelDuplexHandler, @unchecked Sendable {
     }
 
     func read(context: ChannelHandlerContext) {
-        if peer?.context?.channel.isWritable == true { context.read() }
-        else { pendingRead = true }
+        if peer?.context?.channel.isWritable == true {
+            context.read()
+        } else {
+            pendingRead = true
+        }
     }
 
     private func resumeRead() {
@@ -266,7 +304,9 @@ final class RelaySide: ChannelDuplexHandler, @unchecked Sendable {
     }
 
     func channelWritabilityChanged(context: ChannelHandlerContext) {
-        if context.channel.isWritable { peer?.resumeRead() }
+        if context.channel.isWritable {
+            peer?.resumeRead()
+        }
         context.fireChannelWritabilityChanged()
     }
 

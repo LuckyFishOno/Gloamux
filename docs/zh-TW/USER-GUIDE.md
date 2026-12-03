@@ -140,7 +140,7 @@
 
 ### 探索主機
 
-**探索主機** 會透過 Bonjour 找出這個網路上的 SSH 服務、Tailscale 的其他裝置，以及用你自己的 AWS 設定檔找出執行中的 EC2 執行個體。檢查清單、選擇帳號，再把要的主機加到新資料夾。EC2 執行個體可以加成 AWS Systems Manager（SSM）連線。你選擇之前不會加入任何東西。切換來源或關閉視窗會停止進行中的搜尋。Tailscale 和 AWS 工具必須在時限內完成，輸出最多 16 MB。
+**探索主機** 會透過 Bonjour 找出這個網路上的 SSH 服務、Tailscale 的其他裝置，以及用你自己的 AWS 設定檔找出執行中的 EC2 執行個體。檢查清單、選擇帳號，再把要的主機加到新資料夾。EC2 執行個體可以加成 AWS Systems Manager（SSM）連線。你選擇之前不會加入任何東西。切換來源或關閉視窗會停止進行中的搜尋。Tailscale 和 AWS 工具必須在時限內完成，輸出最多 16 MB；沒有安裝時，視窗會直接說明。
 
 ## 3. SSH
 
@@ -179,7 +179,7 @@
 
 1. 在已連線的 SSH 窗格，按窗格標題列的 **連接埠轉發** 按鈕（⇄）。
 2. 選擇 **轉發類型**：**本機連接埠轉發**、**反向連接埠轉發** 或 **動態 SOCKS 代理**，再輸入連接埠；本機和反向轉發還要填 **目的地主機** 和 **目的地連接埠**。
-3. 按 **啟動轉發** 立即執行，或按 **儲存規則** 讓它在每次連線時自動啟動。
+3. 按 **啟動轉發** 立即執行，或按 **儲存規則** 讓它在每次連線時自動啟動。沒有存檔的快速連線，規則只在這個分頁開著時有效。
 
 **已啟動的轉發** 列出正在執行的轉發和連線數，按 **停止** 可結束。監聽預設只綁定本機回送位址。工作台版面的 **通道** 列出所有轉發和連線數，可以在那裡停止，或按 **管理** 編輯該連線的規則。選單列圖示也能啟動和停止有已存規則的連線。
 
@@ -235,8 +235,9 @@
 - 拷貝時，終端自動換行的列會接回同一行，每行結尾的空白會去掉。按兩下可選取整段路徑或主機名稱，包括 `/ - + \ ~ _ .`。
 - 即使 macOS 已將 Ctrl 字母轉為控制字元，仍會正確送出，例如 tmux 的 Ctrl-B 與清除輸入的 Ctrl-U。
 - 按鍵送出的內容與 xterm、iTerm2 相同：Shift-Tab、F1 到 F12、Insert、Home、End、Page Up/Down，方向鍵與功能鍵搭配 Shift、Option、Control（例如 Control-← 送出 `ESC [1;5D`），⌃2、⌃6、⌃-、⌃/ 送出控制字元。八個基本色的粗體字會改用亮色顯示，斜體字使用字型的斜體（沒有斜體時改為傾斜），淡色字會調暗。
-- 八種基本色的粗體字會像 xterm 一樣改用亮色顯示，斜體和淡色文字會以傾斜和變暗的樣子顯示。
+- 為 VT100、VT220 終端撰寫的程式（例如較舊的選單和網路設備）會照預期顯示：DEC 框線字元（透過 G0，或以 Shift Out 切到 G1）、英國字元集、重複字元、水平捲動、軟重設，以及換行模式（此時 Return 也會送出換行字元）。
 - 響鈴會讓終端閃一下或發出聲音，並標記你沒在看的分頁。Gloamux 在背景時也會跳動 Dock 圖示。
+- 在 shell 提示字元，點擊指令中的位置就能把游標移到那裡。指令有好幾行時（例如每行結尾有 `\` 的貼上指令），↑ 和 ↓ 會像「終端機」一樣移到上一行或下一行的同一欄；在第一行按 ↑ 仍會顯示上一個指令。Gloamux 會代你送出 ← 和 →，所以 bash、zsh 等 shell 都能用，本機或 SSH 皆可。全螢幕程式、讀取滑鼠的程式和密碼提示不受影響。可在 [設定 › 終端](#終端) 關閉 **點擊移動指令中的游標**。
 - 選取即拷貝、中鍵貼上、按兩下時的單字字元，以及貼上時去掉空白或接成一行，都在 [設定 › 終端](#終端)。
 - **終端 › 從歷史貼上**（⇧⌘H）列出 Gloamux 開啟以來從終端拷貝或貼進終端的文字，新的在前。含有可辨識密鑰的文字一律不保留。
 - **終端 › 拷貝模式**（⇧⌘C）用鍵盤在文字中移動：方向鍵或 `h j k l`，`w`、`b` 以單字移動，`0`、`$` 到行首行尾，Control-U、Control-D 移動半個畫面，`g`、`G` 到最上與最下，`v` 開始選取，`y` 或 Return 拷貝，Escape 或 `q` 離開。
@@ -509,9 +510,14 @@ AI 代理可以：
 - 以名稱和目的地看到允許的連線，絕不會拿到密碼或金鑰。
 - 在 Gloamux 中開啟允許的連線。
 - 讀取你用 **終端 › 分享給 AI 代理** 分享的文字：選取範圍、上一個指令的輸出或整個畫面。認得出的密碼、權杖和私鑰會先換成 `[REDACTED]`。其他格式的機密仍可能漏掉，分享前請自己看過。
-- 提議指令。Gloamux 會把分頁帶到前面，顯示代理、連線、目的地、原因和完整指令；只有你按 **執行**，而且只在同一個仍在連線的終端中才會執行。
+- 在已開啟且已連線的 SSH 連線上執行指令（`run_command`）。指令會在同一條連線上、你的終端旁另外執行，AI 代理會拿到輸出、錯誤訊息和結束碼。Gloamux 會把分頁帶到前面，顯示代理、連線、目的地、原因和完整指令；只有你按 **執行** 才會執行。Gloamux 在背景時，會跳出通知說有 AI 代理在等你檢查，通知中不含指令內容。執行期間及結束後幾秒，窗格會顯示執行了什麼和結束碼。輸出上限 64 KB，認得出的機密會移除；指令預設 30 秒後停止，AI 代理最多可要求 600 秒。到達上限時，以 root 執行 SSH 的伺服器會停止指令，其他伺服器會讓它跑完。
+- 提議要輸入到終端的指令（`propose_command`）。只有你按 **執行**，而且只在同一個仍在連線的終端中才會輸入。AI 代理拿不到輸出；要給它看，請用 **終端 › 分享給 AI 代理**。
 
-**活動紀錄** 列出每個請求，包括被拒絕的。**撤銷所有存取** 會關閉 AI 代理存取、移除所有允許的連線，並停止等待審核的指令。
+允許的連線旁的 **唯讀指令** 可讓唯讀指令不經檢查立即執行。只有以下程式且只帶一般參數的指令才算：`cat`、`date`、`df`、`du`、`free`、`grep`、`groups`、`head`、`hostname`、`id`、`ls`、`lsblk`、`lscpu`、`nproc`、`ps`、`pwd`、`stat`、`systemctl` （只限 `status` 等查詢用的子指令）、`tail`、`uname`、`uptime`、`w`、`wc`、`which`、`who`、`whoami`。管線、重新導向、變數、萬用字元、一次多個指令，以及會改日期、主機名稱或連到其他主機的寫法都不算。其他指令仍要等你檢查，標為正式環境的連線上所有指令也一樣。
+
+**活動紀錄** 列出每個請求（包括被拒絕的），以及 AI 代理執行的每個指令和結束碼。**撤銷所有存取** 會關閉 AI 代理存取、移除所有允許的連線，並停止等待審核的指令。
+
+**MCP 與命令列的差別。** MCP 只讓 AI 代理接觸允許的連線，並經過你的檢查、機密移除和活動紀錄。命令列的 `gloamux` 則擁有你的完整權限：`gloamux tabs read` 會原樣回傳終端文字，`gloamux tabs run` 不經檢查直接輸入（有標記環境的危險指令確認仍會生效）。能在這台 Mac 上執行 shell 指令的 AI 代理兩種都能用。要讓 AI 代理只能照 MCP 的規則，請在 AI 代理自己的權限設定中禁止它執行 `gloamux` 指令。
 
 ## 16. 更新
 
@@ -614,7 +620,7 @@ AI 代理可以：
 | **鎖定工作區**（`workspace.lock-after-minutes`） | 一段時間沒有使用後鎖定工作區，或 **永不**。 |
 | **顯示在選單列**（`menu-bar-extra`） | 選單列圖示，含快速連線、最近的連線和通道。 |
 | **下拉視窗**（`dropdown-hotkey`） | 一個按鍵（⌃\`、⌥\`、⌥空白鍵或 F12），在任何 App 中按下就會在螢幕頂端顯示 Gloamux 視窗，再按一次隱藏。隱藏時分頁仍保持開啟。若另一個 App 已使用該鍵，會顯示警告。`gloamux layout dropdown` 效果相同。 |
-| **自動檢查更新** | 每天到 GitHub 檢查一次新版本。 |
+| **自動檢查更新**（`updates.check-automatically`） | 每天到 GitHub 檢查一次新版本。 |
 | **全部設定** · **輸出** / **匯入** | 把所有內容存成一個檔案，或從檔案還原。見[備份](#全部設定存成一個檔案)。 |
 
 #### 視窗錄影設定
@@ -652,6 +658,7 @@ AI 代理可以：
 | **單字字元**（`terminal.word-characters`） | 除了字母與數字之外，按兩下時視為單字一部分的字元。預設 `/-+\~_.`。 |
 | **選取即拷貝**（`terminal.copy-on-select`） | 選取文字時立即拷貝。 |
 | **中鍵貼上**（`terminal.middle-click-paste`） | 預設開啟。 |
+| **點擊移動指令中的游標**（`terminal.command-cursor`） | 在 shell 提示字元點擊指令會把游標移到那裡，↑ 和 ↓ 會在指令各行之間移動。預設開啟。 |
 | **貼上時去掉前後空白**（`terminal.paste-trims`） | 去掉貼上文字前後的空白與換行。 |
 | **貼上為一行**（`terminal.paste-joins-lines`） | 以空格把貼上的多行接成一行。 |
 | **貼上多行前先確認**（`terminal.confirm-multiline-paste`） | 送出含換行的貼上內容前先顯示。 |
@@ -695,7 +702,7 @@ AI 代理可以：
 
 ### AI 代理
 
-**允許 AI 代理**、附 **複製** 按鈕的 **MCP 指令**、可 **加入** 和 **移除** 的 **允許的連線**、可 **清除** 的 **活動紀錄**，以及 **撤銷所有存取**。見[AI 代理](#15-ai-代理mcp)。
+**允許 AI 代理**、附 **複製** 按鈕的 **MCP 指令**、可 **加入**、設定 **唯讀指令** 和 **移除** 的 **允許的連線**、可 **清除** 的 **活動紀錄**，以及 **撤銷所有存取**。見[AI 代理](#15-ai-代理mcp)。
 
 ### 外觀
 
@@ -722,14 +729,15 @@ Gloamux 開著時，工作區指令會在 App 裡執行。等待 Touch ID 或主
 
 | 指令 | 操作 |
 |---|---|
+| `gloamux feedback` | 提交一般回饋或問題回報。`--rating 1..5`、`--message TEXT` 或 `--message-stdin`、`--category feedback\|bug\|feature\|other`、`--area AREA`、`--steps TEXT`、選填 `--email ADDRESS`、`--dry-run`。1.9 起提供。 |
 | `gloamux ssh SESSION` | 在目前的終端開啟已存 SSH 連線的 shell，並以遠端 shell 的結束狀態結束。選項：`--password-stdin`、`--vault-password-stdin`、`--host-key FINGERPRINT`、`--interactive`。 |
 | `gloamux files OP --session S` | `ls`、`pwd`、`stat`、`get`、`put`、`mkdir`、`mv`、`rm`、`rmdir`、`chmod`。選項：`--protocol sftp\|scp\|ftp\|ftps`、`--recursive`、`--overwrite`、`--resume`、`--allow-plain-ftp`、`--json`，以及 `ssh` 的登入選項。Ctrl-C 會刪除未完成的檔案。 |
 | `gloamux sftp SESSION` | 登入一次，從終端或標準輸入讀取 `sftp` 指令（`ls`、`cd`、`get`、`put`、`mkdir`、`rename`、`rm`、`chmod` 等）。也接受帶主機的 `sftp` 選項，或用 `--command FILE\|-` 讀入整段貼上的指令。選項：`--password-stdin`（密碼或 session key）、`--vault-password-stdin`、`--host-key FINGERPRINT`、`--overwrite`。 |
 | `gloamux history` | `list [COUNT [SEARCH]]`、`show`、`log ID PATH`、`export PATH.csv\|PATH.json`、`remove`、`clear`。 |
-| `gloamux sessions` | `list`、`show`、`mkdir`、`add`、`edit`、`options`、`add-other`、`edit-other`、`serial-ports`、`rename`、`move`、`remove`、`env`、`auth`、`cert`、`from-sftp`、`import`、`export`。 |
+| `gloamux sessions` | `list`、`show`、`mkdir`、`add`、`edit`、`options`（`add` 建立的工作階段與表單相同，`confirm` 預設開啟；可用 `confirm=off` 關閉，需在 Gloamux 中以 Touch ID 確認；`agent=on` 會同時試金鑰檔與 SSH agent，同表單的「SSH agent」勾選框）、`add-other`、`edit-other`、`serial-ports`、`rename`、`move`、`remove`、`env`、`auth`、`cert`（FTPS 憑證指紋，`-` 表示清除）、`from-sftp`、`import`、`export`。 |
 | `gloamux hosts` | `list`、`history`、`clear-history`、`trust`、`replace`、`remove`、`export`（輸出成 `known_hosts`）、`discover bonjour\|tailscale\|aws`。 |
 | `gloamux web` | [瀏覽器面板](#瀏覽器面板)：`show [URL]`、`hide`、`list`、`open URL`（開新網頁）、`select PAGE`、`close PAGE`、`status PAGE`、`go PAGE URL`、`back PAGE`、`forward PAGE`、`reload PAGE`、`stop PAGE`、`zoom PAGE PERCENT`（50 到 300）、`external PAGE`、`trust PAGE SHA256`、`refuse PAGE`、`clear-data`。PAGE 是 `current` 或 `list` 列出的網頁 ID。需要 App 正在執行。 |
-| `gloamux tabs` | `list`、`show`、`open`、`open-window`、`connect`、`local`、`select`、`rename`、`duplicate`、`close`、`disconnect`、`reconnect`、`split`、`unsplit`、`broadcast`、`multiexec`、`window`、`attach`、`read`、`send`、`run`、`paste-history`、`readonly`、`timestamps`、`copy-mode`、`zmodem`（`status`、`send PATH...` 回應 `rz`、`cancel`）、`log`、`record`、`encoding`、`integration`、`view`、`colors`、`highlights`。需要 App 正在執行。 |
+| `gloamux tabs` | `list`、`show`、`open`、`open-window`、`connect`、`local`、`select`、`rename`、`duplicate`、`close`、`disconnect`、`reconnect`、`split`、`unsplit`、`broadcast`、`multiexec`、`window`、`attach`、`read`、`send`、`run`、`paste-history`、`readonly`、`timestamps`、`copy-mode`、`zmodem`（`status`、`send PATH...` 回應 `rz`、`cancel`）、`log`、`record`、`encoding`、`integration`、`view`、`colors`、`highlights`（任一個給 `-` 就回到預設配色）。`connect USER@HOST[:PORT]` 也接受 `key=PATH`、`agent=on`（可擇一或並用），以及 `sessions options` 除了 `confirm` 以外的設定。`run TAB ''` 只按 Return。`show` 會列出終端選單勾選的狀態：時間戳記、複製模式、錄製中、配色、醒目提示，分割時還有同步輸入。需要 App 正在執行。 |
 | `gloamux forwards` | `list`、`add`、`remove`（已存規則）；`live-list`、`start`、`stop`（執行中的轉發）。類型：`local`、`remote`、`dynamic`。 |
 | `gloamux commands` | `list`、`add`、`edit`、`remove`、`send`、`run`（常用指令）。 |
 | `gloamux triggers` | `list`、`add`、`edit`、`enable`、`disable`、`remove`。動作：`notify`、`sound`、`mark`。 |
@@ -741,7 +749,7 @@ Gloamux 開著時，工作區指令會在 App 裡執行。等待 Touch ID 或主
 | `gloamux layout` | `get`、`set default\|classic\|workbench`、`dropdown`（顯示或隱藏下拉視窗）。 |
 | `gloamux config` | `export PATH`、`import PATH`（先結束 Gloamux）。 |
 | `gloamux mcp` | 透過 MCP 把允許的連線提供給 AI 代理。 |
-| `gloamux agents` | `status`、`history`、`clear-history`、`revoke`、`off`。 |
+| `gloamux agents` | `status`（含每個連線的唯讀指令設定）、`history`、`clear-history`、`review SESSION`（讓所有指令重新等待檢查；允許唯讀指令自動執行要在 Gloamux 中設定）、`revoke`、`off`。 |
 | `gloamux vault` | `status`、`lock`。 |
 | `gloamux signins` | `list`、`remove`（需先通過 Touch ID 或 Mac 密碼；絕不印出密碼）。 |
 | `gloamux workspace` | `lock`。 |
@@ -763,9 +771,31 @@ gloamux files get --session "Work server" /var/log/app.log ./app.log
 gloamux files put --session "Work server" ./build.tar.gz /srv/releases/ --overwrite
 gloamux tabs list
 gloamux tabs run TAB_ID "uptime"
+gloamux tabs connect deploy@server.example.com key=~/.ssh/id_ed25519 jump=Bastion
 gloamux forwards start TAB_ID local 8080 localhost 80
 gloamux hosts discover bonjour
 gloamux settings set terminal.font-size 14
 ```
 
 要啟用 shell 自動補全，在 zsh 執行 `source <(gloamux completion zsh)`（先執行 `autoload -Uz compinit && compinit`），或在 bash 把 `gloamux completion bash` 存成檔案再 `source`。
+
+
+### 意見回饋與問題回報
+
+**說明 › Gloamux 使用手冊**（⌘?）會在 GitHub 開啟這份手冊：介面為繁體中文時開啟繁中版，其他語言開啟英文版；指令面板也有這一項。
+
+**說明 › 傳送意見** 會開啟一個小視窗：選 1～5 顆星，想補充再寫幾句，按 **傳送**。**說明 › 回報問題** 會開啟另一個視窗：選擇問題類型（連線、終端、檔案傳輸、遠端桌面或其他），描述發生了什麼，並可選填重現步驟和方便回覆的 Email。指令面板也有這兩項。送出後，視窗會顯示 7 位數字的回報編號。連不上服務時，寫的內容不會遺失：視窗會保留內容、說明是否已送出，並提供 **改用 Email**，以郵件 App 開啟預填好、寄給 support@gloamkit.net 的信。
+
+Gloamux 最多詢問兩次是否願意提供意見，兩次相隔 60 天：至少使用 14 天且有 7 天使用紀錄後，才會在啟動時、Gloamux 位於前景且沒有任何連線時詢問。選 **不要再問** 或送出過回報後就不再詢問。提醒只記錄在這台 Mac 上，本身不會送出任何資料。
+
+`gloamux feedback` 直接以 HTTPS 提交，不開啟工作區或 App。一般回饋可只評 1～5 顆星、只寫文字，或兩者都有。問題回報必須提供說明與 `--area connection|terminal|file_transfer|remote_desktop|other`，可用 `--steps` 補上重現步驟。既有 `feature`、`other` 分類仍須有文字。結果以 JSON 回傳回報 ID；通知信失敗不會讓已儲存的回報失效。
+
+```sh
+gloamux feedback --rating 5 --dry-run
+gloamux feedback --message '使用心得' --dry-run
+gloamux feedback --category bug --area terminal --message '描述問題' --steps '描述重現步驟' --dry-run
+```
+
+`--dry-run` 只印出實際會送出的內容，不傳送；準備好提交時才移除。`--message-stdin` 可從標準輸入讀取有大小限制的 UTF-8 文字，不把內容放進 shell 引數。Email 選填。指令只送出使用者提供的內容、評分、問題類型、來源（`cli`）及 App 版本，不附上終端輸出、主機、憑證或紀錄。不會自動重試；結果不明時，回報可能已經儲存。
+
+視窗和指令都不會附上終端輸出、主機、檔案或紀錄。送出需要更新後的回饋服務；部署前，服務會拒收這個版本的回報並說明原因。

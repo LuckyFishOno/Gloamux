@@ -12,8 +12,13 @@ struct PaneSplitView<First: View, Second: View>: View {
     @State private var dragStart: CGFloat?
     @State private var hovering = false
 
-    private var minimum: CGFloat { axis == .sideBySide ? 220 : 120 }
-    private static var gap: CGFloat { 6 }
+    private var minimum: CGFloat {
+        axis == .sideBySide ? 220 : 120
+    }
+
+    private static var gap: CGFloat {
+        6
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -46,13 +51,19 @@ struct PaneSplitView<First: View, Second: View>: View {
         .contentShape(Rectangle())
         .onHover { inside in
             hovering = inside
-            if inside { (axis == .sideBySide ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
+            if inside {
+                (axis == .sideBySide ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+            } else {
+                NSCursor.pop()
+            }
         }
         .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
             .onChanged { value in
                 guard available > 0 else { return }
                 let start = dragStart ?? ratio
-                if dragStart == nil { dragStart = start }
+                if dragStart == nil {
+                    dragStart = start
+                }
                 let delta = axis == .sideBySide ? value.translation.width : value.translation.height
                 ratio = min(max(start + delta / available, 0.05), 0.95)
             }

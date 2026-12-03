@@ -8,14 +8,19 @@ import ScreenCaptureKit
 /// stamps frames with. A pause cuts its span out of the video: frames captured while paused are dropped, and later
 /// frames move up by the paused time, so the video plays on as if the pause never happened.
 struct VideoTimeline: Equatable {
-    struct Pause: Equatable { let start: Double; var end: Double? }
+    struct Pause: Equatable { let start: Double
+        var end: Double?
+    }
+
     /// When the first frame was captured; the video starts there.
     private(set) var start: Double?
     private(set) var pauses: [Pause] = []
     /// The last frame's time in the video. Frames arrive in order, but one at the same time or earlier is dropped.
     private(set) var lastFrame: Double?
 
-    var isPaused: Bool { pauses.last.map { $0.end == nil } ?? false }
+    var isPaused: Bool {
+        pauses.last.map { $0.end == nil } ?? false
+    }
 
     mutating func pause(at time: Double) {
         guard !isPaused else { return }
@@ -29,10 +34,16 @@ struct VideoTimeline: Equatable {
 
     /// The time in the video for a frame captured at `time`, or nil when the frame is dropped.
     mutating func place(_ time: Double) -> Double? {
-        if pauses.contains(where: { $0.start <= time && ($0.end.map { time < $0 } ?? true) }) { return nil }
-        if start == nil { start = time }
+        if pauses.contains(where: { $0.start <= time && ($0.end.map { time < $0 } ?? true) }) {
+            return nil
+        }
+        if start == nil {
+            start = time
+        }
         let placed = recorded(until: time)
-        if let lastFrame, placed <= lastFrame { return nil }
+        if let lastFrame, placed <= lastFrame {
+            return nil
+        }
         lastFrame = placed
         return placed
     }
@@ -50,11 +61,23 @@ struct VideoTimeline: Equatable {
 
 /// The file a video is saved as. Both hold H.264 video with no sound; MOV suits QuickTime and Final Cut, MP4 the web.
 enum VideoFormat: String, CaseIterable, Identifiable {
-    case mp4, mov
-    var id: String { rawValue }
-    var title: String { rawValue.uppercased() }
-    var fileType: AVFileType { self == .mp4 ? .mp4 : .mov }
-    var fileExtension: String { rawValue }
+    case mp4
+    case mov
+    var id: String {
+        rawValue
+    }
+
+    var title: String {
+        rawValue.uppercased()
+    }
+
+    var fileType: AVFileType {
+        self == .mp4 ? .mp4 : .mov
+    }
+
+    var fileExtension: String {
+        rawValue
+    }
 }
 
 /// How sharp the video is, against how large its file grows.
@@ -65,7 +88,10 @@ enum VideoQuality: String, CaseIterable, Identifiable {
     case high
     /// Every pixel, at twice the bit rate of High, for text that stays sharp while it scrolls.
     case best
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
+
     var title: String {
         switch self {
         case .standard: return "Standard"
@@ -73,8 +99,12 @@ enum VideoQuality: String, CaseIterable, Identifiable {
         case .best: return "Best"
         }
     }
+
     /// Bits per pixel each second at 30 frames per second, and the most and least bits per second.
-    var bitsPerPixel: Double { self == .standard ? 2 : self == .high ? 3 : 6 }
+    var bitsPerPixel: Double {
+        self == .standard ? 2 : self == .high ? 3 : 6
+    }
+
     var bitRates: ClosedRange<Int> {
         switch self {
         case .standard: return 2_000_000...8_000_000
@@ -105,7 +135,8 @@ struct VideoSettings: Equatable {
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
     }
 
-    @MainActor static var current: VideoSettings {
+    @MainActor
+    static var current: VideoSettings {
         let defaults = WorkspaceCommand.preferences
         var settings = VideoSettings()
         settings.format = defaults.string(forKey: formatKey).flatMap(VideoFormat.init(rawValue:)) ?? .mp4
@@ -121,12 +152,20 @@ struct VideoSettings: Equatable {
 
 /// Why a video recording ended.
 enum VideoStopReason: String, Equatable {
-    case stopped, windowClosed, quit, sizeLimit, lowDisk, failed, writeFailed
+    case stopped
+    case windowClosed
+    case quit
+    case sizeLimit
+    case lowDisk
+    case failed
+    case writeFailed
 
     /// Shown when the recording ended by itself. Nil when someone stopped it.
     var notice: String? {
         switch self {
-        case .stopped, .windowClosed, .quit: return nil
+        case .stopped,
+             .windowClosed,
+             .quit: return nil
         case .writeFailed: return "The video could not be written, so the recording stopped. The part recorded so far was kept."
         case .sizeLimit: return "The video recording stopped at 4 GB. Start another to keep recording."
         case .lowDisk: return "The video recording stopped because less than 1 GB of disk space was left."
@@ -154,8 +193,12 @@ enum VideoRules {
 
     /// Stops a recording that has reached the size limit or is filling the disk.
     static func stopReason(fileSize: Int64, freeSpace: Int64?) -> VideoStopReason? {
-        if fileSize >= sizeLimit { return .sizeLimit }
-        if let freeSpace, freeSpace < minimumFreeSpace { return .lowDisk }
+        if fileSize >= sizeLimit {
+            return .sizeLimit
+        }
+        if let freeSpace, freeSpace < minimumFreeSpace {
+            return .lowDisk
+        }
         return nil
     }
 
@@ -169,7 +212,9 @@ enum VideoRules {
             width *= Double(longestSide) / longest
             height *= Double(longestSide) / longest
         }
-        func even(_ value: Double) -> Int { max(2, Int(value.rounded()) / 2 * 2) }
+        func even(_ value: Double) -> Int {
+            max(2, Int(value.rounded()) / 2 * 2)
+        }
         return (even(width), even(height))
     }
 
@@ -190,7 +235,9 @@ enum VideoRules {
     }
 
     /// While a recording runs, its file has this hidden name, and gets its own name when it is finished.
-    static func partialName(_ base: String, format: VideoFormat = .mp4) -> String { ".\(base).recording.\(format.fileExtension)" }
+    static func partialName(_ base: String, format: VideoFormat = .mp4) -> String {
+        ".\(base).recording.\(format.fileExtension)"
+    }
 
     /// The finished name and format for a partial file's name, or nil when `name` is not one.
     static func finishedBase(forPartial name: String) -> (base: String, format: VideoFormat)? {
@@ -213,7 +260,9 @@ enum VideoRules {
         return url
     }
 
-    static func isVideo(_ url: URL) -> Bool { VideoFormat(rawValue: url.pathExtension.lowercased()) != nil }
+    static func isVideo(_ url: URL) -> Bool {
+        VideoFormat(rawValue: url.pathExtension.lowercased()) != nil
+    }
 
     /// When a video started, from the start of its name (`baseName`), for a listed video whose file is gone.
     static func startDate(fromName name: String) -> Date? {
@@ -232,10 +281,14 @@ enum VideoRules {
 }
 
 /// Saved window videos and the recording running in one workspace window.
-@MainActor final class VideoRecordings: ObservableObject {
+@MainActor
+final class VideoRecordings: ObservableObject {
     struct Video: Identifiable, Equatable {
         let url: URL
-        var id: URL { url }
+        var id: URL {
+            url
+        }
+
         let title: String
         let date: Date
         var duration: TimeInterval?
@@ -245,7 +298,11 @@ enum VideoRules {
     }
 
     enum StartError: LocalizedError, Equatable {
-        case alreadyRecording, tooMany, noPermission, noWindow, capture(String)
+        case alreadyRecording
+        case tooMany
+        case noPermission
+        case noWindow
+        case capture(String)
         var errorDescription: String? {
             switch self {
             case .alreadyRecording: return "This window is already being recorded."
@@ -301,11 +358,16 @@ enum VideoRules {
     /// clears them from it too.
     static func listOldFolder(_ folder: URL, in url: URL) {
         guard readIndex(url).oldFolderListed != true else { return }
-        let old = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.creationDateKey],
-                                                                   options: [.skipsHiddenFiles])) ?? [])
+        let old = ((try? FileManager.default.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.creationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? [])
             .filter(VideoRules.isVideo)
             .sorted { created($0) < created($1) }
-        guard !old.isEmpty else { changeIndex(url) { $0.oldFolderListed = true }; return }
+        guard !old.isEmpty else { changeIndex(url) { $0.oldFolderListed = true }
+            return
+        }
         changeIndex(url) { index in
             for video in old where !index.videos.contains(video.path) { index.videos.append(video.path) }
             index.oldFolderListed = true
@@ -322,7 +384,9 @@ enum VideoRules {
         change(&index)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        if let data = try? encoder.encode(index) { try? writePrivate(data, to: url) }
+        if let data = try? encoder.encode(index) {
+            try? writePrivate(data, to: url)
+        }
     }
 
     /// Recordings cut off by a crash or a forced quit, wherever they were saved, get their own names and join the list.
@@ -334,11 +398,18 @@ enum VideoRules {
         var finished: [String] = []
         for path in leftovers {
             let source = URL(fileURLWithPath: path)
-            guard let (base, format) = VideoRules.finishedBase(forPartial: source.lastPathComponent),
-                  let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) else { continue }
-            if size == 0 { try? FileManager.default.removeItem(at: source); continue }
+            guard
+                let (base, format) = VideoRules.finishedBase(forPartial: source.lastPathComponent),
+                let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int)
+            else { continue }
+            if size == 0 {
+                try? FileManager.default.removeItem(at: source)
+                continue
+            }
             let target = VideoRules.freeURL(base, format: format, in: source.deletingLastPathComponent())
-            if (try? FileManager.default.moveItem(at: source, to: target)) != nil { finished.append(target.path) }
+            if (try? FileManager.default.moveItem(at: source, to: target)) != nil {
+                finished.append(target.path)
+            }
         }
         changeIndex(url) { index in
             index.recording.removeAll { leftovers.contains($0) }
@@ -350,7 +421,10 @@ enum VideoRules {
         get { WorkspaceCommand.preferences.bool(forKey: acknowledgedKey) }
         set { WorkspaceCommand.preferences.set(newValue, forKey: acknowledgedKey) }
     }
-    static var hasPermission: Bool { CGPreflightScreenCaptureAccess() }
+
+    static var hasPermission: Bool {
+        CGPreflightScreenCaptureAccess()
+    }
 
     /// A recording cut off by a crash or a forced quit is a playable file under its hidden name. At launch it gets
     /// its own name, so it shows in the list. Only once per folder, so a second window does not take the file of a
@@ -363,7 +437,10 @@ enum VideoRules {
             guard let (base, format) = VideoRules.finishedBase(forPartial: name) else { continue }
             let source = folder.appendingPathComponent(name)
             let size = (try? FileManager.default.attributesOfItem(atPath: source.path)[.size] as? Int) ?? 0
-            if size == 0 { try? FileManager.default.removeItem(at: source); continue }
+            if size == 0 {
+                try? FileManager.default.removeItem(at: source)
+                continue
+            }
             try? FileManager.default.moveItem(at: source, to: VideoRules.freeURL(base, format: format, in: folder))
         }
     }
@@ -375,13 +452,22 @@ enum VideoRules {
         guard Self.hasPermission else { throw StartError.noPermission }
         let settings = VideoSettings.current
         do {
-            try FileManager.default.createDirectory(at: settings.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: settings.folder,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
         } catch {
-            throw StartError.capture("Gloamux can’t save videos in the chosen folder. Choose another folder in Settings › General.")
+            throw StartError
+                .capture("Gloamux can’t save videos in the chosen folder. Choose another folder in Settings › General.")
         }
         let title = window.title.isEmpty ? "Gloamux" : window.title
-        let recorder = WindowVideoRecorder(window: window, folder: settings.folder,
-                                           base: VideoRules.baseName(title: title, started: Date()), settings: settings)
+        let recorder = WindowVideoRecorder(
+            window: window,
+            folder: settings.folder,
+            base: VideoRules.baseName(title: title, started: Date()),
+            settings: settings
+        )
         Self.running += 1
         active = recorder
         recorder.ended = { [weak self] reason in self?.stop(reason: reason) }
@@ -401,8 +487,11 @@ enum VideoRules {
     }
 
     /// Stops the recording and finishes its file. Stopping again while it finishes waits for the same result.
-    @discardableResult func stop(reason: VideoStopReason = .stopped) -> Task<VideoStopResult, Never> {
-        if let stopping { return stopping }
+    @discardableResult
+    func stop(reason: VideoStopReason = .stopped) -> Task<VideoStopResult, Never> {
+        if let stopping {
+            return stopping
+        }
         guard let recorder = active else { return Task { .nothingRecorded } }
         let task = Task { @MainActor [weak self] () -> VideoStopResult in
             let result = await recorder.finish()
@@ -412,7 +501,9 @@ enum VideoRules {
                 if recorder.savedURL != nil || !FileManager.default.fileExists(atPath: recorder.partial.path) {
                     index.recording.removeAll { $0 == recorder.partial.path }
                 }
-                if let url = recorder.savedURL { index.videos.append(url.path) }
+                if let url = recorder.savedURL {
+                    index.videos.append(url.path)
+                }
             }
             Self.running -= 1
             self.active = nil
@@ -437,11 +528,22 @@ enum VideoRules {
         saved = urls.map { url in
             let title = url.deletingPathExtension().lastPathComponent
             guard FileManager.default.fileExists(atPath: url.path) else {
-                return Video(url: url, title: title, date: VideoRules.startDate(fromName: title) ?? .distantPast, size: 0, exists: false)
+                return Video(
+                    url: url,
+                    title: title,
+                    date: VideoRules.startDate(fromName: title) ?? .distantPast,
+                    size: 0,
+                    exists: false
+                )
             }
             let values = try? url.resourceValues(forKeys: keys)
-            return Video(url: url, title: title, date: values?.creationDate ?? VideoRules.startDate(fromName: title) ?? .distantPast,
-                         duration: durations[url] ?? nil, size: values?.fileSize ?? 0)
+            return Video(
+                url: url,
+                title: title,
+                date: values?.creationDate ?? VideoRules.startDate(fromName: title) ?? .distantPast,
+                duration: durations[url] ?? nil,
+                size: values?.fileSize ?? 0
+            )
         }.sorted { $0.date > $1.date }
     }
 
@@ -460,13 +562,19 @@ enum VideoRules {
         if FileManager.default.fileExists(atPath: video.url.path) {
             try FileManager.default.trashItem(at: video.url, resultingItemURL: nil)
         }
-        Self.changeIndex(indexURL) { $0.videos.removeAll { URL(fileURLWithPath: $0).standardizedFileURL == video.url.standardizedFileURL } }
+        Self
+            .changeIndex(indexURL) {
+                $0.videos.removeAll { URL(fileURLWithPath: $0).standardizedFileURL == video.url.standardizedFileURL }
+            }
         reload()
     }
 
     /// Takes the video off the list. Its file, if still there, stays where it is.
     func forget(_ video: Video) {
-        Self.changeIndex(indexURL) { $0.videos.removeAll { URL(fileURLWithPath: $0).standardizedFileURL == video.url.standardizedFileURL } }
+        Self
+            .changeIndex(indexURL) {
+                $0.videos.removeAll { URL(fileURLWithPath: $0).standardizedFileURL == video.url.standardizedFileURL }
+            }
         reload()
     }
 
@@ -479,7 +587,8 @@ enum VideoRules {
 
 /// Captures one window with ScreenCaptureKit and writes it as H.264 in an `.mp4` or `.mov`, never with sound. The file
 /// is written in fragments every two seconds, so a recording cut off by a crash still plays up to its last fragment.
-@MainActor final class WindowVideoRecorder: NSObject, ObservableObject {
+@MainActor
+final class WindowVideoRecorder: NSObject, ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var paused = false
     let started = Date()
@@ -524,7 +633,11 @@ enum VideoRules {
             throw VideoRecordings.StartError.noWindow
         }
         let filter = SCContentFilter(desktopIndependentWindow: target)
-        let size = VideoRules.pixels(points: filter.contentRect.size, scale: CGFloat(filter.pointPixelScale), quality: settings.quality)
+        let size = VideoRules.pixels(
+            points: filter.contentRect.size,
+            scale: CGFloat(filter.pointPixelScale),
+            quality: settings.quality
+        )
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
@@ -555,7 +668,9 @@ enum VideoRules {
         }
         self.stream = stream
         watch(window)
-        if window.attachedSheet != nil { sheetOpen = true }
+        if window.attachedSheet != nil {
+            sheetOpen = true
+        }
         updatePause()
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -571,21 +686,37 @@ enum VideoRules {
         let center = NotificationCenter.default
         func on(_ name: Notification.Name, _ action: @escaping (WindowVideoRecorder) -> Void) {
             observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { if let self { action(self) } }
+                MainActor.assumeIsolated {
+                    if let self {
+                        action(self)
+                    }
+                }
             })
         }
-        on(NSWindow.willBeginSheetNotification) { $0.sheetOpen = true; $0.updatePause() }
-        on(NSWindow.didEndSheetNotification) { $0.sheetOpen = $0.window?.attachedSheet != nil; $0.updatePause() }
-        on(NSWindow.willMiniaturizeNotification) { $0.minimizing = true; $0.updatePause() }
-        on(NSWindow.didMiniaturizeNotification) { $0.minimizing = false; $0.updatePause() }
-        on(NSWindow.didDeminiaturizeNotification) { $0.minimizing = false; $0.updatePause() }
+        on(NSWindow.willBeginSheetNotification) { $0.sheetOpen = true
+            $0.updatePause()
+        }
+        on(NSWindow.didEndSheetNotification) { $0.sheetOpen = $0.window?.attachedSheet != nil
+            $0.updatePause()
+        }
+        on(NSWindow.willMiniaturizeNotification) { $0.minimizing = true
+            $0.updatePause()
+        }
+        on(NSWindow.didMiniaturizeNotification) { $0.minimizing = false
+            $0.updatePause()
+        }
+        on(NSWindow.didDeminiaturizeNotification) { $0.minimizing = false
+            $0.updatePause()
+        }
         on(NSWindow.willCloseNotification) { $0.ended?(.windowClosed) }
     }
 
     private func updatePause() {
         guard !finishing else { return }
         // A sheet that opened without the notification, such as one already open when a nested one closes.
-        if window?.attachedSheet != nil { sheetOpen = true }
+        if window?.attachedSheet != nil {
+            sheetOpen = true
+        }
         let pause = sheetOpen || minimizing || window?.isMiniaturized == true
         guard pause != paused else { return }
         paused = pause
@@ -597,9 +728,13 @@ enum VideoRules {
         updatePause()
         elapsed = capture.recorded(until: Self.now)
         let size = (try? FileManager.default.attributesOfItem(atPath: partial.path)[.size] as? Int64) ?? 0
-        let free = (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
-        if let reason = VideoRules.stopReason(fileSize: size, freeSpace: free) { ended?(reason) }
-        else if capture.hasFailed { ended?(.writeFailed) }
+        let free = (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage
+        if let reason = VideoRules.stopReason(fileSize: size, freeSpace: free) {
+            ended?(reason)
+        } else if capture.hasFailed {
+            ended?(.writeFailed)
+        }
     }
 
     /// Stops capturing and finishes the file under its own name.
@@ -610,13 +745,16 @@ enum VideoRules {
         timer = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        if let stream { try? await stream.stopCapture() }
+        if let stream {
+            try? await stream.stopCapture()
+        }
         stream = nil
         let outcome = await capture.close(at: Self.now)
         switch outcome {
         case .empty:
             return .nothingRecorded
-        case .written, .failed:
+        case .written,
+             .failed:
             let url = VideoRules.freeURL(base, format: settings.format, in: folder)
             do {
                 try FileManager.default.moveItem(at: partial, to: url)
@@ -624,12 +762,16 @@ enum VideoRules {
                 return .failed("Couldn’t finish the video. The part recorded so far gets its name the next time Gloamux opens.")
             }
             savedURL = url
-            if case .failed = outcome { return .failed("Couldn’t finish the video. The part recorded so far was saved as \(url.lastPathComponent).") }
+            if case .failed = outcome {
+                return .failed("Couldn’t finish the video. The part recorded so far was saved as \(url.lastPathComponent).")
+            }
             return .saved(url)
         }
     }
 
-    static var now: Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
+    static var now: Double {
+        CMClockGetTime(CMClockGetHostTimeClock()).seconds
+    }
 }
 
 extension WindowVideoRecorder: SCStreamDelegate {
@@ -677,8 +819,12 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ],
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: VideoRules.bitRate(width: width, height: height, quality: settings.quality,
-                                                             framesPerSecond: settings.framesPerSecond),
+                AVVideoAverageBitRateKey: VideoRules.bitRate(
+                    width: width,
+                    height: height,
+                    quality: settings.quality,
+                    framesPerSecond: settings.framesPerSecond
+                ),
                 AVVideoExpectedSourceFrameRateKey: Int(settings.framesPerSecond),
                 AVVideoMaxKeyFrameIntervalKey: Int(settings.framesPerSecond) * 2,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
@@ -699,7 +845,11 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
         // Only this account can read the video: it shows whatever the window showed.
         chmod(url.path, 0o600)
         let frameLength = 1.0 / Double(settings.framesPerSecond)
-        queue.sync { self.writer = writer; self.input = input; self.adaptor = adaptor; self.frameLength = frameLength }
+        queue.sync { self.writer = writer
+            self.input = input
+            self.adaptor = adaptor
+            self.frameLength = frameLength
+        }
         let repeater = DispatchSource.makeTimerSource(queue: queue)
         repeater.schedule(deadline: .now() + Self.repeatAfter, repeating: Self.repeatAfter / 2)
         repeater.setEventHandler { [weak self] in self?.repeatStillFrame() }
@@ -708,19 +858,30 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
     }
 
     func setPaused(_ paused: Bool, at time: Double) {
-        lock.lock(); defer { lock.unlock() }
-        if paused { timeline.pause(at: time) } else { timeline.resume(at: time) }
+        lock.lock()
+        defer { lock.unlock() }
+        if paused {
+            timeline.pause(at: time)
+        } else {
+            timeline.resume(at: time)
+        }
     }
 
     func recorded(until time: Double) -> Double {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         return timeline.recorded(until: time)
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, !closed, sampleBuffer.isValid, let pixels = sampleBuffer.imageBuffer,
-              let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
-              let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete else { return }
+        guard
+            type == .screen, !closed, sampleBuffer.isValid, let pixels = sampleBuffer.imageBuffer,
+            let attachments = CMSampleBufferGetSampleAttachmentsArray(
+                sampleBuffer,
+                createIfNecessary: false
+            ) as? [[SCStreamFrameInfo: Any]],
+            let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete
+        else { return }
         append(pixels, capturedAt: sampleBuffer.presentationTimeStamp.seconds)
     }
 
@@ -754,7 +915,8 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
             closed = true
             repeater?.cancel()
             lastPixels = nil
-            lock.lock(); defer { lock.unlock() }
+            lock.lock()
+            defer { lock.unlock() }
             let last = timeline.lastFrame ?? 0
             return (self.writer, self.input, self.frames, max(timeline.recorded(until: time), last + frameLength))
         }
@@ -771,7 +933,9 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
     }
 
     /// Whether the file can no longer be written, as when the disk is full.
-    var hasFailed: Bool { queue.sync { writer?.status == .failed } }
+    var hasFailed: Bool {
+        queue.sync { writer?.status == .failed }
+    }
 
     func cancel() {
         queue.sync {
@@ -779,7 +943,9 @@ final class CaptureWriter: NSObject, SCStreamOutput, @unchecked Sendable {
             repeater?.cancel()
             lastPixels = nil
             writer?.cancelWriting()
-            if let url = writer?.outputURL { try? FileManager.default.removeItem(at: url) }
+            if let url = writer?.outputURL {
+                try? FileManager.default.removeItem(at: url)
+            }
         }
     }
 }

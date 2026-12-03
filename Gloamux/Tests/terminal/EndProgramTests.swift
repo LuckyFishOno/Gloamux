@@ -1,11 +1,13 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 /// What a tab does to its screen when a connection ends and when a new one starts.
 final class EndProgramTests: XCTestCase {
     private func screen(_ rows: Int, _ cols: Int) -> TerminalScreen {
         var options = TerminalOptions()
-        options.rows = rows; options.cols = cols; options.scrollbackSize = 100
+        options.rows = rows
+        options.cols = cols
+        options.scrollbackSize = 100
         return TerminalScreen(options: options)
     }
 

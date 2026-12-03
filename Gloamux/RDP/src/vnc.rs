@@ -22,10 +22,14 @@ pub fn run(
     input: Receiver<Input>,
     output: &mut impl Write,
 ) -> Result<()> {
-    sign_in(&mut server, username, password)
-        .context("VNC sign-in failed. Check the user name, password, and server security settings.")?;
+    sign_in(&mut server, username, password).context(
+        "VNC sign-in failed. Check the user name, password, and server security settings.",
+    )?;
     let (width, height) = start(&mut server)?;
-    let mut image = Image::new(usize::from(width), checked_pixels(width, height)? / usize::from(width));
+    let mut image = Image::new(
+        usize::from(width),
+        checked_pixels(width, height)? / usize::from(width),
+    );
     let mut zrle = Zrle::default();
     server.set_read_timeout(None)?;
     let writer = Arc::new(Mutex::new(server.try_clone()?));
@@ -85,7 +89,10 @@ fn sign_in(server: &mut (impl Read + Write), username: &str, password: &str) -> 
     } else {
         let mut count = [0; 1];
         server.read_exact(&mut count)?;
-        ensure!(count[0] != 0, "The VNC server refused to negotiate security.");
+        ensure!(
+            count[0] != 0,
+            "The VNC server refused to negotiate security."
+        );
         let mut methods = vec![0; usize::from(count[0])];
         server.read_exact(&mut methods)?;
         let requested = choose_security(&methods, username, password)?;
@@ -127,18 +134,22 @@ fn start(server: &mut (impl Read + Write)) -> Result<(u16, u16)> {
     checked_pixels(width, height)?;
     let name_size = u32::from_be_bytes([initial[20], initial[21], initial[22], initial[23]]);
     ensure!(name_size <= 65536, FAILED);
-    server.read_exact(&mut vec![0; name_size as usize]).context(FAILED)?;
+    server
+        .read_exact(&mut vec![0; name_size as usize])
+        .context(FAILED)?;
     // 32 bits a pixel, true colour, little-endian, R, G, B at shifts 0, 8, 16: RGBX bytes, and ZRLE's compact pixels
     // are the first three.
-    server.write_all(&[
-        0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0,
-    ])
-    .context(FAILED)?;
+    server
+        .write_all(&[
+            0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0,
+        ])
+        .context(FAILED)?;
     // ZRLE, CopyRect, Raw, and desktop resizing, in order of preference.
-    server.write_all(&[
-        2, 0, 0, 4, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 0, 255, 255, 255, 33,
-    ])
-    .context(FAILED)?;
+    server
+        .write_all(&[
+            2, 0, 0, 4, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 0, 255, 255, 255, 33,
+        ])
+        .context(FAILED)?;
     Ok((width, height))
 }
 
@@ -149,7 +160,10 @@ fn negotiate_version(version: &[u8; 12]) -> Result<u32> {
         "Unsupported VNC version."
     );
     let number = |digits: &[u8]| -> Result<u32> {
-        ensure!(digits.iter().all(u8::is_ascii_digit), "Unsupported VNC version.");
+        ensure!(
+            digits.iter().all(u8::is_ascii_digit),
+            "Unsupported VNC version."
+        );
         Ok(std::str::from_utf8(digits)?.parse()?)
     };
     let (major, minor) = (number(&version[4..7])?, number(&version[8..11])?);
@@ -183,7 +197,7 @@ fn vnc_response(password: &str, mut challenge: [u8; 16]) -> Result<[u8; 16]> {
         *place = byte.reverse_bits();
     }
     let cipher = Des::new_from_slice(&key).context("Cannot prepare VNC authentication.")?;
-    for chunk in challenge.chunks_exact_mut(8) {
+    for chunk in challenge.as_chunks_mut::<8>().0 {
         cipher.encrypt_block(Block::<Des>::from_mut_slice(chunk));
     }
     Ok(challenge)
@@ -203,7 +217,15 @@ fn apple_sign_in(server: &mut (impl Read + Write), username: &str, password: &st
     let mut filler = [0; 128];
     getrandom::fill(&mut private).map_err(|_| anyhow::anyhow!("Cannot prepare Mac sign-in."))?;
     getrandom::fill(&mut filler).map_err(|_| anyhow::anyhow!("Cannot prepare Mac sign-in."))?;
-    let (secret, public) = crate::ard::response(generator, &prime, &server_key, &private, username, password, filler)?;
+    let (secret, public) = crate::ard::response(
+        generator,
+        &prime,
+        &server_key,
+        &private,
+        username,
+        password,
+        filler,
+    )?;
     server.write_all(&secret)?;
     server.write_all(&public)?;
     Ok(())
@@ -355,7 +377,10 @@ mod clipboard_tests {
 
     #[test]
     fn clipboard_text_is_latin1_with_lf_line_ends() {
-        assert_eq!(latin1_bytes("café\r\nnext"), Some(b"caf\xe9\nnext".to_vec()));
+        assert_eq!(
+            latin1_bytes("café\r\nnext"),
+            Some(b"caf\xe9\nnext".to_vec())
+        );
         assert_eq!(latin1_bytes("café 中文"), None);
         assert_eq!(latin1_text(b"caf\xe9\n"), "café\n");
     }
@@ -370,7 +395,8 @@ mod tests {
         // Checked against OpenSSL DES-ECB with the bit-reversed key of "password".
         let response = vnc_response("password", *b"0123456789abcdef").unwrap();
         let expected = [
-            0x56, 0x45, 0xab, 0xeb, 0x5f, 0x1e, 0x64, 0x75, 0xe8, 0xfe, 0xb1, 0x1b, 0xeb, 0x66, 0xea, 0x19,
+            0x56, 0x45, 0xab, 0xeb, 0x5f, 0x1e, 0x64, 0x75, 0xe8, 0xfe, 0xb1, 0x1b, 0xeb, 0x66,
+            0xea, 0x19,
         ];
         assert_eq!(response, expected);
     }
@@ -412,7 +438,9 @@ mod tests {
 
         let outside = [0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0];
         assert!(read_update(&mut outside.as_slice(), &mut image, &mut zrle).is_err());
-        let huge = [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 16, 255, 255, 255, 255];
+        let huge = [
+            0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 16, 255, 255, 255, 255,
+        ];
         assert!(read_update(&mut huge.as_slice(), &mut image, &mut zrle).is_err());
     }
 
@@ -445,7 +473,10 @@ mod tests {
         incoming.extend([0; 16]); // Pixel format.
         incoming.extend(3u32.to_be_bytes());
         incoming.extend(b"Mac");
-        Replay { incoming: std::io::Cursor::new(incoming), written: Vec::new() }
+        Replay {
+            incoming: std::io::Cursor::new(incoming),
+            written: Vec::new(),
+        }
     }
 
     #[test]
@@ -463,6 +494,9 @@ mod tests {
         assert_eq!(error.to_string(), "Unsupported remote desktop size.");
         let mut cut = server_init(2560, 1664);
         cut.incoming.get_mut().truncate(10);
-        assert_eq!(start(&mut cut).unwrap_err().to_string(), "The VNC server did not start the session.");
+        assert_eq!(
+            start(&mut cut).unwrap_err().to_string(),
+            "The VNC server did not start the session."
+        );
     }
 }

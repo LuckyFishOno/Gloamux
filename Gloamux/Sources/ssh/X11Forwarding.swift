@@ -32,21 +32,28 @@ public struct SSHX11Configuration: Sendable {
             throw SSHError.commandFailed("X11 display unavailable. Start XQuartz and try again.")
         }
         let tools = ["/opt/X11/bin/xauth", "/usr/X11/bin/xauth"]
-        guard let xauth = tools.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
-              let cookie = authorityCookie(display: display, lookup: {
-                  localCommand(xauth, ["-i", "list", $0])
-              }) else {
+        guard
+            let xauth = tools.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+            let cookie = authorityCookie(display: display, lookup: {
+                localCommand(xauth, ["-i", "list", $0])
+            })
+        else {
             throw authorizationUnavailable
         }
         return try Self(endpoint: endpoint, screen: screen, cookie: cookie)
     }
 
     static func parseDisplay(_ display: String) -> (Endpoint, UInt32)? {
-        guard !display.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
-              let separator = display.lastIndex(of: ":") else { return nil }
+        guard
+            !display.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
+            let separator = display.lastIndex(of: ":")
+        else { return nil }
         let host = String(display[..<separator])
         let fields = display[display.index(after: separator)...].split(separator: ".", omittingEmptySubsequences: false)
-        guard (1...2).contains(fields.count), let displayNumber = Int(fields[0]), (0...59535).contains(displayNumber) else { return nil }
+        guard
+            (1...2).contains(fields.count), let displayNumber = Int(fields[0]),
+            (0...59535).contains(displayNumber)
+        else { return nil }
         let screen: UInt32
         if fields.count == 2 {
             guard let number = UInt32(fields[1]) else { return nil }
@@ -54,11 +61,17 @@ public struct SSHX11Configuration: Sendable {
         } else {
             screen = 0
         }
-        if host.hasPrefix("/") { return (.socket(host + ":\(displayNumber)"), screen) }
-        if ["", "unix", "unix/"].contains(host) { return (.socket("/tmp/.X11-unix/X\(displayNumber)"), screen) }
+        if host.hasPrefix("/") {
+            return (.socket(host + ":\(displayNumber)"), screen)
+        }
+        if ["", "unix", "unix/"].contains(host) {
+            return (.socket("/tmp/.X11-unix/X\(displayNumber)"), screen)
+        }
         switch host {
-        case "localhost", "127.0.0.1": return (.tcp("127.0.0.1", 6000 + displayNumber), screen)
-        case "[::1]", "::1": return (.tcp("::1", 6000 + displayNumber), screen)
+        case "localhost",
+             "127.0.0.1": return (.tcp("127.0.0.1", 6000 + displayNumber), screen)
+        case "[::1]",
+             "::1": return (.tcp("::1", 6000 + displayNumber), screen)
         default: return nil
         }
     }
@@ -66,11 +79,15 @@ public struct SSHX11Configuration: Sendable {
     /// XQuartz registers its cookie under the local display number even when launchd
     /// supplies a socket path as DISPLAY. Keep that socket as the connection endpoint.
     static func authorityCookie(display: String, lookup: (String) -> String?) -> [UInt8]? {
-        if let listing = lookup(display), let cookie = parseAuthority(listing) { return cookie }
-        guard display.hasPrefix("/"), parseDisplay(display) != nil,
-              let suffix = display.split(separator: ":").last,
-              let number = suffix.split(separator: ".").first,
-              let listing = lookup(":\(number)") else { return nil }
+        if let listing = lookup(display), let cookie = parseAuthority(listing) {
+            return cookie
+        }
+        guard
+            display.hasPrefix("/"), parseDisplay(display) != nil,
+            let suffix = display.split(separator: ":").last,
+            let number = suffix.split(separator: ".").first,
+            let listing = lookup(":\(number)")
+        else { return nil }
         return parseAuthority(listing)
     }
 
@@ -83,7 +100,9 @@ public struct SSHX11Configuration: Sendable {
             let bytes = stride(from: 0, to: value.count, by: 2).compactMap {
                 UInt8(String(decoding: value[$0..<$0 + 2], as: UTF8.self), radix: 16)
             }
-            if bytes.count == 16 { return bytes }
+            if bytes.count == 16 {
+                return bytes
+            }
         }
         return nil
     }
@@ -129,8 +148,13 @@ final class X11ForwardState: @unchecked Sendable {
         self.endpoint = endpoint
         self.cookie = cookie
         self.substitute = substitute
-        request = .init(wantReply: true, singleConnection: false, authenticationProtocol: SSHX11Configuration.protocolName,
-                        authenticationCookie: substitute.map { String(format: "%02x", $0) }.joined(), screenNumber: screen)
+        request = .init(
+            wantReply: true,
+            singleConnection: false,
+            authenticationProtocol: SSHX11Configuration.protocolName,
+            authenticationCookie: substitute.map { String(format: "%02x", $0) }.joined(),
+            screenNumber: screen
+        )
     }
 
     func accept(_ child: Channel) -> EventLoopFuture<Void> {
@@ -187,9 +211,11 @@ enum X11Setup {
         }
         let protocolBytes = Array(SSHX11Configuration.protocolName.utf8)
         let dataStart = start + 12 + (protocolBytes.count + 3) / 4 * 4
-        guard buffer.getInteger(at: start + 2, endianness: order, as: UInt16.self) == 11,
-              buffer.getInteger(at: start + 6, endianness: order, as: UInt16.self) == UInt16(protocolBytes.count),
-              buffer.getInteger(at: start + 8, endianness: order, as: UInt16.self) == UInt16(substitute.count) else { throw invalid }
+        guard
+            buffer.getInteger(at: start + 2, endianness: order, as: UInt16.self) == 11,
+            buffer.getInteger(at: start + 6, endianness: order, as: UInt16.self) == UInt16(protocolBytes.count),
+            buffer.getInteger(at: start + 8, endianness: order, as: UInt16.self) == UInt16(substitute.count)
+        else { throw invalid }
         guard let actual = buffer.getBytes(at: dataStart, length: substitute.count) else { return false }
         let mismatch = zip(actual, substitute).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) }
         guard buffer.getBytes(at: start + 12, length: protocolBytes.count) == protocolBytes, mismatch == 0 else { throw invalid }
@@ -197,7 +223,9 @@ enum X11Setup {
         return true
     }
 
-    private static var invalid: SSHError { .connectFailed("X11 authorization was rejected.") }
+    private static var invalid: SSHError {
+        .connectFailed("X11 authorization was rejected.")
+    }
 }
 
 /// Only an authorized setup opens the local display. While it connects, bound the incoming buffer.
@@ -221,11 +249,15 @@ final class X11SetupHandler: ChannelInboundHandler, RemovableChannelHandler, @un
         deadline = context.eventLoop.scheduleTask(in: .seconds(10)) { context.close(promise: nil) }
     }
 
-    func handlerRemoved(context: ChannelHandlerContext) { deadline?.cancel() }
+    func handlerRemoved(context: ChannelHandlerContext) {
+        deadline?.cancel()
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         var bytes = unwrapInboundIn(data)
-        guard pending.readableBytes + bytes.readableBytes <= 256 * 1024 else { context.close(promise: nil); return }
+        guard pending.readableBytes + bytes.readableBytes <= 256 * 1024 else { context.close(promise: nil)
+            return
+        }
         pending.writeBuffer(&bytes)
         guard !connecting else { return }
         do {
@@ -236,7 +268,9 @@ final class X11SetupHandler: ChannelInboundHandler, RemovableChannelHandler, @un
         }
         connecting = true
         connect().whenComplete { result in
-            guard case .success = result, context.channel.isActive else { context.close(promise: nil); return }
+            guard case .success = result, context.channel.isActive else { context.close(promise: nil)
+                return
+            }
             context.fireChannelRead(self.wrapInboundOut(self.pending))
             context.fireChannelReadComplete()
             self.pending.clear()

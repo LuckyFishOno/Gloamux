@@ -38,18 +38,30 @@ extension SSHSession {
     /// Asks the server to listen on `bindHost:remotePort` and relays each connection to `targetHost:targetPort`,
     /// which Gloamux connects to from this Mac. `bindHost` follows OpenSSH: "localhost" keeps the port on the server's
     /// loopback, and other addresses need `GatewayPorts` on the server.
-    public func startRemoteForward(bindHost: String = "localhost", remotePort: Int,
-                                   targetHost: String, targetPort: Int) async throws -> SSHRemoteForward {
+    public func startRemoteForward(
+        bindHost: String = "localhost",
+        remotePort: Int,
+        targetHost: String,
+        targetPort: Int
+    ) async throws -> SSHRemoteForward {
         guard !closed, channel.isActive else { throw SSHError.notConnected }
-        guard (0...65535).contains(remotePort), !bindHost.isEmpty, bindHost.utf8.count <= 255,
-              validTCPDestination(targetHost, targetPort) else {
+        guard
+            (0...65535).contains(remotePort), !bindHost.isEmpty, bindHost.utf8.count <= 255,
+            validTCPDestination(targetHost, targetPort)
+        else {
             throw SSHError.invalidSettings("Enter a forwarding host and valid TCP ports.")
         }
         let parent = channel
         let router = inbound
         return try await parent.eventLoop.flatSubmit {
             parent.pipeline.handler(type: NIOSSHHandler.self).flatMap { ssh in
-                let state = RemoteForwardState(parent: parent, router: router, bindHost: bindHost, host: targetHost, port: targetPort)
+                let state = RemoteForwardState(
+                    parent: parent,
+                    router: router,
+                    bindHost: bindHost,
+                    host: targetHost,
+                    port: targetPort
+                )
                 return state.start(using: ssh, requestedPort: remotePort).map { port in
                     SSHRemoteForward(port: port, bindHost: bindHost, state: state)
                 }
@@ -115,7 +127,9 @@ final class RemoteForwardState: @unchecked Sendable {
     private var peers: [ObjectIdentifier: Channel] = [:]
     private var stopped = false
     private var startExpired = false
-    var connectionCount: Int { peers.count }
+    var connectionCount: Int {
+        peers.count
+    }
 
     init(parent: Channel, router: InboundChannelRouter, bindHost: String, host: String, port: Int) {
         self.parent = parent
@@ -139,7 +153,11 @@ final class RemoteForwardState: @unchecked Sendable {
             deadline.cancel()
             guard case .success(let reply) = result else {
                 self.closed.succeed(())
-                started.fail(SSHError.connectFailed("The server refused to listen. The port may be in use, or the server may not allow remote forwarding."))
+                started
+                    .fail(SSHError
+                        .connectFailed(
+                            "The server refused to listen. The port may be in use, or the server may not allow remote forwarding."
+                        ))
                 return
             }
             let port = reply?.boundPort ?? requestedPort
@@ -190,7 +208,9 @@ final class RemoteForwardState: @unchecked Sendable {
         let loop = parent.eventLoop
         guard !stopped else { return closed.futureResult }
         stopped = true
-        if router?.remoteForwards[boundPort] === self { router?.remoteForwards[boundPort] = nil }
+        if router?.remoteForwards[boundPort] === self {
+            router?.remoteForwards[boundPort] = nil
+        }
         let channels = Array(peers.values)
         peers.removeAll()
         var work = channels.map { channel in channel.close().flatMapError { _ in channel.closeFuture } }
@@ -199,7 +219,9 @@ final class RemoteForwardState: @unchecked Sendable {
             let deadline = loop.scheduleTask(in: .seconds(3)) { cancelled.succeed(nil) }
             cancelled.futureResult.whenComplete { _ in deadline.cancel() }
             parent.pipeline.handler(type: NIOSSHHandler.self).whenComplete { result in
-                guard case .success(let ssh) = result else { cancelled.succeed(nil); return }
+                guard case .success(let ssh) = result else { cancelled.succeed(nil)
+                    return
+                }
                 ssh.sendTCPForwardingRequest(.cancel(host: self.bindHost, port: self.boundPort), promise: cancelled)
             }
             work.append(cancelled.futureResult.map { _ in }.recover { _ in })
@@ -224,14 +246,22 @@ final class SOCKSServerHandshake: ChannelInboundHandler, RemovableChannelHandler
     private var stage = Stage.greeting
     private var version: UInt8 = 0
 
-    init(open: @escaping (String, Int, [UInt8]) -> EventLoopFuture<Void>) { self.open = open }
+    init(open: @escaping (String, Int, [UInt8]) -> EventLoopFuture<Void>) {
+        self.open = open
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        guard stage != .done else { context.fireChannelRead(data); return }
+        guard stage != .done else { context.fireChannelRead(data)
+            return
+        }
         var bytes = unwrapInboundIn(data)
         buffer += bytes.readBytes(length: bytes.readableBytes) ?? []
-        guard buffer.count <= 2048 else { context.close(promise: nil); return }
-        if stage != .connecting { process(context) }
+        guard buffer.count <= 2048 else { context.close(promise: nil)
+            return
+        }
+        if stage != .connecting {
+            process(context)
+        }
     }
 
     private func process(_ context: ChannelHandlerContext) {
@@ -258,7 +288,11 @@ final class SOCKSServerHandshake: ChannelInboundHandler, RemovableChannelHandler
             }
         }
         guard stage == .request else { return }
-        if version == 5 { requestV5(context) } else { requestV4(context) }
+        if version == 5 {
+            requestV5(context)
+        } else {
+            requestV4(context)
+        }
     }
 
     private func requestV5(_ context: ChannelHandlerContext) {
@@ -268,7 +302,8 @@ final class SOCKSServerHandshake: ChannelInboundHandler, RemovableChannelHandler
         case 1: length = 4
         case 3: length = 1 + Int(buffer[4])
         case 4: length = 16
-        default: reject(context, [5, 8, 0, 1, 0, 0, 0, 0, 0, 0]); return
+        default: reject(context, [5, 8, 0, 1, 0, 0, 0, 0, 0, 0])
+            return
         }
         guard buffer.count >= 4 + length + 2 else { return }
         let address = Array(buffer[4..<(4 + length)])
@@ -276,7 +311,9 @@ final class SOCKSServerHandshake: ChannelInboundHandler, RemovableChannelHandler
         let command = buffer[1]
         let kind = buffer[3]
         buffer.removeFirst(4 + length + 2)
-        guard command == 1 else { reject(context, [5, 7, 0, 1, 0, 0, 0, 0, 0, 0]); return }
+        guard command == 1 else { reject(context, [5, 7, 0, 1, 0, 0, 0, 0, 0, 0])
+            return
+        }
         let host: String
         switch kind {
         case 1: host = address.map(String.init).joined(separator: ".")
@@ -298,7 +335,9 @@ final class SOCKSServerHandshake: ChannelInboundHandler, RemovableChannelHandler
         let command = buffer[1]
         let port = Int(buffer[2]) << 8 | Int(buffer[3])
         buffer.removeFirst(end)
-        guard command == 1 else { reject(context, [0, 91, 0, 0, 0, 0, 0, 0]); return }
+        guard command == 1 else { reject(context, [0, 91, 0, 0, 0, 0, 0, 0])
+            return
+        }
         connect(context, host: host, port: port, success: [0, 90, 0, 0, 0, 0, 0, 0], failure: [0, 91, 0, 0, 0, 0, 0, 0])
     }
 

@@ -16,7 +16,10 @@ extension WorkspaceModel {
                 guard let tab, !Task.isCancelled, tab.epoch == epoch, tab.connected else { return }
                 guard interval > 0 else { continue }
                 // Output arrived since the last check: the connection is clearly working.
-                if tab.screenRevision != lastRevision { lastRevision = tab.screenRevision; continue }
+                if tab.screenRevision != lastRevision {
+                    lastRevision = tab.screenRevision
+                    continue
+                }
                 _ = await session.checkAlive(timeoutSeconds: 15)
             }
         }
@@ -24,11 +27,17 @@ extension WorkspaceModel {
 
     /// After a lost connection, a saved session connects again by itself: after 2, 5, 10, 30, then 60 seconds.
     func scheduleReconnect(_ tab: SessionTab) {
-        guard TerminalPreferences.reconnects, !tab.isLocal, tab.transportLost, tab.savedSessionID != nil,
-              tabs.contains(where: { $0.id == tab.id }) || sessionWindows[tab.id] != nil else { return }
-        if let id = tab.savedSessionID, sessionTree.node(id)?.connection?.asksEachConnection == true { return }
+        guard
+            TerminalPreferences.reconnects, !tab.isLocal, tab.transportLost, tab.savedSessionID != nil,
+            tabs.contains(where: { $0.id == tab.id }) || sessionWindows[tab.id] != nil
+        else { return }
+        if let id = tab.savedSessionID, sessionTree.node(id)?.connection?.asksEachConnection == true {
+            return
+        }
         // A session that asks every time would interrupt with its questions.
-        if tab.signIn != nil { return }
+        if tab.signIn != nil {
+            return
+        }
         let delays = Self.reconnectDelays
         guard tab.reconnectAttempts < delays.count else {
             tab.feed(T("Stopped reconnecting. Use Reconnect to try again.") + "\n")
@@ -45,7 +54,7 @@ extension WorkspaceModel {
             await self.connect(tab)
             // Disconnecting or closing the tab cancels this task; the attempt it ended is not a reason to try again.
             guard !Task.isCancelled else { return }
-            if !tab.connected,tab.hostKeyChange == nil, tab.hostKeyPrompt == nil, !tab.loginCancelled {
+            if !tab.connected, tab.hostKeyChange == nil, tab.hostKeyPrompt == nil, !tab.loginCancelled {
                 tab.transportLost = true
                 self.scheduleReconnect(tab)
             }
@@ -65,11 +74,14 @@ extension WorkspaceModel {
     }
 
     /// Workspace tabs and sessions in their own windows.
-    var allTabs: [SessionTab] { tabs + sessionWindows.values.map(\.tab).filter { tab in !tabs.contains { $0.id == tab.id } } }
+    var allTabs: [SessionTab] {
+        tabs + sessionWindows.values.map(\.tab).filter { tab in !tabs.contains { $0.id == tab.id } }
+    }
 
     func observeWake() {
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkSessionsAfterWake() }
-        }
+        NSWorkspace.shared.notificationCenter
+            .addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkSessionsAfterWake() }
+            }
     }
 }

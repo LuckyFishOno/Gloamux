@@ -1,6 +1,6 @@
-import XCTest
 @testable import GloamuxNetwork
 @testable import Ssh
+import XCTest
 
 /// Signs in to the loopback OpenSSH server through HTTP CONNECT and SOCKS4/4a proxies.
 final class ProxyTests: XCTestCase {
@@ -12,12 +12,19 @@ final class ProxyTests: XCTestCase {
         server = try LocalSSHD()
         key = try server.addKey("proxy", type: "ed25519")
     }
-    override func tearDown() { server?.stop() }
+
+    override func tearDown() {
+        server?.stop()
+    }
 
     private func signIn(host: String, through proxy: ProxyConfiguration) async throws -> String {
         let credential = try SSHCredential.privateKeyFile(at: key, passphrase: "")
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: host, port: server.port, username: server.user),
-                                                   credential: credential, proxy: proxy, connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: host, port: server.port, username: server.user),
+            credential: credential,
+            proxy: proxy,
+            connectTimeoutSeconds: 15
+        )
         defer { Task { try? await session.close() } }
         return try await session.runCommand("echo via-proxy").trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -25,7 +32,10 @@ final class ProxyTests: XCTestCase {
     func testHTTPConnectProxy() async throws {
         let proxy = try TinyProxy(.http)
         defer { proxy.stop() }
-        let output = try await signIn(host: "127.0.0.1", through: ProxyConfiguration(kind: .http, host: "127.0.0.1", port: proxy.port))
+        let output = try await signIn(
+            host: "127.0.0.1",
+            through: ProxyConfiguration(kind: .http, host: "127.0.0.1", port: proxy.port)
+        )
         XCTAssertEqual(output, "via-proxy")
         XCTAssertEqual(proxy.seen, ["CONNECT 127.0.0.1:\(server.port) HTTP/1.1"])
     }
@@ -52,8 +62,10 @@ final class ProxyTests: XCTestCase {
     }
 
     func testRequestAndReplyFormats() throws {
-        XCTAssertEqual(String(decoding: ProxyHandshake.httpRequest(host: "::1", port: 22), as: UTF8.self),
-                       "CONNECT [::1]:22 HTTP/1.1\r\nHost: [::1]:22\r\nUser-Agent: Gloamux\r\n\r\n")
+        XCTAssertEqual(
+            String(decoding: ProxyHandshake.httpRequest(host: "::1", port: 22), as: UTF8.self),
+            "CONNECT [::1]:22 HTTP/1.1\r\nHost: [::1]:22\r\nUser-Agent: Gloamux\r\n\r\n"
+        )
         XCTAssertEqual(ProxyHandshake.socks4Request(host: "10.1.2.3", port: 2222), [4, 1, 8, 174, 10, 1, 2, 3, 0])
         XCTAssertEqual(ProxyHandshake.socks4Request(host: "db", port: 22), [4, 1, 0, 22, 0, 0, 0, 1, 0, 100, 98, 0])
         XCTAssertNil(try ProxyHandshake.httpReply(Array("HTTP/1.1 200 OK\r\n".utf8)))

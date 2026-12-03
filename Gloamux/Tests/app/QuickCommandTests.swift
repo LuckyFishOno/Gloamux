@@ -1,8 +1,9 @@
+@testable import App
 import Foundation
 import XCTest
-@testable import App
 
-@MainActor final class QuickCommandTests: XCTestCase {
+@MainActor
+final class QuickCommandTests: XCTestCase {
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-commands-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -23,7 +24,8 @@ import XCTest
         XCTAssertEqual(reopened.matching(" disk "), [edited])
         XCTAssertEqual(reopened.matching("df -h"), [edited])
         XCTAssertTrue(reopened.matching("memory").isEmpty)
-        let permissions = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("quick-commands.json").path)
+        let permissions = try FileManager.default
+            .attributesOfItem(atPath: root.appendingPathComponent("quick-commands.json").path)
         XCTAssertEqual(permissions[.posixPermissions] as? Int, 0o600)
         try reopened.remove(command.id)
         XCTAssertTrue(try WorkspaceModel(storage: root).quickCommands.entries.isEmpty)
@@ -35,7 +37,10 @@ import XCTest
         let store = try WorkspaceModel(storage: root).quickCommands
         let valid = QuickCommand(name: "Date", text: "date")
         try store.save(valid)
-        for text in ["", " ", "date\nwhoami", "date\r", "date\u{001b}[201~", "date\u{2028}", String(repeating: "a", count: 4097)] {
+        for text in ["", " ", "date\nwhoami", "date\r", "date\u{001b}[201~", "date\u{2028}", String(
+            repeating: "a",
+            count: 4097
+        )] {
             XCTAssertThrowsError(try store.save(QuickCommand(id: valid.id, name: valid.name, text: text)))
         }
         XCTAssertEqual(store.entries, [valid])
@@ -52,7 +57,9 @@ import XCTest
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
         let first = model.addLocalTab(), second = model.addLocalTab()
-        defer { first.localShell?.close(); second.localShell?.close() }
+        defer { first.localShell?.close()
+            second.localShell?.close()
+        }
         model.splitWorkspace(.sideBySide)
         model.selectTab(first.id)
 
@@ -84,7 +91,9 @@ import XCTest
 
     private func wait(for text: String, in tab: SessionTab) async throws {
         for _ in 0..<150 {
-            if tab.transcript.contains(text) { return }
+            if tab.transcript.contains(text) {
+                return
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTFail("Expected \(text) in terminal output:\n\(tab.transcript)")

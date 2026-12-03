@@ -6,7 +6,9 @@ import Terminal
 /// What the + buttons open: a terminal on this Mac (the default), the New connection form, or a saved session.
 /// Stored as "local", "form", or the saved session's ID.
 enum NewTabChoice: Hashable {
-    case local, form, saved(UUID)
+    case local
+    case form
+    case saved(UUID)
 
     init(_ raw: String?) {
         switch raw {
@@ -49,6 +51,7 @@ enum TerminalPreferences {
     static let newTabKey = "Gloamux.terminal.newTab"
     static let copyOnSelectKey = "Gloamux.terminal.copyOnSelect"
     static let middleClickPasteKey = "Gloamux.terminal.middleClickPaste"
+    static let commandCursorKey = "Gloamux.terminal.commandCursor"
     static let bellDockKey = "Gloamux.terminal.bellBouncesDock"
     static let ambiguousWideKey = "Gloamux.terminal.ambiguousWide"
     static let pasteTrimKey = "Gloamux.terminal.pasteTrims"
@@ -71,47 +74,132 @@ enum TerminalPreferences {
     static let defaultScrollback = 5000
     static let scrollbackChoices = [1000, 5000, 10_000, 50_000]
 
-    private static var defaults: UserDefaults { .standard }
-    static var fontName: String { defaults.string(forKey: fontKey) ?? "" }
+    private static var defaults: UserDefaults {
+        .standard
+    }
+
+    static var fontName: String {
+        defaults.string(forKey: fontKey) ?? ""
+    }
+
     static var fontSize: Double {
         let value = defaults.object(forKey: fontSizeKey) as? Double ?? defaultFontSize
         return min(max(value, fontSizes.lowerBound), fontSizes.upperBound)
     }
-    static var cursor: CursorShape { defaults.string(forKey: cursorKey).flatMap(CursorShape.init(rawValue:)) ?? .block }
-    static var cursorBlinks: Bool { defaults.bool(forKey: blinkKey) }
+
+    static var cursor: CursorShape {
+        defaults.string(forKey: cursorKey).flatMap(CursorShape.init(rawValue:)) ?? .block
+    }
+
+    static var cursorBlinks: Bool {
+        defaults.bool(forKey: blinkKey)
+    }
+
     /// What the + buttons open.
-    static var newTab: NewTabChoice { NewTabChoice(defaults.string(forKey: newTabKey)) }
-    static var opacity: Double { min(max(defaults.object(forKey: opacityKey) as? Double ?? 1, 0.3), 1) }
-    static var scrollback: Int { defaults.object(forKey: scrollbackKey) as? Int ?? defaultScrollback }
-    static var bell: BellStyle { defaults.string(forKey: bellKey).flatMap(BellStyle.init(rawValue:)) ?? .flash }
-    static var confirmsMultilinePaste: Bool { defaults.object(forKey: pasteKey) as? Bool ?? true }
-    static var allowsClipboardWrites: Bool { defaults.bool(forKey: clipboardKey) }
-    static var reportsMouse: Bool { defaults.object(forKey: mouseKey) as? Bool ?? true }
-    static var logsEverySession: Bool { defaults.bool(forKey: logKey) }
-    static var confirmsClose: Bool { defaults.object(forKey: confirmCloseKey) as? Bool ?? true }
-    static var rightClickPastes: Bool { defaults.bool(forKey: rightClickPasteKey) }
-    static var optionIsMeta: Bool { defaults.bool(forKey: optionMetaKey) }
+    static var newTab: NewTabChoice {
+        NewTabChoice(defaults.string(forKey: newTabKey))
+    }
+
+    static var opacity: Double {
+        min(max(defaults.object(forKey: opacityKey) as? Double ?? 1, 0.3), 1)
+    }
+
+    static var scrollback: Int {
+        defaults.object(forKey: scrollbackKey) as? Int ?? defaultScrollback
+    }
+
+    static var bell: BellStyle {
+        defaults.string(forKey: bellKey).flatMap(BellStyle.init(rawValue:)) ?? .flash
+    }
+
+    static var confirmsMultilinePaste: Bool {
+        defaults.object(forKey: pasteKey) as? Bool ?? true
+    }
+
+    static var allowsClipboardWrites: Bool {
+        defaults.bool(forKey: clipboardKey)
+    }
+
+    static var reportsMouse: Bool {
+        defaults.object(forKey: mouseKey) as? Bool ?? true
+    }
+
+    static var logsEverySession: Bool {
+        defaults.bool(forKey: logKey)
+    }
+
+    static var confirmsClose: Bool {
+        defaults.object(forKey: confirmCloseKey) as? Bool ?? true
+    }
+
+    static var rightClickPastes: Bool {
+        defaults.bool(forKey: rightClickPasteKey)
+    }
+
+    static var optionIsMeta: Bool {
+        defaults.bool(forKey: optionMetaKey)
+    }
+
     /// Selecting text with the mouse copies it, as iTerm2 does.
-    static var copiesOnSelect: Bool { defaults.bool(forKey: copyOnSelectKey) }
+    static var copiesOnSelect: Bool {
+        defaults.bool(forKey: copyOnSelectKey)
+    }
+
     /// The middle mouse button pastes, as in iTerm2 and Tabby.
-    static var middleClickPastes: Bool { defaults.object(forKey: middleClickPasteKey) as? Bool ?? true }
+    static var middleClickPastes: Bool {
+        defaults.object(forKey: middleClickPasteKey) as? Bool ?? true
+    }
+
+    /// A click in the command at the prompt moves the cursor there, and ↑ and ↓ move between the rows of a command that
+    /// spans several, as in Terminal.
+    static var movesCommandCursor: Bool {
+        defaults.object(forKey: commandCursorKey) as? Bool ?? true
+    }
+
     /// The bell bounces the Dock icon once while Gloamux is in the background.
-    static var bellBouncesDock: Bool { defaults.object(forKey: bellDockKey) as? Bool ?? true }
+    static var bellBouncesDock: Bool {
+        defaults.object(forKey: bellDockKey) as? Bool ?? true
+    }
+
     /// East Asian ambiguous-width characters, such as Greek, Cyrillic, box drawing, and ①, take two cells.
-    static var ambiguousIsWide: Bool { defaults.bool(forKey: ambiguousWideKey) }
+    static var ambiguousIsWide: Bool {
+        defaults.bool(forKey: ambiguousWideKey)
+    }
+
     /// Pasting leaves out spaces and line breaks around the text.
-    static var pasteTrims: Bool { defaults.bool(forKey: pasteTrimKey) }
+    static var pasteTrims: Bool {
+        defaults.bool(forKey: pasteTrimKey)
+    }
+
     /// Pasting turns line breaks into spaces, so the text arrives as one line.
-    static var pasteJoinsLines: Bool { defaults.bool(forKey: pasteJoinKey) }
+    static var pasteJoinsLines: Bool {
+        defaults.bool(forKey: pasteJoinKey)
+    }
+
     /// Line height and cell width as a multiple of the font's own, as iTerm2's vertical and horizontal spacing.
-    static var lineSpacing: Double { clamp(defaults.object(forKey: lineSpacingKey) as? Double ?? 1, spacings) }
-    static var characterSpacing: Double { clamp(defaults.object(forKey: characterSpacingKey) as? Double ?? 1, spacings) }
+    static var lineSpacing: Double {
+        clamp(defaults.object(forKey: lineSpacingKey) as? Double ?? 1, spacings)
+    }
+
+    static var characterSpacing: Double {
+        clamp(defaults.object(forKey: characterSpacingKey) as? Double ?? 1, spacings)
+    }
+
     /// Fonts such as Fira Code join characters like -> and != into one symbol. Off by default, as in iTerm2 and Tabby.
-    static var ligatures: Bool { defaults.bool(forKey: ligaturesKey) }
+    static var ligatures: Bool {
+        defaults.bool(forKey: ligaturesKey)
+    }
+
     /// Sixel and iTerm2 inline images; on unless turned off. Applies to terminals opened afterwards.
-    static var inlineImages: Bool { defaults.object(forKey: inlineImagesKey) as? Bool ?? true }
+    static var inlineImages: Bool {
+        defaults.object(forKey: inlineImagesKey) as? Bool ?? true
+    }
+
     /// ZMODEM transfers start when sz or rz runs on the server; on unless turned off.
-    static var zmodem: Bool { defaults.object(forKey: zmodemKey) as? Bool ?? true }
+    static var zmodem: Bool {
+        defaults.object(forKey: zmodemKey) as? Bool ?? true
+    }
+
     /// Where files from sz are saved: the chosen folder, or Downloads.
     static var zmodemFolder: URL {
         if let path = defaults.string(forKey: zmodemFolderKey)?.trimmingCharacters(in: .whitespaces), !path.isEmpty {
@@ -120,19 +208,41 @@ enum TerminalPreferences {
         return FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
     }
+
     /// The lowest contrast ratio (WCAG, 1 to 7) between text and its background; 1 leaves colors as the theme sets them.
-    static var minimumContrast: Double { clamp(defaults.object(forKey: minimumContrastKey) as? Double ?? 1, contrasts) }
-    static func clamp(_ value: Double, _ range: ClosedRange<Double>) -> Double { min(max(value, range.lowerBound), range.upperBound) }
+    static var minimumContrast: Double {
+        clamp(defaults.object(forKey: minimumContrastKey) as? Double ?? 1, contrasts)
+    }
+
+    static func clamp(_ value: Double, _ range: ClosedRange<Double>) -> Double {
+        min(
+            max(value, range.lowerBound),
+            range.upperBound
+        )
+    }
+
     /// Characters a double-click selects as part of a word, besides letters and digits.
-    static var wordCharacters: String { defaults.string(forKey: wordCharactersKey) ?? defaultWordCharacters }
+    static var wordCharacters: String {
+        defaults.string(forKey: wordCharactersKey) ?? defaultWordCharacters
+    }
+
     /// Seconds without output before a session is checked; 0 turns the check off.
-    static var keepAliveInterval: Int { defaults.object(forKey: keepAliveKey) as? Int ?? 30 }
+    static var keepAliveInterval: Int {
+        defaults.object(forKey: keepAliveKey) as? Int ?? 30
+    }
+
     /// TERM for SSH sessions.
     static var terminalType: String {
         defaults.string(forKey: terminalTypeKey).flatMap { terminalTypes.contains($0) ? $0 : nil } ?? "xterm-256color"
     }
-    static var reconnects: Bool { defaults.object(forKey: reconnectKey) as? Bool ?? true }
-    static var logFormat: TerminalLogFormat { defaults.string(forKey: logFormatKey).flatMap(TerminalLogFormat.init(rawValue:)) ?? .text }
+
+    static var reconnects: Bool {
+        defaults.object(forKey: reconnectKey) as? Bool ?? true
+    }
+
+    static var logFormat: TerminalLogFormat {
+        defaults.string(forKey: logFormatKey).flatMap(TerminalLogFormat.init(rawValue:)) ?? .text
+    }
 
     /// A screen for a new terminal, with the scrollback from Settings.
     static func newScreen() -> TerminalScreen {
@@ -155,8 +265,10 @@ enum TerminalPreferences {
         return manager.availableFontFamilies.filter { family in
             // The bundled fallback contains icons, not a complete text face.
             guard family != "Symbols Nerd Font Mono" else { return false }
-            guard let member = manager.availableMembers(ofFontFamily: family)?.first, let name = member.first as? String,
-                  let font = NSFont(name: name, size: 13) else { return false }
+            guard
+                let member = manager.availableMembers(ofFontFamily: family)?.first, let name = member.first as? String,
+                let font = NSFont(name: name, size: 13)
+            else { return false }
             return font.isFixedPitch && !family.hasPrefix(".")
         }.sorted()
     }
@@ -214,15 +326,23 @@ struct TerminalFonts: Equatable {
         return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
     }
 
-    static var current: TerminalFonts { make(name: TerminalPreferences.fontName, size: TerminalPreferences.fontSize) }
+    static var current: TerminalFonts {
+        make(name: TerminalPreferences.fontName, size: TerminalPreferences.fontSize)
+    }
 
-    static func make(name: String, size: Double, lineSpacing: Double = TerminalPreferences.lineSpacing,
-                     characterSpacing: Double = TerminalPreferences.characterSpacing,
-                     ligatures: Bool = TerminalPreferences.ligatures) -> TerminalFonts {
+    static func make(
+        name: String,
+        size: Double,
+        lineSpacing: Double = TerminalPreferences.lineSpacing,
+        characterSpacing: Double = TerminalPreferences.characterSpacing,
+        ligatures: Bool = TerminalPreferences.ligatures
+    ) -> TerminalFonts {
         let lineSpacing = TerminalPreferences.clamp(lineSpacing, TerminalPreferences.spacings)
         let characterSpacing = TerminalPreferences.clamp(characterSpacing, TerminalPreferences.spacings)
         let key = "\(name)|\(size)|\(lineSpacing)|\(characterSpacing)|\(ligatures)"
-        if let cached = cache[key] { return cached }
+        if let cached = cache[key] {
+            return cached
+        }
         let size = CGFloat(size)
         var regular = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
         var bold = NSFont.monospacedSystemFont(ofSize: size, weight: .bold)
@@ -233,9 +353,14 @@ struct TerminalFonts: Equatable {
         var italic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
         var boldItalic = NSFontManager.shared.convert(bold, toHaveTrait: .italicFontMask)
         let slants = !NSFontManager.shared.traits(of: italic).contains(.italicFontMask)
-        if slants { italic = regular; boldItalic = bold }
+        if slants {
+            italic = regular
+            boldItalic = bold
+        }
         // Converting to bold can discard the cascade, so add it after the text faces have been chosen.
-        func prepared(_ font: NSFont) -> NSFont { withSymbols(ligatures ? font : withoutLigatures(font)) }
+        func prepared(_ font: NSFont) -> NSFont {
+            withSymbols(ligatures ? font : withoutLigatures(font))
+        }
         regular = prepared(regular)
         bold = prepared(bold)
         italic = prepared(italic)
@@ -244,10 +369,22 @@ struct TerminalFonts: Equatable {
         let natural = NSLayoutManager().defaultLineHeight(for: regular)
         let lineHeight = lineSpacing == 1 ? natural : (natural * lineSpacing).rounded()
         let cellWidth = advance * characterSpacing
-        let fonts = TerminalFonts(regular: regular, bold: bold, italic: italic, boldItalic: boldItalic, slantsItalic: slants,
-                                  extraWidth: cellWidth - advance, baselineOffset: max(0, ((lineHeight - natural) / 2).rounded(.down)),
-                                  ligatures: ligatures,
-                                  cellWidth: cellWidth, lineHeight: lineHeight, key: key)
+        let fonts = TerminalFonts(
+            regular: regular,
+            bold: bold,
+            italic: italic,
+            boldItalic: boldItalic,
+            slantsItalic: slants,
+            extraWidth: cellWidth - advance,
+            baselineOffset: max(
+                0,
+                ((lineHeight - natural) / 2).rounded(.down)
+            ),
+            ligatures: ligatures,
+            cellWidth: cellWidth,
+            lineHeight: lineHeight,
+            key: key
+        )
         cache[key] = fonts
         return fonts
     }
@@ -268,20 +405,33 @@ struct EscapeStripper {
             case .text:
                 switch byte {
                 case 0x1B: state = .escape
-                case 0x0D, 0x07, 0x00, 0x7F: break
+                case 0x0D,
+                     0x07,
+                     0x00,
+                     0x7F: break
                 default: output.append(byte)
                 }
             case .escape:
                 switch byte {
                 case 0x5B: state = .csi
-                case 0x5D, 0x50, 0x5F, 0x5E, 0x58: state = .string
+                case 0x5D,
+                     0x50,
+                     0x5F,
+                     0x5E,
+                     0x58: state = .string
                 case 0x20...0x2F: break
                 default: state = .text
                 }
             case .csi:
-                if (0x40...0x7E).contains(byte) { state = .text }
+                if (0x40...0x7E).contains(byte) {
+                    state = .text
+                }
             case .string:
-                if byte == 0x07 { state = .text } else if byte == 0x1B { state = .stringEscape }
+                if byte == 0x07 {
+                    state = .text
+                } else if byte == 0x1B {
+                    state = .stringEscape
+                }
             case .stringEscape:
                 state = byte == 0x5C ? .text : .string
             }
@@ -309,7 +459,9 @@ final class TerminalLogger {
         self.url = url
         self.format = format
         let formatter = ISO8601DateFormatter()
-        if format == .text { write("# Gloamux log · \(title) · \(formatter.string(from: Date()))\n") }
+        if format == .text {
+            write("# Gloamux log · \(title) · \(formatter.string(from: Date()))\n")
+        }
     }
 
     /// Takes decoded UTF-8 output. Returns false once the log is full.
@@ -331,14 +483,17 @@ final class TerminalLogger {
         if !final {
             guard let newline = pending.lastIndex(of: "\n") else {
                 guard pending.utf8.count > Self.heldLimit else { return }
-                write(SecretRedaction.redact(pending)); pending = ""
+                write(SecretRedaction.redact(pending))
+                pending = ""
                 return
             }
             cut = pending.index(after: newline)
             // Hold an unfinished private key so the whole block is masked.
             let ready = pending[..<cut]
-            if let begin = ready.range(of: "PRIVATE KEY-----", options: .backwards),
-               ready[begin.upperBound...].range(of: "-----END") == nil, pending.utf8.count < Self.heldLimit {
+            if
+                let begin = ready.range(of: "PRIVATE KEY-----", options: .backwards),
+                ready[begin.upperBound...].range(of: "-----END") == nil, pending.utf8.count < Self.heldLimit
+            {
                 return
             }
         }
@@ -355,26 +510,44 @@ final class TerminalLogger {
 
 /// Session logs for every terminal that has one open: started from the Terminal menu, or for every session when
 /// that is turned on in Settings.
-@MainActor final class TerminalLogs: ObservableObject {
+@MainActor
+final class TerminalLogs: ObservableObject {
     let folder: URL
     @Published private(set) var active: [UUID: TerminalLogger] = [:]
 
-    init(folder: URL) { self.folder = folder }
+    init(folder: URL) {
+        self.folder = folder
+    }
 
-    func isLogging(_ tab: SessionTab) -> Bool { active[tab.id] != nil }
+    func isLogging(_ tab: SessionTab) -> Bool {
+        active[tab.id] != nil
+    }
 
-    @discardableResult func start(_ tab: SessionTab) -> URL? {
-        if let logger = active[tab.id] { return logger.url }
+    @discardableResult
+    func start(_ tab: SessionTab) -> URL? {
+        if let logger = active[tab.id] {
+            return logger.url
+        }
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"; formatter.locale = Locale(identifier: "en_US_POSIX")
+            try FileManager.default.createDirectory(
+                at: folder,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+            formatter.locale = Locale(identifier: "en_US_POSIX")
             let title = UIStrings.text(tab.title, language: UIStrings.language)
             let safe = String(title.map { "/:\\".contains($0) ? "_" : $0 }.prefix(60))
             let format = TerminalPreferences.logFormat
-            var url = folder.appendingPathComponent("\(formatter.string(from: Date())) \(safe).\(format == .text ? "log" : "ansi.log")")
+            var url = folder
+                .appendingPathComponent("\(formatter.string(from: Date())) \(safe).\(format == .text ? "log" : "ansi.log")")
             var number = 2
             while FileManager.default.fileExists(atPath: url.path) {
-                url = folder.appendingPathComponent("\(formatter.string(from: Date())) \(safe) \(number).\(format == .text ? "log" : "ansi.log")")
+                url = folder
+                    .appendingPathComponent(
+                        "\(formatter.string(from: Date())) \(safe) \(number).\(format == .text ? "log" : "ansi.log")"
+                    )
                 number += 1
             }
             active[tab.id] = try TerminalLogger(url: url, title: title, format: format)
@@ -385,7 +558,9 @@ final class TerminalLogger {
 
     func output(_ tab: SessionTab, bytes: [UInt8]) {
         guard let logger = active[tab.id] else { return }
-        if !logger.output(bytes) { stop(tab) }
+        if !logger.output(bytes) {
+            stop(tab)
+        }
     }
 
     func stop(_ tab: SessionTab) {
@@ -400,7 +575,11 @@ final class TerminalLogger {
     }
 
     func revealFolder() {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         NSWorkspace.shared.activateFileViewerSelecting([folder])
     }
 }

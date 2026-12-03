@@ -1,5 +1,5 @@
-import Foundation
 import Darwin
+import Foundation
 import GloamuxNetwork
 
 /// Reads an OpenSSH client configuration (`~/.ssh/config`) into saved sessions.
@@ -32,13 +32,21 @@ enum OpenSSHConfigImport {
         var aliases: [String] = []
         for block in blocks.dropFirst() {
             for pattern in block.patterns where !pattern.hasPrefix("!") {
-                if pattern.contains(where: { "*?".contains($0) }) { continue }
-                if !aliases.contains(pattern) { aliases.append(pattern) }
+                if pattern.contains(where: { "*?".contains($0) }) {
+                    continue
+                }
+                if !aliases.contains(pattern) {
+                    aliases.append(pattern)
+                }
             }
         }
-        let wildcards = blocks.dropFirst().flatMap(\.patterns).filter { !$0.hasPrefix("!") && $0.contains(where: { "*?".contains($0) }) }
+        let wildcards = blocks.dropFirst().flatMap(\.patterns)
+            .filter { !$0.hasPrefix("!") && $0.contains(where: { "*?".contains($0) }) }
         for pattern in Set(wildcards).sorted() where pattern != "*" {
-            skipped.append(.init(path: "Host \(pattern)", reason: "Wildcard patterns are applied as defaults and not imported as sessions."))
+            skipped.append(.init(
+                path: "Host \(pattern)",
+                reason: "Wildcard patterns are applied as defaults and not imported as sessions."
+            ))
         }
 
         var entries: [ProfileImport.Entry] = []
@@ -51,7 +59,9 @@ enum OpenSSHConfigImport {
                 let (entry, route) = try entry(alias, values: values, aliases: aliases, blocks: blocks, options: options)
                 entries.append(entry)
                 for hop in route where hops[hop.components] == nil { hops[hop.components] = hop }
-                if route.first?.components.count == 3 { folders.append([jumpFolder, alias]) }
+                if route.first?.components.count == 3 {
+                    folders.append([jumpFolder, alias])
+                }
             } catch {
                 skipped.append(.init(path: alias, reason: error.localizedDescription))
             }
@@ -59,14 +69,22 @@ enum OpenSSHConfigImport {
         let existing = Set(entries.map(\.components))
         let hopEntries = hops.values.filter { !existing.contains($0.components) }.sorted { $0.path < $1.path }
         entries = breakCycles(entries + hopEntries)
-        if !folders.isEmpty { folders.insert([jumpFolder], at: 0) }
+        if !folders.isEmpty {
+            folders.insert([jumpFolder], at: 0)
+        }
         return ProfileImport(name: "OpenSSH config", folders: folders, entries: entries, skipped: skipped)
     }
 
     // MARK: Reading
 
-    private static func read(_ file: URL, options: Options, depth: Int, blocks: inout [Block],
-                             skipped: inout [ProfileImport.Skipped], matchSkipped: inout Bool) throws {
+    private static func read(
+        _ file: URL,
+        options: Options,
+        depth: Int,
+        blocks: inout [Block],
+        skipped: inout [ProfileImport.Skipped],
+        matchSkipped: inout Bool
+    ) throws {
         guard depth < 16 else { throw WorkspaceError.invalid("The OpenSSH config includes too many nested files.") }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
@@ -92,8 +110,14 @@ enum OpenSSHConfigImport {
                 guard !inMatch else { continue }
                 for pattern in values {
                     for url in includes(pattern, options: options) {
-                        try read(url, options: options, depth: depth + 1, blocks: &blocks,
-                                 skipped: &skipped, matchSkipped: &matchSkipped)
+                        try read(
+                            url,
+                            options: options,
+                            depth: depth + 1,
+                            blocks: &blocks,
+                            skipped: &skipped,
+                            matchSkipped: &matchSkipped
+                        )
                     }
                 }
             default:
@@ -112,26 +136,43 @@ enum OpenSSHConfigImport {
         var equals = false
         for character in line {
             if quoted {
-                if character == "\"" { quoted = false } else { current.append(character) }
+                if character == "\"" {
+                    quoted = false
+                } else {
+                    current.append(character)
+                }
                 continue
             }
             switch character {
             case "\"":
-                quoted = true; started = true
+                quoted = true
+                started = true
             case "#" where !started && current.isEmpty:
                 return finish(tokens)
-            case " ", "\t":
-                if started || !current.isEmpty { tokens.append(current); current = ""; started = false }
+            case " ",
+                 "\t":
+                if started || !current.isEmpty {
+                    tokens.append(current)
+                    current = ""
+                    started = false
+                }
             case "=" where tokens.isEmpty:
-                if started || !current.isEmpty { tokens.append(current); current = ""; started = false }
+                if started || !current.isEmpty {
+                    tokens.append(current)
+                    current = ""
+                    started = false
+                }
                 equals = true
             case "=" where tokens.count == 1 && !equals && !started:
                 equals = true
             default:
-                current.append(character); started = true
+                current.append(character)
+                started = true
             }
         }
-        if started || !current.isEmpty { tokens.append(current) }
+        if started || !current.isEmpty {
+            tokens.append(current)
+        }
         return finish(tokens)
 
         func finish(_ tokens: [String]) -> (String, [String])? {
@@ -142,7 +183,9 @@ enum OpenSSHConfigImport {
 
     private static func includes(_ pattern: String, options: Options) -> [URL] {
         var path = expandHome(pattern, options: options)
-        if !path.hasPrefix("/") { path = options.home.appendingPathComponent(".ssh").appendingPathComponent(path).path }
+        if !path.hasPrefix("/") {
+            path = options.home.appendingPathComponent(".ssh").appendingPathComponent(path).path
+        }
         var result = glob_t()
         defer { globfree(&result) }
         guard glob(path, 0, nil, &result) == 0 else { return [] }
@@ -170,14 +213,21 @@ enum OpenSSHConfigImport {
             let negated = pattern.hasPrefix("!")
             let body = negated ? String(pattern.dropFirst()) : pattern
             guard fnmatch(body.lowercased(), alias.lowercased(), 0) == 0 else { continue }
-            if negated { return false }
+            if negated {
+                return false
+            }
             matched = true
         }
         return matched
     }
 
-    private static func entry(_ alias: String, values: [String: [String]], aliases: [String], blocks: [Block],
-                              options: Options) throws -> (ProfileImport.Entry, [ProfileImport.Entry]) {
+    private static func entry(
+        _ alias: String,
+        values: [String: [String]],
+        aliases: [String],
+        blocks: [Block],
+        options: Options
+    ) throws -> (ProfileImport.Entry, [ProfileImport.Entry]) {
         var notes: [String] = []
         let user = values["user"]?.first.map { tokens($0, alias: alias, host: alias, user: options.localUser, options: options) }
             ?? options.localUser
@@ -190,29 +240,43 @@ enum OpenSSHConfigImport {
         var identity: String?
         if let raw = values["identityfile"]?.first, raw.lowercased() != "none" {
             var path = tokens(raw, alias: alias, host: host, user: user, options: options)
-            if !path.hasPrefix("/") { path = options.home.appendingPathComponent(path).path }
+            if !path.hasPrefix("/") {
+                path = options.home.appendingPathComponent(path).path
+            }
             identity = URL(fileURLWithPath: path).standardizedFileURL.path
-            if !FileManager.default.fileExists(atPath: identity!) { notes.append("The identity file was not found.") }
+            if !FileManager.default.fileExists(atPath: identity!) {
+                notes.append("The identity file was not found.")
+            }
         }
         var usesAgent = false
         var agentSocket: String?
         if let raw = values["identityagent"]?.first {
             switch raw {
-            case "none", "SSH_AUTH_SOCK": usesAgent = raw != "none" && options.agentAvailable
+            case "none",
+                 "SSH_AUTH_SOCK": usesAgent = raw != "none" && options.agentAvailable
             default:
                 let expanded = raw.hasPrefix("$") ? ProcessInfo.processInfo.environment[String(raw.dropFirst())] ?? "" : raw
                 let path = tokens(expanded, alias: alias, host: host, user: user, options: options)
-                if path.hasPrefix("/") { usesAgent = true; agentSocket = path }
-                else { notes.append("IdentityAgent is not supported in this form. Choose the agent in Gloamux.") }
+                if path.hasPrefix("/") {
+                    usesAgent = true
+                    agentSocket = path
+                } else {
+                    notes.append("IdentityAgent is not supported in this form. Choose the agent in Gloamux.")
+                }
             }
         } else if identity == nil && options.agentAvailable && values["identitiesonly"]?.first?.lowercased() != "yes" {
             usesAgent = true
         }
-        if identity == nil && !usesAgent { identity = defaultIdentity(options) }
+        if identity == nil && !usesAgent {
+            identity = defaultIdentity(options)
+        }
         var proxy: ProxyConfiguration = .direct
         if let command = values["proxycommand"], command.first.map({ $0.lowercased() != "none" }) == true {
-            if let parsed = netcatProxy(command) { proxy = parsed }
-            else { notes.append("ProxyCommand is not supported. Set a jump host or proxy in Gloamux.") }
+            if let parsed = netcatProxy(command) {
+                proxy = parsed
+            } else {
+                notes.append("ProxyCommand is not supported. Set a jump host or proxy in Gloamux.")
+            }
         }
         var jump: [String]?
         var route: [ProfileImport.Entry] = []
@@ -229,16 +293,27 @@ enum OpenSSHConfigImport {
             notes.append("The proxy was left out because this host also uses a jump host.")
             proxy = .direct
         }
-        let connection = SavedConnection(host: host, port: port, username: user,
-                                         proxyHost: proxy.kind == .none ? nil : proxy.host,
-                                         proxyPort: proxy.kind == .none ? nil : proxy.port, identityPath: identity,
-                                         usesAgent: usesAgent, agentSocket: agentSocket, proxyKind: proxy.kind)
+        let connection = SavedConnection(
+            host: host,
+            port: port,
+            username: user,
+            proxyHost: proxy.kind == .none ? nil : proxy.host,
+            proxyPort: proxy.kind == .none ? nil : proxy.port,
+            identityPath: identity,
+            usesAgent: usesAgent,
+            agentSocket: agentSocket,
+            proxyKind: proxy.kind
+        )
         try connection.validate()
         return (ProfileImport.Entry(components: [alias], name: alias, connection: connection, notes: notes, jump: jump), route)
     }
 
-    private static func makeRoute(_ chain: [String], for alias: String, blocks: [Block],
-                                  options: Options) throws -> [ProfileImport.Entry] {
+    private static func makeRoute(
+        _ chain: [String],
+        for alias: String,
+        blocks: [Block],
+        options: Options
+    ) throws -> [ProfileImport.Entry] {
         guard !chain.isEmpty, chain.count <= SessionTreeStore.maximumJumpHops else {
             throw WorkspaceError.invalid("Jump hosts must not loop and can chain at most 8 hosts.")
         }
@@ -251,23 +326,36 @@ enum OpenSSHConfigImport {
             }
             var values = resolve(hop.host, in: blocks)
             values.removeValue(forKey: "proxyjump")
-            if !route.isEmpty { values.removeValue(forKey: "proxycommand") }
-            if let user = hop.user { values["user"] = [user] }
-            if let port = hop.port { values["port"] = [String(port)] }
+            if !route.isEmpty {
+                values.removeValue(forKey: "proxycommand")
+            }
+            if let user = hop.user {
+                values["user"] = [user]
+            }
+            if let port = hop.port {
+                values["port"] = [String(port)]
+            }
             let (resolved, _) = try entry(hop.host, values: values, aliases: [], blocks: [], options: options)
             let address = hop.host + (hop.port.map { ":\($0)" } ?? "")
             // An explicit multi-hop route has its own links. It must not change how a standalone alias connects.
             let path = chain.count == 1 && hop.user == nil && hop.port == nil ? [address] : ["ProxyJump", alias, raw]
-            route.append(.init(components: path, name: address, connection: resolved.connection,
-                               notes: resolved.notes + ["Added as the jump host for another session."], jump: route.last?.components))
+            route.append(.init(
+                components: path,
+                name: address,
+                connection: resolved.connection,
+                notes: resolved.notes + ["Added as the jump host for another session."],
+                jump: route.last?.components
+            ))
         }
         return route
     }
 
     /// Reads `nc [-X 4|5|connect] -x proxy[:port] %h %p`, the usual way to reach SSH through a proxy.
     static func netcatProxy(_ command: [String]) -> ProxyConfiguration? {
-        guard let tool = command.first.map({ URL(fileURLWithPath: $0).lastPathComponent }),
-              ["nc", "ncat", "netcat"].contains(tool), command.suffix(2) == ["%h", "%p"] else { return nil }
+        guard
+            let tool = command.first.map({ URL(fileURLWithPath: $0).lastPathComponent }),
+            ["nc", "ncat", "netcat"].contains(tool), command.suffix(2) == ["%h", "%p"]
+        else { return nil }
         var kind = ProxyKind.socks5
         var address: String?
         var index = 1
@@ -302,19 +390,28 @@ enum OpenSSHConfigImport {
     /// Parses `[user@]host[:port]` or `ssh://[user@]host[:port]`.
     static func jumpTarget(_ value: String) -> (user: String?, host: String, port: Int?)? {
         var rest = value.hasPrefix("ssh://") ? String(value.dropFirst(6)) : value
-        if rest.hasSuffix("/") { rest.removeLast() }
+        if rest.hasSuffix("/") {
+            rest.removeLast()
+        }
         var user: String?
         if let at = rest.lastIndex(of: "@") {
-            user = String(rest[..<at]); rest = String(rest[rest.index(after: at)...])
+            user = String(rest[..<at])
+            rest = String(rest[rest.index(after: at)...])
         }
         var port: Int?
         if rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
             let tail = rest[rest.index(after: close)...]
-            if tail.hasPrefix(":") { port = Int(tail.dropFirst()) ; if port == nil { return nil } }
+            if tail.hasPrefix(":") {
+                port = Int(tail.dropFirst())
+                if port == nil {
+                    return nil
+                }
+            }
             rest = String(rest[rest.index(after: rest.startIndex)..<close])
         } else if rest.filter({ $0 == ":" }).count == 1, let colon = rest.firstIndex(of: ":") {
             guard let value = Int(rest[rest.index(after: colon)...]) else { return nil }
-            port = value; rest = String(rest[..<colon])
+            port = value
+            rest = String(rest[..<colon])
         }
         guard !rest.isEmpty, user.map({ !$0.isEmpty }) ?? true, port.map({ (1...65535).contains($0) }) ?? true else { return nil }
         return (user, rest, port)
@@ -325,7 +422,9 @@ enum OpenSSHConfigImport {
         var output = ""
         var iterator = expandHome(value, options: options).makeIterator()
         while let character = iterator.next() {
-            guard character == "%" else { output.append(character); continue }
+            guard character == "%" else { output.append(character)
+                continue
+            }
             switch iterator.next() {
             case "%": output.append("%")
             case "h": output += host
@@ -341,8 +440,12 @@ enum OpenSSHConfigImport {
     }
 
     private static func expandHome(_ value: String, options: Options) -> String {
-        if value == "~" { return options.home.path }
-        if value.hasPrefix("~/") { return options.home.path + value.dropFirst(1) }
+        if value == "~" {
+            return options.home.path
+        }
+        if value.hasPrefix("~/") {
+            return options.home.path + value.dropFirst(1)
+        }
         return value
     }
 

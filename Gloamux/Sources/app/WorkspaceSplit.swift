@@ -20,7 +20,9 @@ indirect enum WorkspacePane: Equatable {
         }
     }
 
-    func contains(_ id: UUID?) -> Bool { id.map { tabIDs.contains($0) } ?? false }
+    func contains(_ id: UUID?) -> Bool {
+        id.map { tabIDs.contains($0) } ?? false
+    }
 
     func replacing(_ old: UUID, with new: UUID) -> WorkspacePane {
         switch self {
@@ -38,8 +40,11 @@ indirect enum WorkspacePane: Equatable {
             guard id == target else { return self }
             return newFirst ? .split(axis, .tab(new), .tab(id)) : .split(axis, .tab(id), .tab(new))
         case .split(let current, let first, let second):
-            return .split(current, first.splitting(target, axis: axis, adding: new, newFirst: newFirst),
-                          second.splitting(target, axis: axis, adding: new, newFirst: newFirst))
+            return .split(
+                current,
+                first.splitting(target, axis: axis, adding: new, newFirst: newFirst),
+                second.splitting(target, axis: axis, adding: new, newFirst: newFirst)
+            )
         }
     }
 
@@ -57,7 +62,8 @@ indirect enum WorkspacePane: Equatable {
         case .split(let axis, let first, let second):
             switch (first.removing(id), second.removing(id)) {
             case let (first?, second?): return .split(axis, first, second)
-            case let (remaining?, nil), let (nil, remaining?): return remaining
+            case let (remaining?, nil),
+                 let (nil, remaining?): return remaining
             case (nil, nil): return nil
             }
         }
@@ -66,10 +72,19 @@ indirect enum WorkspacePane: Equatable {
 
 /// Where a dragged tab lands on a pane: an edge splits the pane, the center replaces it.
 enum PaneDropEdge: Equatable {
-    case left, right, top, bottom, center
+    case left
+    case right
+    case top
+    case bottom
+    case center
 
-    var axis: WorkspaceSplitAxis { self == .top || self == .bottom ? .stacked : .sideBySide }
-    var placesNewFirst: Bool { self == .left || self == .top }
+    var axis: WorkspaceSplitAxis {
+        self == .top || self == .bottom ? .stacked : .sideBySide
+    }
+
+    var placesNewFirst: Bool {
+        self == .left || self == .top
+    }
 
     /// Picks the edge for a point in a pane of the given size. Points within 30% of an edge
     /// split toward that edge; the middle area replaces the pane.
@@ -85,16 +100,29 @@ enum PaneDropEdge: Equatable {
 struct WorkspaceSplit: Equatable {
     var root: WorkspacePane
 
-    init(axis: WorkspaceSplitAxis, first: UUID, second: UUID) { root = .split(axis, .tab(first), .tab(second)) }
-    private init(root: WorkspacePane) { self.root = root }
+    init(axis: WorkspaceSplitAxis, first: UUID, second: UUID) {
+        root = .split(axis, .tab(first), .tab(second))
+    }
+
+    private init(root: WorkspacePane) {
+        self.root = root
+    }
+
     /// A split layout for `root`, or nil when it is a single pane.
     static func make(_ root: WorkspacePane) -> WorkspaceSplit? {
-        if case .split = root { return WorkspaceSplit(root: root) }
+        if case .split = root {
+            return WorkspaceSplit(root: root)
+        }
         return nil
     }
 
-    var tabIDs: [UUID] { root.tabIDs }
-    func contains(_ tabID: UUID?) -> Bool { root.contains(tabID) }
+    var tabIDs: [UUID] {
+        root.tabIDs
+    }
+
+    func contains(_ tabID: UUID?) -> Bool {
+        root.contains(tabID)
+    }
 
     func splitting(_ target: UUID, axis: WorkspaceSplitAxis, adding new: UUID) -> WorkspaceSplit {
         WorkspaceSplit(root: root.splitting(target, axis: axis, adding: new))
@@ -107,12 +135,14 @@ struct WorkspaceSplit: Equatable {
     }
 }
 
-
 public struct WorkspaceSplitCommands: Commands {
     private let model: WorkspaceModel
     /// Observed in place of the whole workspace, so these items rebuild only when what they show changes.
     @ObservedObject private var state: WorkspaceCommandState
-    public init(model: WorkspaceModel) { self.model = model; state = model.commandState }
+    public init(model: WorkspaceModel) {
+        self.model = model
+        state = model.commandState
+    }
 
     public var body: some Commands {
         let menu = state.snapshot
@@ -124,7 +154,9 @@ public struct WorkspaceSplitCommands: Commands {
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!menu.canSplit)
             Button(T(menu.maximized ? "Restore pane" : "Maximize pane")) {
-                if let id = model.maximizedPane ?? model.selection { model.toggleMaximizedPane(id) }
+                if let id = model.maximizedPane ?? model.selection {
+                    model.toggleMaximizedPane(id)
+                }
             }
             .keyboardShortcut(.return, modifiers: [.command, .shift])
             .disabled(!menu.hasSplit)

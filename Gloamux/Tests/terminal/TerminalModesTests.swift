@@ -1,10 +1,12 @@
-import XCTest
 import Terminal
+import XCTest
 
 /// Mouse reporting, cursor shapes, focus reports, OSC 52, scrollback size, and legacy encodings.
 final class TerminalModesTests: XCTestCase {
     private func screen(rows: Int = 24, cols: Int = 80) -> TerminalScreen {
-        var options = TerminalOptions(); options.rows = rows; options.cols = cols
+        var options = TerminalOptions()
+        options.rows = rows
+        options.cols = cols
         return TerminalScreen(options: options)
     }
 
@@ -17,9 +19,18 @@ final class TerminalModesTests: XCTestCase {
         XCTAssertEqual(s.mouseReport(.left, .release, row: 2, column: 4), [0x1B, 0x5B, 0x4D, 32 + 3, 32 + 5, 32 + 3])
         XCTAssertNil(s.mouseReport(.left, .drag, row: 2, column: 5), "click tracking ignores drags")
         s.feed("\u{1b}[?1002h\u{1b}[?1006h")
-        XCTAssertEqual(s.mouseReport(.left, .drag, row: 2, column: 5).map { String(decoding: $0, as: UTF8.self) }, "\u{1b}[<32;6;3M")
-        XCTAssertEqual(s.mouseReport(.right, .release, row: 0, column: 0).map { String(decoding: $0, as: UTF8.self) }, "\u{1b}[<2;1;1m")
-        XCTAssertEqual(s.mouseReport(.wheelUp, .press, row: 0, column: 0, control: true).map { String(decoding: $0, as: UTF8.self) }, "\u{1b}[<80;1;1M")
+        XCTAssertEqual(
+            s.mouseReport(.left, .drag, row: 2, column: 5).map { String(decoding: $0, as: UTF8.self) },
+            "\u{1b}[<32;6;3M"
+        )
+        XCTAssertEqual(
+            s.mouseReport(.right, .release, row: 0, column: 0).map { String(decoding: $0, as: UTF8.self) },
+            "\u{1b}[<2;1;1m"
+        )
+        XCTAssertEqual(
+            s.mouseReport(.wheelUp, .press, row: 0, column: 0, control: true).map { String(decoding: $0, as: UTF8.self) },
+            "\u{1b}[<80;1;1M"
+        )
         XCTAssertNil(s.mouseReport(.none, .move, row: 1, column: 1), "motion needs 1003")
         s.feed("\u{1b}[?1003h")
         XCTAssertNotNil(s.mouseReport(.none, .move, row: 1, column: 1))
@@ -32,18 +43,24 @@ final class TerminalModesTests: XCTestCase {
         s.feed("\u{1b}[?1000h")
         XCTAssertNil(s.mouseReport(.left, .press, row: 0, column: 250))
         s.feed("\u{1b}[?1006h")
-        XCTAssertEqual(s.mouseReport(.left, .press, row: 0, column: 250).map { String(decoding: $0, as: UTF8.self) }, "\u{1b}[<0;251;1M")
+        XCTAssertEqual(
+            s.mouseReport(.left, .press, row: 0, column: 250).map { String(decoding: $0, as: UTF8.self) },
+            "\u{1b}[<0;251;1M"
+        )
     }
 
     func testCursorShapeAndFocusReports() {
         let s = screen()
         XCTAssertNil(s.cursorShape)
         s.feed("\u{1b}[5 q")
-        XCTAssertEqual(s.cursorShape, .bar); XCTAssertEqual(s.cursorBlinks, true)
+        XCTAssertEqual(s.cursorShape, .bar)
+        XCTAssertEqual(s.cursorBlinks, true)
         s.feed("\u{1b}[4 q")
-        XCTAssertEqual(s.cursorShape, .underline); XCTAssertEqual(s.cursorBlinks, false)
+        XCTAssertEqual(s.cursorShape, .underline)
+        XCTAssertEqual(s.cursorBlinks, false)
         s.feed("\u{1b}[0 q")
-        XCTAssertNil(s.cursorShape); XCTAssertNil(s.cursorBlinks)
+        XCTAssertNil(s.cursorShape)
+        XCTAssertNil(s.cursorBlinks)
         s.feed("\u{1b}[?1004h")
         XCTAssertTrue(s.reportsFocus)
         s.feed("\u{1b}c")
@@ -67,7 +84,10 @@ final class TerminalModesTests: XCTestCase {
     }
 
     func testScrollbackSizeCanShrinkAndGrow() {
-        var options = TerminalOptions(); options.rows = 2; options.cols = 10; options.scrollbackSize = 100
+        var options = TerminalOptions()
+        options.rows = 2
+        options.cols = 10
+        options.scrollbackSize = 100
         let s = TerminalScreen(options: options)
         for n in 0..<50 { s.feed("line \(n)\r\n") }
         XCTAssertEqual(s.scrollback.count, 49)
@@ -99,7 +119,10 @@ final class TerminalModesTests: XCTestCase {
         XCTAssertEqual(TerminalEncoding.big5.encode(Array("中文 ok".utf8)), big5 + Array(" ok".utf8))
 
         var gb = TerminalDecoder(encoding: .gb18030)
-        let gbBytes = Array("終端€".data(using: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))))!)
+        let gbBytes = Array("終端€"
+            .data(using: String
+                .Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000
+                        .rawValue))))!)
         var out: [UInt8] = []
         for byte in gbBytes { out += gb.decode([byte]) }
         XCTAssertEqual(String(decoding: out, as: UTF8.self), "終端€")

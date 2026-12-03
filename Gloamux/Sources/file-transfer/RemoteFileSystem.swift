@@ -32,24 +32,49 @@ public protocol RemoteFileSystem: Actor {
 }
 
 extension RemoteFileSystem {
-    public func replace(from: String, to: String) async throws { try await rename(from: from, to: to) }
+    public func replace(from: String, to: String) async throws {
+        try await rename(from: from, to: to)
+    }
+
     /// Moves a finished temporary upload to `destination`. A file already there is swapped out in one step with
     /// `replace` and is never deleted first, so a refused or broken move leaves it as it was. A server that cannot
     /// replace in one step refuses the overwrite instead.
     public func commitUpload(_ partial: String, to destination: String, replacing: Bool) async throws {
-        if replacing { try await replace(from: partial, to: destination) } else { try await rename(from: partial, to: destination) }
+        if replacing { try await replace(from: partial, to: destination) }
+        else { try await rename(from: partial, to: destination) }
     }
-    public func listDirectory(_ path: String) async throws -> [RemoteEntry] { try await readDirectory(path).entries }
-    public func download(remotePath: String, to localURL: URL) async throws { try await download(remotePath: remotePath, to: localURL, progress: nil) }
-    public func upload(localURL: URL, to remotePath: String) async throws { try await upload(localURL: localURL, to: remotePath, progress: nil) }
+
+    public func listDirectory(_ path: String) async throws -> [RemoteEntry] {
+        try await readDirectory(path).entries
+    }
+
+    public func download(remotePath: String, to localURL: URL) async throws {
+        try await download(
+            remotePath: remotePath,
+            to: localURL,
+            progress: nil
+        )
+    }
+
+    public func upload(localURL: URL, to remotePath: String) async throws {
+        try await upload(
+            localURL: localURL,
+            to: remotePath,
+            progress: nil
+        )
+    }
 }
 
 extension SFTPTransfer: RemoteFileSystem {
-    public nonisolated var protocolName: String { "SFTP" }
+    public nonisolated var protocolName: String {
+        "SFTP"
+    }
 }
 
 /// The octal digits `chmod` takes, such as `755`.
-func octalMode(_ mode: UInt32) -> String { String(mode & 0o7777, radix: 8) }
+func octalMode(_ mode: UInt32) -> String {
+    String(mode & 0o7777, radix: 8)
+}
 
 /// Bytes arriving from a connection, read as lines, single bytes, or counted runs by one reader at a time.
 final class ByteQueue: @unchecked Sendable {
@@ -60,22 +85,32 @@ final class ByteQueue: @unchecked Sendable {
     private var failure: Error?
     private var waiter: CheckedContinuation<Void, Never>?
 
-    private var available: Int { buffer.count - head }
+    private var available: Int {
+        buffer.count - head
+    }
 
     func push(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
         lock.lock()
-        if head > 65536 && head * 2 > buffer.count { buffer.removeFirst(head); head = 0 }
+        if head > 65536 && head * 2 > buffer.count {
+            buffer.removeFirst(head)
+            head = 0
+        }
         buffer += bytes
-        let waiting = waiter; waiter = nil
+        let waiting = waiter
+        waiter = nil
         lock.unlock()
         waiting?.resume()
     }
 
     func finish(_ error: Error? = nil) {
         lock.lock()
-        if !ended { ended = true; failure = error }
-        let waiting = waiter; waiter = nil
+        if !ended {
+            ended = true
+            failure = error
+        }
+        let waiting = waiter
+        waiter = nil
         lock.unlock()
         waiting?.resume()
     }
@@ -86,11 +121,19 @@ final class ByteQueue: @unchecked Sendable {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 lock.lock()
-                if available > 0 || ended || Task.isCancelled { lock.unlock(); continuation.resume() }
-                else { waiter = continuation; lock.unlock() }
+                if available > 0 || ended || Task.isCancelled {
+                    lock.unlock()
+                    continuation.resume()
+                } else {
+                    waiter = continuation
+                    lock.unlock()
+                }
             }
         } onCancel: {
-            lock.lock(); let waiting = waiter; waiter = nil; lock.unlock()
+            lock.lock()
+            let waiting = waiter
+            waiter = nil
+            lock.unlock()
             waiting?.resume()
         }
         try Task.checkCancellation()
@@ -107,22 +150,33 @@ final class ByteQueue: @unchecked Sendable {
                     defer { head += count }
                     return .ready(Array(buffer[head..<(head + count)]))
                 }
-                if ended { if let failure { throw failure }; return .ready([]) }
+                if ended {
+                    if let failure {
+                        throw failure
+                    }
+                    return .ready([])
+                }
                 return .wait
             }
-            if case .ready(let bytes) = poll { return bytes }
+            if case .ready(let bytes) = poll {
+                return bytes
+            }
             try await wait()
         }
     }
 
-    func readByte() async throws -> UInt8? { try await read(upTo: 1).first }
+    func readByte() async throws -> UInt8? {
+        try await read(upTo: 1).first
+    }
 
     func readExactly(_ count: Int) async throws -> [UInt8] {
         var bytes: [UInt8] = []
         bytes.reserveCapacity(count)
         while bytes.count < count {
             let chunk = try await read(upTo: count - bytes.count)
-            if chunk.isEmpty { throw TransferError.remoteError("The connection closed early.") }
+            if chunk.isEmpty {
+                throw TransferError.remoteError("The connection closed early.")
+            }
             bytes += chunk
         }
         return bytes
@@ -136,9 +190,13 @@ final class ByteQueue: @unchecked Sendable {
                     defer { head = newline + 1 }
                     return .ready(Array(buffer[head..<newline]))
                 }
-                if available > limit { throw TransferError.remoteError("The server sent a line that is too long.") }
+                if available > limit {
+                    throw TransferError.remoteError("The server sent a line that is too long.")
+                }
                 if ended {
-                    if let failure { throw failure }
+                    if let failure {
+                        throw failure
+                    }
                     defer { head = buffer.count }
                     return .ready(available == 0 ? nil : Array(buffer[head...]))
                 }
@@ -146,7 +204,9 @@ final class ByteQueue: @unchecked Sendable {
             }
             if case .ready(let line) = poll {
                 guard var line else { return nil }
-                if line.last == 0x0D { line.removeLast() }
+                if line.last == 0x0D {
+                    line.removeLast()
+                }
                 return String(decoding: line, as: UTF8.self)
             }
             try await wait()
@@ -166,7 +226,10 @@ enum UnixListing {
         while index < characters.count && fields.count < 9 {
             while index < characters.count && characters[index] == " " { index += 1 }
             guard index < characters.count else { break }
-            if fields.count == 8 { fields.append((String(characters[index...]), index)); break }
+            if fields.count == 8 {
+                fields.append((String(characters[index...]), index))
+                break
+            }
             let start = index
             while index < characters.count && characters[index] != " " { index += 1 }
             fields.append((String(characters[start..<index]), start))
@@ -175,29 +238,51 @@ enum UnixListing {
         let parts = fields.map(\.0)
         // Device files show "major, minor" where the size goes.
         if parts.count > 4, parts[4].hasSuffix(",") {
-            let device = line.replacingOccurrences(of: #"^(\S+\s+\S+\s+\S+\s+\S+\s+)\d+,\s*\d+"#, with: "$1" + "0", options: .regularExpression)
+            let device = line.replacingOccurrences(
+                of: #"^(\S+\s+\S+\s+\S+\s+\S+\s+)\d+,\s*\d+"#,
+                with: "$1" + "0",
+                options: .regularExpression
+            )
             guard device != line else { return nil }
-            return parse(device, now: now).map { var entry = $0; entry.size = nil; return entry }
+            return parse(device, now: now).map { var entry = $0
+                entry.size = nil
+                return entry
+            }
         }
-        guard parts.count == 9, let size = UInt64(parts[4]), let month = months.firstIndex(of: parts[5]), let day = Int(parts[6]) else { return nil }
+        guard
+            parts.count == 9, let size = UInt64(parts[4]), let month = months.firstIndex(of: parts[5]),
+            let day = Int(parts[6])
+        else { return nil }
         var name = parts[8]
-        if type == "l", let arrow = name.range(of: " -> ") { name = String(name[..<arrow.lowerBound]) }
+        if type == "l", let arrow = name.range(of: " -> ") {
+            name = String(name[..<arrow.lowerBound])
+        }
         guard !name.isEmpty, name != ".", name != ".." else { return nil }
         let permissions = bits(mode)
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
         var components = DateComponents(month: month + 1, day: day)
         let clock = parts[7]
         if clock.contains(":") {
             let time = clock.split(separator: ":").compactMap { Int($0) }
             guard time.count == 2 else { return nil }
-            components.hour = time[0]; components.minute = time[1]
+            components.hour = time[0]
+            components.minute = time[1]
             // A time instead of a year means within the last six months.
             components.year = calendar.component(.year, from: now)
-            if let date = calendar.date(from: components), date > now.addingTimeInterval(86400 * 2) { components.year! -= 1 }
+            if let date = calendar.date(from: components), date > now.addingTimeInterval(86400 * 2) {
+                components.year! -= 1
+            }
         } else {
             components.year = Int(clock)
         }
-        return RemoteEntry(name: name, size: size, isDirectory: type == "d", permissions: permissions, modified: calendar.date(from: components))
+        return RemoteEntry(
+            name: name,
+            size: size,
+            isDirectory: type == "d",
+            permissions: permissions,
+            modified: calendar.date(from: components)
+        )
     }
 
     static func bits(_ mode: String) -> UInt32 {
@@ -212,13 +297,25 @@ enum UnixListing {
         case "s": value = 0o140000
         default: value = 0o100000
         }
-        let flags: [(Int, Character, UInt32)] = [(1, "r", 0o400), (2, "w", 0o200), (4, "r", 0o40), (5, "w", 0o20), (7, "r", 0o4), (8, "w", 0o2)]
+        let flags: [(Int, Character, UInt32)] = [
+            (1, "r", 0o400),
+            (2, "w", 0o200),
+            (4, "r", 0o40),
+            (5, "w", 0o20),
+            (7, "r", 0o4),
+            (8, "w", 0o2),
+        ]
         for (position, letter, bit) in flags where characters[position] == letter { value |= bit }
         for (position, bit, special) in [(3, UInt32(0o100), UInt32(0o4000)), (6, 0o10, 0o2000), (9, 0o1, 0o1000)] {
             switch characters[position] {
-            case "x", "t": value |= bit; if characters[position] == "t" { value |= special }
+            case "x",
+                 "t": value |= bit
+                if characters[position] == "t" {
+                    value |= special
+                }
             case "s": value |= bit | special
-            case "S", "T": value |= special
+            case "S",
+                 "T": value |= special
             default: break
             }
         }

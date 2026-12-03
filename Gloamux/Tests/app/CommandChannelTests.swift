@@ -1,9 +1,10 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// The CLI channel to a running Gloamux: a command waiting for the owner does not hold up other commands, a request
 /// Gloamux never picked up is withdrawn and reported as not run, and a change made during the wait is not undone.
-@MainActor final class CommandChannelTests: XCTestCase {
+@MainActor
+final class CommandChannelTests: XCTestCase {
     /// An owner confirmation that waits until the test answers it.
     private final class Owner {
         var waiting: CheckedContinuation<Void, Error>?
@@ -12,7 +13,11 @@ import XCTest
             asked += 1
             try await withCheckedThrowingContinuation { waiting = $0 }
         }
-        func approve() { waiting?.resume(); waiting = nil }
+
+        func approve() {
+            waiting?.resume()
+            waiting = nil
+        }
     }
 
     private var pickup = WorkspaceCommandChannel.pickupTimeout, answer = WorkspaceCommandChannel.answerTimeout
@@ -51,7 +56,12 @@ import XCTest
     }
 
     private func until(_ condition: () -> Bool) async throws {
-        for _ in 0..<1000 { if condition() { return }; try await Task.sleep(nanoseconds: 5_000_000) }
+        for _ in 0..<1000 {
+            if condition() {
+                return
+            }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
         XCTFail("Timed out")
     }
 
@@ -62,7 +72,7 @@ import XCTest
         model.confirmOwner = { _ in try await owner.confirm() }
         let (_, client) = try serving(model)
 
-        let slow = Task { try await self.reply(client, ["sessions", "options", "Web", "confirm=on"]) }
+        let slow = Task { try await self.reply(client, ["sessions", "options", "Web", "confirm=off"]) }
         try await until { owner.asked == 1 }
         // While Gloamux waits for Touch ID, a query is answered at once.
         let start = Date()
@@ -70,12 +80,12 @@ import XCTest
         XCTAssertEqual(listed.code, 0, listed.text)
         XCTAssertTrue(listed.text.contains("Web"), listed.text)
         XCTAssertLessThan(Date().timeIntervalSince(start), 2, "The query did not wait for the confirmation")
-        XCTAssertEqual(web(model)?.asksEachConnection, false)
+        XCTAssertEqual(web(model)?.asksEachConnection, true, "A new session confirms each connection")
 
         owner.approve()
         let changed = try await slow.value
         XCTAssertEqual(changed.code, 0, changed.text)
-        XCTAssertEqual(web(model)?.asksEachConnection, true)
+        XCTAssertEqual(web(model)?.asksEachConnection, false)
     }
 
     func testAChangeMadeWhileWaitingForTheOwnerIsNotUndone() async throws {
@@ -85,7 +95,7 @@ import XCTest
         model.confirmOwner = { _ in try await owner.confirm() }
         let (_, client) = try serving(model)
 
-        let slow = Task { try await self.reply(client, ["sessions", "options", "Web", "confirm=on"]) }
+        let slow = Task { try await self.reply(client, ["sessions", "options", "Web", "confirm=off"]) }
         try await until { owner.asked == 1 }
         let edited = try await reply(client, ["sessions", "edit", "Web", "web2.example", "ops", "2222"])
         XCTAssertEqual(edited.code, 0, edited.text)
@@ -96,7 +106,7 @@ import XCTest
         let saved = try XCTUnwrap(web(model))
         XCTAssertEqual(saved.host, "web2.example", "The edit made during the wait is kept")
         XCTAssertEqual(saved.port, 2222)
-        XCTAssertFalse(saved.asksEachConnection)
+        XCTAssertTrue(saved.asksEachConnection, "The refused change left the setting as it was")
     }
 
     func testAnEditFromTheAppDuringTheWaitIsNotUndone() async throws {
@@ -105,14 +115,18 @@ import XCTest
         try await WorkspaceCommand.run(["sessions", "add", "Web", "ssh", "web.example", "ops"], model: model, live: false)
         let owner = Owner()
         model.confirmOwner = { _ in try await owner.confirm() }
-        let slow = Task { try await WorkspaceCommand.run(["sessions", "options", "Web", "confirm=on"], model: model, live: true) }
+        let slow = Task {
+            try await WorkspaceCommand.run(["sessions", "options", "Web", "confirm=off"], model: model, live: true)
+        }
         try await until { owner.asked == 1 }
         let node = try XCTUnwrap(model.sessionTree.nodes.first { $0.connection != nil })
         var edited = try XCTUnwrap(node.connection)
         edited.username = "deploy"
         try model.sessionTree.updateConnection(node.id, name: "Web (prod)", connection: edited)
         owner.approve()
-        do { _ = try await slow.value; XCTFail("The copy made before the wait was saved") } catch WorkspaceError.invalid {}
+        do { _ = try await slow.value
+            XCTFail("The copy made before the wait was saved")
+        } catch WorkspaceError.invalid { }
         let saved = try XCTUnwrap(model.sessionTree.node(node.id))
         XCTAssertEqual(saved.name, "Web (prod)")
         XCTAssertEqual(saved.connection?.username, "deploy")
@@ -124,7 +138,7 @@ import XCTest
         let owner = Owner()
         model.confirmOwner = { _ in try await owner.confirm() }
         let (server, client) = try serving(model)
-        let slow = Task { try await client.send(["sessions", "options", "Web", "confirm=on"]) }
+        let slow = Task { try await client.send(["sessions", "options", "Web", "confirm=off"]) }
         try await until { owner.asked == 1 }
         // Gloamux quits with the command picked up but unanswered: the lock comes free.
         server.stop()
@@ -171,7 +185,7 @@ import XCTest
         model.confirmOwner = { _ in try await owner.confirm() }
         let (_, client) = try serving(model)
         do {
-            _ = try await client.send(["sessions", "options", "Web", "confirm=on"])
+            _ = try await client.send(["sessions", "options", "Web", "confirm=off"])
             XCTFail("A command still waiting for the owner reported a result")
         } catch WorkspaceError.invalid(let reason) {
             XCTAssertEqual(reason, WorkspaceCommandChannel.stillRunning, "Picked up, so not reported as not run")

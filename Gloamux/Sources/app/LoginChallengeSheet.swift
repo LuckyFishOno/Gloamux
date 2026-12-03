@@ -1,6 +1,6 @@
 import AppKit
-import SwiftUI
 import Ssh
+import SwiftUI
 
 /// The server's sign-in questions, such as a password and a verification code (keyboard-interactive sign-in).
 /// The server writes the questions, so they are shown as they are, never looked up as interface text.
@@ -19,13 +19,24 @@ struct LoginChallengeSheet: View {
     var body: some View {
         let challenge = prompt.challenge
         VStack(alignment: .leading, spacing: 16) {
-            if prompt.asksSessionKey { HStack(spacing: 6) {
-                Label(T("Session key"), systemImage: "key.horizontal").appFont(.title2.bold())
-                InfoButton(T("Paste the key, or the whole sftp command it came in. Gloamux keeps it until you quit and never saves it."))
-            } } else { HStack(spacing: 6) {
-                Label(T("Sign-in questions"), systemImage: "person.badge.key").appFont(.title2.bold())
-                InfoButton(T("The server asks these questions, for example for a password or a verification code. Gloamux sends the answers only to this server and does not save them."))
-            }
+            if prompt.asksSessionKey {
+                HStack(spacing: 6) {
+                    Label(T("Session key"), systemImage: "key.horizontal").appFont(.title2.bold())
+                    InfoButton(
+                        T(
+                            "Paste the key, or the whole sftp command it came in. Gloamux keeps it until you quit and never saves it."
+                        )
+                    )
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Label(T("Sign-in questions"), systemImage: "person.badge.key").appFont(.title2.bold())
+                    InfoButton(
+                        T(
+                            "The server asks these questions, for example for a password or a verification code. Gloamux sends the answers only to this server and does not save them."
+                        )
+                    )
+                }
             }
             Text(prompt.endpoint).appFont(.headline)
             if !challenge.name.isEmpty {
@@ -56,10 +67,17 @@ struct LoginChallengeSheet: View {
                     .onSubmit { advance(from: index) }
                 }
             }
-            DialogActions(cancel: { answer(nil) }, title: T("Connect"), identifier: "answerLoginButton", confirm: { answer(answers) }) {
+            DialogActions(
+                cancel: { answer(nil) },
+                title: T("Connect"),
+                identifier: "answerLoginButton",
+                confirm: { answer(answers) }
+            ) {
                 if prompt.asksSessionKey {
                     Button(T("Paste"), systemImage: "doc.on.clipboard") {
-                        if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty { answers = [text] }
+                        if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+                            answers = [text]
+                        }
                     }
                     .help(T("Paste from the clipboard"))
                 }
@@ -72,7 +90,11 @@ struct LoginChallengeSheet: View {
 
     /// Return moves to the next question, and sends the answers after the last one.
     private func advance(from index: Int) {
-        if index + 1 < answers.count { focused = index + 1 } else { answer(answers) }
+        if index + 1 < answers.count {
+            focused = index + 1
+        } else {
+            answer(answers)
+        }
     }
 
     /// The server's question without the colon and spaces it usually ends with.
@@ -97,7 +119,11 @@ extension View {
         sheet(item: Binding(get: { visible ? tab.loginChallenge : nil }, set: { _ in })) { prompt in
             LoginChallengeSheet(prompt: prompt) { model.answerLogin(tab, answers: $0) }
                 // Closed some other way: cancel these questions, but not newer ones the server asked meanwhile.
-                .onDisappear { if tab.loginChallenge?.id == prompt.id { model.answerLogin(tab, answers: nil) } }
+                .onDisappear {
+                    if tab.loginChallenge?.id == prompt.id {
+                        model.answerLogin(tab, answers: nil)
+                    }
+                }
         }
     }
 }

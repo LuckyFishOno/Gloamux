@@ -4,9 +4,13 @@ import Terminal
 
 /// A ZMODEM transfer in a terminal tab: `sz` on the server sends files to the download folder, and `rz` waits for
 /// files chosen here or with `gloamux tabs zmodem`. Its bar shows over the terminal until it is dismissed.
-@MainActor final class ZmodemTransfer: ObservableObject {
+@MainActor
+final class ZmodemTransfer: ObservableObject {
     let session: ZmodemSession
-    var direction: Zmodem.Start { session.start }
+    var direction: Zmodem.Start {
+        session.start
+    }
+
     let folder: URL
     @Published private(set) var progress: ZmodemSession.Progress?
     @Published private(set) var outcome: Zmodem.Outcome?
@@ -33,7 +37,9 @@ import Terminal
         self.folder = folder
     }
 
-    var isActive: Bool { outcome == nil }
+    var isActive: Bool {
+        outcome == nil
+    }
 
     /// Progress changes every few kilobytes; the bar redraws a few times a second.
     func update(_ value: ZmodemSession.Progress) {
@@ -43,19 +49,30 @@ import Terminal
         progress = value
     }
 
-    func added(_ url: URL) { files.append(url) }
+    func added(_ url: URL) {
+        files.append(url)
+    }
 
     /// Drops output after an abort. Returns false once the time is up, so the output is the terminal's again.
     func discard(_ bytes: [UInt8], deliver: @escaping ([UInt8]) -> Void) -> Bool {
-        if !discarding { discarding = true; discardEnds = Date().addingTimeInterval(Self.longestDiscard) }
-        guard Date() < discardEnds else { stopDiscarding(); return false }
-        if !bytes.isEmpty { shownAfter = ZmodemSession.textAfterAbort(bytes, before: shownAfter) }
+        if !discarding {
+            discarding = true
+            discardEnds = Date().addingTimeInterval(Self.longestDiscard)
+        }
+        guard Date() < discardEnds else { stopDiscarding()
+            return false
+        }
+        if !bytes.isEmpty {
+            shownAfter = ZmodemSession.textAfterAbort(bytes, before: shownAfter)
+        }
         quiet?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.discarding else { return }
             let text = self.shownAfter
             self.stopDiscarding()
-            if !text.isEmpty { deliver(text) }
+            if !text.isEmpty {
+                deliver(text)
+            }
         }
         quiet = item
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.quietTime, execute: item)
@@ -65,28 +82,38 @@ import Terminal
     private func stopDiscarding() {
         discarding = false
         shownAfter = []
-        quiet?.cancel(); quiet = nil
+        quiet?.cancel()
+        quiet = nil
     }
 
     func finish(_ result: Zmodem.Outcome) {
         outcome = result
-        if let panel { self.panel = nil; panel.cancel(nil) }
+        if let panel {
+            self.panel = nil
+            panel.cancel(nil)
+        }
     }
 
     /// What `gloamux tabs zmodem` reports.
     var state: [String: Any] {
-        var result: [String: Any] = ["direction": direction == .download ? "download" : "upload",
-                                     "files": files.map(\.path), "folder": folder.path]
+        var result: [String: Any] = [
+            "direction": direction == .download ? "download" : "upload",
+            "files": files.map(\.path),
+            "folder": folder.path,
+        ]
         switch outcome {
         case nil: result["state"] = session.awaitingFiles ? "waiting" : "transferring"
         case .finished?: result["state"] = "finished"
         case .cancelled?: result["state"] = "cancelled"
-        case .failed(let reason)?: result["state"] = "failed"; result["error"] = reason
+        case .failed(let reason)?: result["state"] = "failed"
+            result["error"] = reason
         }
         if let progress {
             result["file"] = progress.name
             result["bytes"] = progress.done
-            if let total = progress.total { result["size"] = total }
+            if let total = progress.total {
+                result["size"] = total
+            }
         }
         return result
     }
@@ -108,11 +135,17 @@ final class ZmodemDownload: ZmodemSink {
         self.finished = finished
     }
 
-    func write(_ data: Data) throws { try handle.write(contentsOf: data) }
+    func write(_ data: Data) throws {
+        try handle.write(contentsOf: data)
+    }
 
     func close(complete: Bool) {
         try? handle.close()
-        if complete { finished(url) } else { try? FileManager.default.removeItem(at: url) }
+        if complete {
+            finished(url)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     /// The last part of the name the server sent, without characters that would leave the folder.
@@ -149,7 +182,10 @@ final class ZmodemUpload: ZmodemSource {
     init(_ url: URL) throws {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
         guard values.isRegularFile == true else { throw WorkspaceError.invalid("\(url.path) is not a file.") }
-        guard let size = values.fileSize, size <= Self.maximumSize else { throw WorkspaceError.invalid("\(url.lastPathComponent) is larger than 4 GB.") }
+        guard
+            let size = values.fileSize,
+            size <= Self.maximumSize
+        else { throw WorkspaceError.invalid("\(url.lastPathComponent) is larger than 4 GB.") }
         name = url.lastPathComponent
         self.size = size
         modified = values.contentModificationDate ?? Date()
@@ -170,11 +206,22 @@ extension WorkspaceModel {
         var bytes = bytes
         if let transfer = tab.zmodem, transfer.drain > 0 {
             var removed = 0
-            while removed < transfer.drain, bytes.first == 0x4F { bytes.removeFirst(); removed += 1 }
+            while removed < transfer.drain, bytes.first == 0x4F { bytes.removeFirst()
+                removed += 1
+            }
             transfer.drain = 0
         }
-        if let transfer = tab.zmodem, transfer.discarding,
-           transfer.discard(bytes, deliver: { [weak self, weak tab] text in if let self, let tab { self.terminalReceived(tab, bytes: text) } }) {
+        if
+            let transfer = tab.zmodem, transfer.discarding,
+            transfer.discard(
+                bytes,
+                deliver: {
+                    [weak self, weak tab] text in if let self, let tab {
+                        self.terminalReceived(tab, bytes: text)
+                    }
+                }
+            )
+        {
             return []
         }
         if let transfer = tab.zmodem, transfer.isActive {
@@ -182,8 +229,13 @@ extension WorkspaceModel {
             transfer.session.receive(bytes)
             return []
         }
-        guard TerminalPreferences.zmodem, !tab.readOnly, tab.desktop == nil, let found = Zmodem.detect(bytes) else { return bytes }
-        if found.index > 0 { terminalReceived(tab, bytes: Array(bytes[..<found.index])) }
+        guard
+            TerminalPreferences.zmodem, !tab.readOnly, tab.desktop == nil,
+            let found = Zmodem.detect(bytes)
+        else { return bytes }
+        if found.index > 0 {
+            terminalReceived(tab, bytes: Array(bytes[..<found.index]))
+        }
         startZmodem(tab, found.start, Array(bytes[found.index...]))
         return []
     }
@@ -194,7 +246,12 @@ extension WorkspaceModel {
         tab.zmodem = transfer
         session.output = { [weak self, weak tab, weak session] output in
             guard let self, let tab else { return }
-            let sent = ZmodemTransfer.writeForTesting?(tab, output) ?? self.enqueueTerminalInput(tab, bytes: output, records: false, encodes: false)
+            let sent = ZmodemTransfer.writeForTesting?(tab, output) ?? self.enqueueTerminalInput(
+                tab,
+                bytes: output,
+                records: false,
+                encodes: false
+            )
             if !sent, session?.isOver == false {
                 session?.cancel()
             }
@@ -208,14 +265,27 @@ extension WorkspaceModel {
             guard let self, let tab, let transfer else { return }
             transfer.finish(outcome)
             if transfer.direction == .download, transfer.session.abortedHere {
-                _ = transfer.discard(rest) { [weak self, weak tab] text in if let self, let tab { self.terminalReceived(tab, bytes: text) } }
+                _ = transfer.discard(rest) {
+                    [weak self, weak tab] text in if let self, let tab {
+                        self.terminalReceived(
+                            tab,
+                            bytes: text
+                        )
+                    }
+                }
                 return
             }
-            if transfer.direction == .download, outcome == .finished, rest.isEmpty { transfer.drain = 2 }
-            if !rest.isEmpty { self.terminalReceived(tab, bytes: rest) }
+            if transfer.direction == .download, outcome == .finished, rest.isEmpty {
+                transfer.drain = 2
+            }
+            if !rest.isEmpty {
+                self.terminalReceived(tab, bytes: rest)
+            }
         }
         session.receive(bytes)
-        if start == .upload, session.awaitingFiles, ZmodemTransfer.choosesFiles { chooseZmodemFiles(tab, transfer) }
+        if start == .upload, session.awaitingFiles, ZmodemTransfer.choosesFiles {
+            chooseZmodemFiles(tab, transfer)
+        }
     }
 
     private func chooseZmodemFiles(_ tab: SessionTab, _ transfer: ZmodemTransfer) {
@@ -229,12 +299,18 @@ extension WorkspaceModel {
             guard let self, let tab, let transfer, transfer.panel === panel, transfer.session.awaitingFiles else { return }
             transfer.panel = nil
             if response == .OK {
-                do { try self.sendZmodemFiles(tab, panel.urls) } catch { tab.error = error.localizedDescription; transfer.session.cancel() }
+                do { try self.sendZmodemFiles(tab, panel.urls) } catch { tab.error = error.localizedDescription
+                    transfer.session.cancel()
+                }
             } else {
                 transfer.session.cancel()
             }
         }
-        if let window = workspaceWindow { panel.beginSheetModal(for: window, completionHandler: done) } else { panel.begin(completionHandler: done) }
+        if let window = workspaceWindow {
+            panel.beginSheetModal(for: window, completionHandler: done)
+        } else {
+            panel.begin(completionHandler: done)
+        }
     }
 
     /// Answers a waiting `rz` with these files.
@@ -244,7 +320,10 @@ extension WorkspaceModel {
         }
         guard !urls.isEmpty else { throw WorkspaceError.invalid("Choose at least one file.") }
         let files = try urls.map(ZmodemUpload.init)
-        if let panel = transfer.panel { transfer.panel = nil; panel.cancel(nil) }
+        if let panel = transfer.panel {
+            transfer.panel = nil
+            panel.cancel(nil)
+        }
         for url in urls { transfer.added(url) }
         transfer.session.send(files)
     }

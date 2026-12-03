@@ -1,9 +1,12 @@
-import XCTest
 import GloamuxShared
 @testable import Highlight
+import XCTest
 
 final class HighlightFeatureTests: XCTestCase {
-    func testDeclaresPlannedInterface() { XCTAssertEqual(HighlightFeature.id, "highlight"); XCTAssertEqual(HighlightFeature.contractSha256, "c69bc213e79252eddd5ba698c7e4c69c1b55703c9ef3e1d96db1e7bdfbd89aef") }
+    func testDeclaresPlannedInterface() {
+        XCTAssertEqual(HighlightFeature.id, "highlight")
+        XCTAssertEqual(HighlightFeature.contractSha256, "c69bc213e79252eddd5ba698c7e4c69c1b55703c9ef3e1d96db1e7bdfbd89aef")
+    }
 
     func testBundledSampleParsesAndMatches() throws {
         guard let path = ProcessInfo.processInfo.environment["XSHELL_DIR"], !path.isEmpty else {

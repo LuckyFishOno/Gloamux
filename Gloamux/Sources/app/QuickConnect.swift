@@ -4,8 +4,12 @@ extension SavedConnection {
     static func quickTarget(_ input: String) -> Self? {
         let query = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let target = query.hasPrefix("ssh ") ? String(query.dropFirst(4)) : query
-        guard !target.isEmpty, target.utf8.count <= 1024,
-              !target.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) })
+        guard
+            !target.isEmpty, target.utf8.count <= 1024,
+            !target.unicodeScalars
+                .contains(where: {
+                    CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+                })
         else { return nil }
         let parts = target.split(separator: "@", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts[0].isEmpty, !parts[0].hasPrefix("-") else { return nil }
@@ -24,8 +28,10 @@ extension SavedConnection {
             portText = components.count == 2 ? components[1] : nil
         }
         let invalid = CharacterSet(charactersIn: "/\\[]?#")
-        guard !host.isEmpty, !host.hasPrefix("-"), !host.unicodeScalars.contains(where: invalid.contains),
-              !parts[0].unicodeScalars.contains(where: invalid.contains) else { return nil }
+        guard
+            !host.isEmpty, !host.hasPrefix("-"), !host.unicodeScalars.contains(where: invalid.contains),
+            !parts[0].unicodeScalars.contains(where: invalid.contains)
+        else { return nil }
         guard let port = portText.map({ Int($0) }) ?? 22, (1...65535).contains(port) else { return nil }
         return Self(host: String(host), port: port, username: String(parts[0]))
     }
@@ -35,7 +41,9 @@ struct QuickConnect: View {
     private struct Row: Identifiable {
         let item: SessionTreeNode
         let folder: String
-        var id: UUID { item.id }
+        var id: UUID {
+            item.id
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -63,7 +71,8 @@ struct QuickConnect: View {
     private var filtered: ArraySlice<Row> {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let query = term.hasPrefix("ssh ") && SavedConnection.quickTarget(term) != nil
-            ? String(term.dropFirst(4)) : term
+            ? String(term.dropFirst(4))
+            : term
         let words = query.split(whereSeparator: \.isWhitespace)
         return rows.filter { row in
             let address = row.item.connection.map { "\($0.username)@\($0.host):\($0.port)" } ?? ""
@@ -83,15 +92,21 @@ struct QuickConnect: View {
                     .textFieldStyle(.plain)
                     .focused($searchFocused)
                     .onSubmit { connect() }
-                    .onKeyPress(.upArrow) { move(-1); return .handled }
-                    .onKeyPress(.downArrow) { move(1); return .handled }
+                    .onKeyPress(.upArrow) { move(-1)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) { move(1)
+                        return .handled
+                    }
             }.padding(11).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
 
             if let direct = SavedConnection.quickTarget(search) {
                 Button { openDirect(direct) } label: {
-                    Label(String(format: T("Connect directly to %@"), "\(direct.username)@\(direct.host):\(direct.port)"),
-                          systemImage: "arrow.up.right")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Label(
+                        String(format: T("Connect directly to %@"), "\(direct.username)@\(direct.host):\(direct.port)"),
+                        systemImage: "arrow.up.right"
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }.buttonStyle(.borderless)
             }
 
@@ -122,15 +137,24 @@ struct QuickConnect: View {
                         }
                     }
                     .listStyle(.inset)
-                    .onChange(of: selection) { _, id in if let id { scroll.scrollTo(id) } }
+                    .onChange(of: selection) {
+                        _, id in if let id {
+                            scroll.scrollTo(id)
+                        }
+                    }
                 }
             }
-            DialogActions(cancel: { dismiss() }, title: T("Connect"),
-                          enabled: !(matches.isEmpty && SavedConnection.quickTarget(search) == nil)) { connect() }
+            DialogActions(
+                cancel: { dismiss() },
+                title: T("Connect"),
+                enabled: !(matches.isEmpty && SavedConnection.quickTarget(search) == nil)
+            ) { connect() }
         }
         .padding(22)
         .frame(width: 580, height: 435)
-        .onAppear { selection = matches.first?.id; searchFocused = true }
+        .onAppear { selection = matches.first?.id
+            searchFocused = true
+        }
         .onChange(of: search) { _, _ in
             selection = matches.first?.id
         }

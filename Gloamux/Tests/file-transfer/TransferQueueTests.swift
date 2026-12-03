@@ -1,21 +1,28 @@
-import XCTest
+@testable import App
+import Combine
+@testable import FileTransfer
 import Foundation
 import Ssh
-import Combine
-@testable import App
-@testable import FileTransfer
+import XCTest
 
 /// The transfer queue and file tree against a real `sftp-server`.
-@MainActor final class TransferQueueTests: XCTestCase {
+@MainActor
+final class TransferQueueTests: XCTestCase {
     private func connected(_ port: Int) async throws -> (WorkspaceModel, SessionTab, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-queue-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let model = try WorkspaceModel(storage: root.appendingPathComponent("workspace")), tab = model.tabs[0]
-        tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+        tab.host = "127.0.0.1"
+        tab.port = String(port)
+        tab.username = "tester"
+        tab.password = "secret"
         let connect = Task { await model.connect(tab) }
         for _ in 0..<300 {
-            if tab.hostKeyPrompt != nil { model.answerHostKey(tab, approve: true); break }
+            if tab.hostKeyPrompt != nil {
+                model.answerHostKey(tab, approve: true)
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         await connect.value
@@ -36,7 +43,12 @@ import Combine
         for case let file as URL in FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil)! {
             var isDirectory: ObjCBool = false
             FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory)
-            if !isDirectory.boolValue { found[String(file.standardizedFileURL.path.dropFirst(base.count + 1))] = try? Data(contentsOf: file) }
+            if
+                !isDirectory
+                    .boolValue
+            {
+                found[String(file.standardizedFileURL.path.dropFirst(base.count + 1))] = try? Data(contentsOf: file)
+            }
         }
         return found
     }
@@ -46,8 +58,14 @@ import Combine
             let (model, tab, local) = try await self.connected(port)
             let queue = model.transfers
             let project = local.appendingPathComponent("project")
-            try FileManager.default.createDirectory(at: project.appendingPathComponent("src/deep"), withIntermediateDirectories: true)
-            try FileManager.default.createDirectory(at: project.appendingPathComponent("empty"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: project.appendingPathComponent("src/deep"),
+                withIntermediateDirectories: true
+            )
+            try FileManager.default.createDirectory(
+                at: project.appendingPathComponent("empty"),
+                withIntermediateDirectories: true
+            )
             // Sizes around the chunk and window edges, plus one large enough to need many pipelined windows.
             let big = Data((0..<1_300_007).map { UInt8(($0 * 31) % 253) })
             try big.write(to: project.appendingPathComponent("src/deep/big.bin"))
@@ -61,9 +79,15 @@ import Combine
             XCTAssertEqual(queue.items.last?.fileCount, 4)
             XCTAssertEqual(queue.items.last?.filesDone, 4)
             XCTAssertEqual(self.files(under: remote.appendingPathComponent("project")), self.files(under: project))
-            XCTAssertTrue(FileManager.default.fileExists(atPath: remote.appendingPathComponent("project/empty").path), "Empty folders are created")
-            XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: remote.appendingPathComponent("project").path)
-                .contains { $0.hasSuffix(".partial") }, "No temporary upload names remain")
+            XCTAssertTrue(
+                FileManager.default.fileExists(atPath: remote.appendingPathComponent("project/empty").path),
+                "Empty folders are created"
+            )
+            XCTAssertFalse(
+                try FileManager.default.contentsOfDirectory(atPath: remote.appendingPathComponent("project").path)
+                    .contains { $0.hasSuffix(".partial") },
+                "No temporary upload names remain"
+            )
 
             let back = local.appendingPathComponent("back")
             try FileManager.default.createDirectory(at: back, withIntermediateDirectories: true)
@@ -82,7 +106,8 @@ import Combine
             let queue = model.transfers
             try Data("server copy".utf8).write(to: remote.appendingPathComponent("notes.txt"))
             let mine = local.appendingPathComponent("notes.txt"), other = local.appendingPathComponent("other.txt")
-            try Data("my copy".utf8).write(to: mine); try Data("other".utf8).write(to: other)
+            try Data("my copy".utf8).write(to: mine)
+            try Data("other".utf8).write(to: other)
 
             let conflicts = await queue.remoteConflicts(["notes.txt", "other.txt"], in: remote.path, via: tab)
             XCTAssertEqual(conflicts, ["notes.txt"])
@@ -102,7 +127,9 @@ import Combine
             queue.download([(remote.appendingPathComponent("missing.bin").path, false)], to: local, via: tab, policy: .replace)
             queue.download([(remote.appendingPathComponent("other.txt").path, false)], to: local, via: tab, policy: .skip)
             try await self.settle(queue)
-            if case .failed = queue.items[queue.items.count - 2].state {} else { XCTFail("A missing file fails its item only") }
+            if case .failed = queue.items[queue.items.count - 2].state {} else {
+                XCTFail("A missing file fails its item only")
+            }
             XCTAssertEqual(queue.items.last?.state, .skipped)
             XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: local.path).contains { $0.hasSuffix(".partial") })
 
@@ -127,7 +154,9 @@ import Combine
             await model.disconnect(tab)
             queue.upload([file], to: remote.path, via: tab, policy: .replace)
             try await self.settle(queue)
-            if case .failed = queue.items.last?.state {} else { XCTFail("A disconnected session fails the item") }
+            if case .failed = queue.items.last?.state {} else {
+                XCTFail("A disconnected session fails the item")
+            }
             await model.closeAll()
         }
     }
@@ -135,7 +164,10 @@ import Combine
     func testTheRemoteTreeOpensFoldersLazilyAndDeletesFoldersWithTheirContents() async throws {
         try await OpenSSHFixture.withServer { port, remote in
             let (model, tab, _) = try await self.connected(port)
-            try FileManager.default.createDirectory(at: remote.appendingPathComponent("logs/2026"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: remote.appendingPathComponent("logs/2026"),
+                withIntermediateDirectories: true
+            )
             try Data("x".utf8).write(to: remote.appendingPathComponent("logs/2026/app.log"))
             try Data("y".utf8).write(to: remote.appendingPathComponent("top.txt"))
             let tree = tab.remoteTree
@@ -169,7 +201,10 @@ import Combine
         let tree = LocalTreeState()
         XCTAssertEqual(tree.root, LocalTreeState.home, "The local tree opens at the home folder")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-local-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root.appendingPathComponent("b-folder/inner"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("b-folder/inner"),
+            withIntermediateDirectories: true
+        )
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         try Data("x".utf8).write(to: root.appendingPathComponent("a.txt"))
         try Data("h".utf8).write(to: root.appendingPathComponent(".hidden"))
@@ -186,10 +221,15 @@ import Combine
 }
 
 /// Interrupted copies over a real `sftp-server`.
-@MainActor final class TransferResumeTests: XCTestCase {
+@MainActor
+final class TransferResumeTests: XCTestCase {
     func testSFTPContinuesCopiesFromAnOffsetAndChangesPermissions() async throws {
         try await OpenSSHFixture.withServer { port, remote in
-            let ssh = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"), credential: .password("secret"), hostKey: .acceptAny)
+            let ssh = try await SSHSession.connect(
+                settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
+                credential: .password("secret"),
+                hostKey: .acceptAny
+            )
             let sftp = try await SFTPTransfer.open(ssh)
             XCTAssertTrue(sftp.isOpen)
             let body = Data((0..<200_000).map { UInt8($0 % 251) })
@@ -223,10 +263,16 @@ import Combine
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
             let model = try WorkspaceModel(storage: root.appendingPathComponent("workspace")), tab = model.tabs[0]
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let connect = Task { await model.connect(tab) }
             for _ in 0..<300 {
-                if tab.hostKeyPrompt != nil { model.answerHostKey(tab, approve: true); break }
+                if tab.hostKeyPrompt != nil {
+                    model.answerHostKey(tab, approve: true)
+                    break
+                }
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
             await connect.value
@@ -259,10 +305,16 @@ extension TransferResumeTests {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
             let model = try WorkspaceModel(storage: root.appendingPathComponent("workspace")), tab = model.tabs[0]
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let connect = Task { await model.connect(tab) }
             for _ in 0..<300 {
-                if tab.hostKeyPrompt != nil { model.answerHostKey(tab, approve: true); break }
+                if tab.hostKeyPrompt != nil {
+                    model.answerHostKey(tab, approve: true)
+                    break
+                }
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
             await connect.value
@@ -279,7 +331,11 @@ extension TransferResumeTests {
             let kept = (try FileManager.default.attributesOfItem(atPath: partial)[.size] as? NSNumber)?.uint64Value ?? 0
             XCTAssertGreaterThan(kept, 0, "The bytes already copied are kept")
             var lowest = UInt64.max
-            let watch = item.$bytes.sink { if $0 > 0 { lowest = min(lowest, $0) } }
+            let watch = item.$bytes.sink {
+                if $0 > 0 {
+                    lowest = min(lowest, $0)
+                }
+            }
             queue.retry(item)
             for _ in 0..<2000 where queue.isActive { try await Task.sleep(nanoseconds: 10_000_000) }
             watch.cancel()
@@ -293,7 +349,8 @@ extension TransferResumeTests {
 }
 
 /// Remote files edited on the Mac, permissions, and drag copies, over a real `sftp-server`.
-@MainActor final class RemoteFileActionTests: XCTestCase {
+@MainActor
+final class RemoteFileActionTests: XCTestCase {
     func testPermissionBitsKeepSpecialBits() {
         XCTAssertEqual(PermissionsSheet.mode(0o640, keeping: 0o104755), 0o4640)
         XCTAssertEqual(PermissionsSheet.mode(0o755, keeping: nil), 0o755)
@@ -308,10 +365,16 @@ extension TransferResumeTests {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: root) }
             let model = try WorkspaceModel(storage: root.appendingPathComponent("workspace")), tab = model.tabs[0]
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let connect = Task { await model.connect(tab) }
             for _ in 0..<300 {
-                if tab.hostKeyPrompt != nil { model.answerHostKey(tab, approve: true); break }
+                if tab.hostKeyPrompt != nil {
+                    model.answerHostKey(tab, approve: true)
+                    break
+                }
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
             await connect.value
@@ -319,7 +382,10 @@ extension TransferResumeTests {
             let script = remote.appendingPathComponent("run.sh")
             try Data("echo one\n".utf8).write(to: script)
             try await model.setPermissions([(script.path, 0o100644)], to: 0o755, in: tab)
-            XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value, 0o755)
+            XCTAssertEqual(
+                (try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value,
+                0o755
+            )
 
             let editor = RemoteEditor.shared
             await editor.open(script.path, size: nil, in: tab, model: model, launches: false)
@@ -330,19 +396,26 @@ extension TransferResumeTests {
             editor.check()
             XCTAssertTrue(edit.changed)
             var asked = false
-            await editor.upload(edit, model: model) { _ in asked = true; return true }
+            await editor.upload(edit, model: model) { _ in asked = true
+                return true
+            }
             XCTAssertFalse(asked, "Nobody else changed the server's copy")
             XCTAssertNil(edit.error)
             XCTAssertFalse(edit.changed)
             XCTAssertEqual(try String(contentsOf: script, encoding: .utf8), "echo two\n")
-            XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value, 0o755,
-                           "The uploaded copy keeps the execute bit")
+            XCTAssertEqual(
+                (try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value,
+                0o755,
+                "The uploaded copy keeps the execute bit"
+            )
 
             // Someone changes the server's copy; uploading now asks first.
             try Data("echo server\n".utf8).write(to: script)
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 120)], ofItemAtPath: script.path)
             try Data("echo three\n".utf8).write(to: edit.localURL)
-            await editor.upload(edit, model: model) { _ in asked = true; return false }
+            await editor.upload(edit, model: model) { _ in asked = true
+                return false
+            }
             XCTAssertTrue(asked)
             XCTAssertEqual(try String(contentsOf: script, encoding: .utf8), "echo server\n", "Declining keeps the server's copy")
             await editor.upload(edit, model: model) { _ in true }
@@ -354,9 +427,17 @@ extension TransferResumeTests {
             XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
 
             // A drag to Finder copies the file, or a whole folder, into a private folder first.
-            try FileManager.default.createDirectory(at: remote.appendingPathComponent("tree/inner"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: remote.appendingPathComponent("tree/inner"),
+                withIntermediateDirectories: true
+            )
             try Data("leaf".utf8).write(to: remote.appendingPathComponent("tree/inner/leaf.txt"))
-            let copy = try await RemoteFileDrag.fetch(remote.appendingPathComponent("tree").path, isDirectory: true, tab: tab, model: model)
+            let copy = try await RemoteFileDrag.fetch(
+                remote.appendingPathComponent("tree").path,
+                isDirectory: true,
+                tab: tab,
+                model: model
+            )
             XCTAssertTrue(RemoteFileDrag.isOwnCopy(copy))
             XCTAssertEqual(try String(contentsOf: copy.appendingPathComponent("inner/leaf.txt"), encoding: .utf8), "leaf")
             try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())

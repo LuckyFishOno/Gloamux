@@ -1,6 +1,6 @@
-import XCTest
-import GloamuxShared
 @testable import App
+import GloamuxShared
+import XCTest
 
 final class AppFeatureTests: XCTestCase {
     func testDeclaresPlannedInterface() {

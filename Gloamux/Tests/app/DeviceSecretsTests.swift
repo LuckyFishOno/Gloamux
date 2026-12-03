@@ -1,10 +1,11 @@
-import XCTest
+@testable import App
 import CryptoKit
 import Foundation
 import MasterPassword
-@testable import App
+import XCTest
 
-@MainActor final class DeviceSecretsTests: XCTestCase {
+@MainActor
+final class DeviceSecretsTests: XCTestCase {
     private func directory() throws -> URL {
         try XCTSkipUnless(DeviceSecrets.isAvailable, "Needs a Secure Enclave")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-device-\(UUID().uuidString)")
@@ -49,10 +50,18 @@ import MasterPassword
         let peerKey = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(object["peerKey"] as? String)))
         let shared = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: enclaveKey)
             .sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(x963Representation: peerKey))
-        let legacyKey = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(), sharedInfo: Data("MShell saved sign-ins v1".utf8),
-                                                       outputByteCount: 32)
+        let legacyKey = shared.hkdfDerivedSymmetricKey(
+            using: SHA256.self,
+            salt: Data(),
+            sharedInfo: Data("MShell saved sign-ins v1".utf8),
+            outputByteCount: 32
+        )
         let id = "bob@[server]:22"
-        let legacySealed = try XCTUnwrap(try AES.GCM.seal(Data("from-mshell".utf8), using: legacyKey, authenticating: Data(id.utf8)).combined)
+        let legacySealed = try XCTUnwrap(try AES.GCM.seal(
+            Data("from-mshell".utf8),
+            using: legacyKey,
+            authenticating: Data(id.utf8)
+        ).combined)
         var entries = try XCTUnwrap(object["entries"] as? [String: Any])
         entries[id] = legacySealed.base64EncodedString()
         object["entries"] = entries
@@ -70,7 +79,8 @@ import MasterPassword
 
     func testAPasswordThatSignedInConnectsAgainAfterARestartWithoutUnlocking() async throws {
         let root = try directory()
-        let vaultURL = root.appendingPathComponent("password-vault.json"), deviceURL = root.appendingPathComponent("saved-sign-ins.json")
+        let vaultURL = root.appendingPathComponent("password-vault.json"),
+            deviceURL = root.appendingPathComponent("saved-sign-ins.json")
         let vault = try CredentialVault(url: vaultURL, deviceSecrets: deviceURL)
         let savesWithoutUnlock = await vault.savesWithoutUnlock
         XCTAssertTrue(savesWithoutUnlock)
@@ -83,8 +93,14 @@ import MasterPassword
         XCTAssertFalse(FileManager.default.fileExists(atPath: vaultURL.path), "No master password is needed to save.")
 
         // The server refused it: forget it so the form asks for the new one.
-        await restarted.forgetForSession(id: "alice@[server]:22", matching: "remembered", generation: await restarted.sessionGeneration)
-        do { _ = try await restarted.password(id: "alice@[server]:22"); XCTFail("A refused password must be forgotten") } catch {}
+        await restarted.forgetForSession(
+            id: "alice@[server]:22",
+            matching: "remembered",
+            generation: await restarted.sessionGeneration
+        )
+        do { _ = try await restarted.password(id: "alice@[server]:22")
+            XCTFail("A refused password must be forgotten")
+        } catch { }
 
         try await restarted.save(id: "bob@[server]:22", password: "typed")
         let saved = try await CredentialVault(url: vaultURL, deviceSecrets: deviceURL).password(id: "bob@[server]:22")
@@ -93,14 +109,17 @@ import MasterPassword
 
     func testTheVaultIsASeparateCopyUsedWhileUnlockedAndNeverEmptiedByUnlocking() async throws {
         let root = try directory()
-        let vaultURL = root.appendingPathComponent("password-vault.json"), deviceURL = root.appendingPathComponent("saved-sign-ins.json")
+        let vaultURL = root.appendingPathComponent("password-vault.json"),
+            deviceURL = root.appendingPathComponent("saved-sign-ins.json")
         let vault = try CredentialVault(url: vaultURL, deviceSecrets: deviceURL)
         try await vault.create(password: "master-secret", iterations: 100)
         try await vault.addToVault(id: "alice@[server]:22", secret: "kept-in-vault")
         await vault.lock()
 
         let restarted = try CredentialVault(url: vaultURL, deviceSecrets: deviceURL)
-        do { _ = try await restarted.password(id: "alice@[server]:22"); XCTFail("A vault copy needs the vault unlocked") } catch {}
+        do { _ = try await restarted.password(id: "alice@[server]:22")
+            XCTFail("A vault copy needs the vault unlocked")
+        } catch { }
         try await restarted.unlock(password: "master-secret")
         await restarted.persistSessionSecrets()
         let secret = try await restarted.password(id: "alice@[server]:22")
@@ -113,9 +132,13 @@ import MasterPassword
     func testASessionMarkedToAskConfirmsTheOwnerBeforeUsingSavedSecrets() async throws {
         let model = try WorkspaceModel(storage: directory())
         var reasons: [String] = []
-        model.confirmOwner = { reasons.append($0); throw CancellationError() }
+        model.confirmOwner = { reasons.append($0)
+            throw CancellationError()
+        }
         let tab = model.addTab()
-        tab.host = "127.0.0.1"; tab.port = "1"; tab.username = "alice"
+        tab.host = "127.0.0.1"
+        tab.port = "1"
+        tab.username = "alice"
         tab.confirmsEachConnection = true
         // A new session has nothing saved yet, so its first connection has nothing for Touch ID to guard.
         await model.connect(tab)
@@ -140,7 +163,9 @@ import MasterPassword
 
         // A key is something this Mac keeps for the session, so it is guarded from the first connection.
         let keyed = model.addTab()
-        keyed.host = "127.0.0.1"; keyed.port = "1"; keyed.username = "bob"
+        keyed.host = "127.0.0.1"
+        keyed.port = "1"
+        keyed.username = "bob"
         keyed.identityPath = "/keys/id_ed25519"
         keyed.confirmsEachConnection = true
         await model.connect(keyed)
@@ -156,7 +181,8 @@ import MasterPassword
 
     func testTheSavedListShowsEachPlaceAndDeletesOnlyThatCopy() async throws {
         let root = try directory()
-        let vaultURL = root.appendingPathComponent("password-vault.json"), deviceURL = root.appendingPathComponent("saved-sign-ins.json")
+        let vaultURL = root.appendingPathComponent("password-vault.json"),
+            deviceURL = root.appendingPathComponent("saved-sign-ins.json")
         let vault = try CredentialVault(url: vaultURL, deviceSecrets: deviceURL)
         try await vault.save(id: "alice@[server]:22", password: "mac-copy")
         let onMac = await vault.savedEntries()
@@ -170,8 +196,12 @@ import MasterPassword
         XCTAssertEqual(both.map(\.place), [.thisMac, .vault], "Creating the vault leaves the copy on this Mac.")
 
         await vault.lock()
-        do { _ = try await vault.revealSaved(id: "alice@[server]:22", in: .vault); XCTFail("A locked vault entry stays hidden") } catch {}
-        do { try await vault.removeSaved(id: "alice@[server]:22", from: .vault); XCTFail("Deleting a vault entry needs an unlock") } catch {}
+        do { _ = try await vault.revealSaved(id: "alice@[server]:22", in: .vault)
+            XCTFail("A locked vault entry stays hidden")
+        } catch { }
+        do { try await vault.removeSaved(id: "alice@[server]:22", from: .vault)
+            XCTFail("Deleting a vault entry needs an unlock")
+        } catch { }
         try await vault.unlock(password: "master-secret")
         try await vault.removeSaved(id: "alice@[server]:22", from: .vault)
         let left = await vault.savedEntries()
@@ -180,9 +210,20 @@ import MasterPassword
 
     func testTheListNamesTheSessionsThatUseEachSignInAndNeedsTheOwner() async throws {
         let model = try WorkspaceModel(storage: directory())
-        try model.sessionTree.add(name: "Build server", parent: nil, connection: SavedConnection(host: "build.test", username: "alice"))
-        try model.sessionTree.add(name: "Key login", parent: nil,
-                                  connection: SavedConnection(host: "key.test", username: "bob", identityPath: "/keys/id_ed25519"))
+        try model.sessionTree.add(
+            name: "Build server",
+            parent: nil,
+            connection: SavedConnection(host: "build.test", username: "alice")
+        )
+        try model.sessionTree.add(
+            name: "Key login",
+            parent: nil,
+            connection: SavedConnection(
+                host: "key.test",
+                username: "bob",
+                identityPath: "/keys/id_ed25519"
+            )
+        )
         try await model.vault.save(id: "alice@[build.test]:22", password: "one")
         try await model.vault.save(id: WorkspaceModel.passphraseID("/keys/id_ed25519"), password: "two")
         let items = await model.savedSignIns()
@@ -202,8 +243,11 @@ import MasterPassword
     func testRemovingAKeyMakesTheNextConnectionAskForThePasswordAgain() async throws {
         let model = try WorkspaceModel(storage: directory())
         let path = "/keys/id_ed25519"
-        let id = try model.sessionTree.add(name: "Key login", parent: nil,
-                                           connection: SavedConnection(host: "key.test", username: "bob", identityPath: path))
+        let id = try model.sessionTree.add(
+            name: "Key login",
+            parent: nil,
+            connection: SavedConnection(host: "key.test", username: "bob", identityPath: path)
+        )
         try await model.vault.save(id: WorkspaceModel.passphraseID(path), password: "phrase")
         try await model.vault.save(id: "bob@[key.test]:22", password: "account-password")
         let node = try XCTUnwrap(model.sessionTree.node(id))
@@ -230,10 +274,18 @@ import MasterPassword
     func testWithAVaultPasswordsThatSignInStillConnectWhileItIsLocked() async throws {
         let root = try directory()
         let model = try WorkspaceModel(storage: root)
-        await model.vault.rememberWorking(id: "alice@[server]:22", secret: "remembered-before", generation: await model.vault.sessionGeneration)
+        await model.vault.rememberWorking(
+            id: "alice@[server]:22",
+            secret: "remembered-before",
+            generation: await model.vault.sessionGeneration
+        )
         await model.configureVault(password: "master-secret", create: true)
         XCTAssertTrue(model.savesWithoutUnlock, "The vault does not take over remembering passwords.")
-        await model.vault.rememberWorking(id: "bob@[server]:22", secret: "signed-in", generation: await model.vault.sessionGeneration)
+        await model.vault.rememberWorking(
+            id: "bob@[server]:22",
+            secret: "signed-in",
+            generation: await model.vault.sessionGeneration
+        )
         await model.closeAll()
 
         let restarted = try WorkspaceModel(storage: root)
@@ -250,14 +302,18 @@ import MasterPassword
         let model = try WorkspaceModel(storage: directory())
         await model.configureVault(password: "master-secret", create: true)
         let tab = model.addTab()
-        tab.host = "server.test"; tab.username = "alice"; tab.password = "typed"
+        tab.host = "server.test"
+        tab.username = "alice"
+        tab.password = "typed"
         XCTAssertFalse(model.vaultEntries.contains(tab.credentialID))
         await model.savePassword(tab)
         XCTAssertTrue(model.vaultEntries.contains(tab.credentialID), "The form shows it is in the vault.")
 
         await model.removeFromVault(tab)
         XCTAssertFalse(model.vaultEntries.contains(tab.credentialID))
-        do { _ = try await model.vault.password(id: tab.credentialID); XCTFail("The next connection asks for the password") } catch {}
+        do { _ = try await model.vault.password(id: tab.credentialID)
+            XCTFail("The next connection asks for the password")
+        } catch { }
         await model.closeAll()
     }
 
@@ -271,19 +327,28 @@ import MasterPassword
 
         // Only the vault holds this password: one Touch ID prompt reads it, and it counts as the per-connection check.
         let vaultOnly = model.addTab()
-        vaultOnly.host = "127.0.0.1"; vaultOnly.port = "1"; vaultOnly.username = "alice"; vaultOnly.confirmsEachConnection = true
+        vaultOnly.host = "127.0.0.1"
+        vaultOnly.port = "1"
+        vaultOnly.username = "alice"
+        vaultOnly.confirmsEachConnection = true
         try await model.vault.addToVault(id: vaultOnly.credentialID, secret: "in-vault")
         await model.lockVault()
         await model.connect(vaultOnly)
         XCTAssertEqual(prompts.count, 1)
         XCTAssertEqual(checks, 0, "The Touch ID that read the password is the only prompt.")
         XCTAssertEqual(model.vaultState, "Locked", "Touch ID for a connection does not unlock the vault.")
-        XCTAssertNotEqual(vaultOnly.error, "No password is saved for this account. Enter a connection password.",
-                          "The vault password was used; only the closed test port stops the connection.")
+        XCTAssertNotEqual(
+            vaultOnly.error,
+            "No password is saved for this account. Enter a connection password.",
+            "The vault password was used; only the closed test port stops the connection."
+        )
 
         // Remembered on this Mac and set to ask: the per-connection check asks, every time.
         let asking = model.addTab()
-        asking.host = "127.0.0.1"; asking.port = "1"; asking.username = "bob"; asking.confirmsEachConnection = true
+        asking.host = "127.0.0.1"
+        asking.port = "1"
+        asking.username = "bob"
+        asking.confirmsEachConnection = true
         try await model.vault.save(id: asking.credentialID, password: "on-mac")
         await model.connect(asking)
         await model.connect(asking)
@@ -292,7 +357,10 @@ import MasterPassword
 
         // Not set to ask: connects with the password on this Mac and no prompt.
         let quiet = model.addTab()
-        quiet.host = "127.0.0.1"; quiet.port = "1"; quiet.username = "carol"; quiet.confirmsEachConnection = false
+        quiet.host = "127.0.0.1"
+        quiet.port = "1"
+        quiet.username = "carol"
+        quiet.confirmsEachConnection = false
         try await model.vault.save(id: quiet.credentialID, password: "on-mac")
         await model.connect(quiet)
         XCTAssertEqual(checks, 2)
@@ -310,7 +378,10 @@ import MasterPassword
         let connection = SavedConnection(host: "server.test", username: "alice", confirmsEachConnection: true)
         let decoded = try JSONDecoder().decode(SavedConnection.self, from: JSONEncoder().encode(connection))
         XCTAssertTrue(decoded.asksEachConnection)
-        let existing = try JSONDecoder().decode(SavedConnection.self, from: Data(#"{"host":"old.test","port":22,"username":"bob"}"#.utf8))
+        let existing = try JSONDecoder().decode(
+            SavedConnection.self,
+            from: Data(#"{"host":"old.test","port":22,"username":"bob"}"#.utf8)
+        )
         XCTAssertFalse(existing.asksEachConnection, "Sessions saved before the setting existed keep it off.")
         XCTAssertTrue(SessionTab().confirmsEachConnection, "A new connection starts with it on.")
     }
@@ -319,11 +390,17 @@ import MasterPassword
 private final class PromptCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
-    var count: Int { lock.withLock { value } }
-    func add() { lock.withLock { value += 1 } }
+    var count: Int {
+        lock.withLock { value }
+    }
+
+    func add() {
+        lock.withLock { value += 1 }
+    }
 }
 
-@MainActor final class AskChangeAuthorizationTests: XCTestCase {
+@MainActor
+final class AskChangeAuthorizationTests: XCTestCase {
     func testTheMasterPasswordIsCheckedWithoutUnlockingTheVault() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ask-change-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }

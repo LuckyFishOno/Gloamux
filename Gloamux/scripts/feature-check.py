@@ -18,7 +18,9 @@ proposed command. Exit status: 0 when every check passed, 1 when any failed, 2 f
 """
 
 import argparse
+import base64
 import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -204,8 +206,39 @@ class FeatureCheck:
             return "trusted, listed, exported"
         c("hosts: trust, list, export, history", hosts)
 
-        cli("sessions", "add", "Fixture", "ssh", "127.0.0.1", fixture.user, fixture.port)
-        cli("sessions", "auth", "Fixture", "key", fixture.client_key)
+        def ftps_certificate():
+            cli("sessions", "add", "Secure files", "ftps", "198.51.100.40", "ops", 21)
+            fingerprint = "ab" * 32
+            cli("sessions", "cert", "Secure files", fingerprint)
+            expect(cli.json("sessions", "show", "Secure files").get("certificate") == fingerprint, "show lacks the certificate")
+            cli("sessions", "cert", "Secure files", "-")
+            expect(cli.json("sessions", "show", "Secure files").get("certificate") is None, "- did not forget it")
+            self.fails("sessions", "cert", "Secure files", "SHA256:abc")
+            cli("sessions", "remove", "Secure files")
+            return "set, shown, forgotten, bad value refused"
+        c("sessions: FTPS certificate", ftps_certificate)
+
+        def host_key_changes():
+            endpoint = f"[127.0.0.1]:{fixture.port}"
+            other = self.scratch / "other_host"
+            stress.run(["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(other)])
+            body = (other.parent / "other_host.pub").read_text().split()
+            digest = hashlib.sha256(base64.b64decode(body[1])).digest()
+            new = "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
+            self.fails("hosts", "replace", endpoint, f"{body[0]} {body[1]}", new, "SHA256:wrong")
+            cli("hosts", "replace", endpoint, f"{body[0]} {body[1]}", new, fixture.fingerprint)
+            expect(new in json.dumps(cli.json("hosts", "list")), "the new key is not trusted")
+            cli("hosts", "remove", endpoint)
+            expect(cli.json("hosts", "list") == [], "remove left the key")
+            actions = [entry["action"] for entry in cli.json("hosts", "history")]
+            expect(actions[-2:] == ["replaced", "removed"], f"history {actions}")
+            cli("hosts", "clear-history")
+            expect(cli.json("hosts", "history") == [], "history not cleared")
+            cli("hosts", "trust", endpoint, fixture.host_key, fixture.fingerprint)
+            return "replace, remove, clear-history"
+        c("hosts: replace, remove, clear-history", host_key_changes)
+
+        fixture.add_session(cli)
         data = fixture.data
 
         def files(protocol):
@@ -340,6 +373,24 @@ class FeatureCheck:
         c("settings: list, get, set, reset", settings)
         c("settings: bad value is refused", lambda: self.fails("settings", "set", "terminal.scrollback", "lots"))
 
+        def newer_settings():
+            # Settings added after the first CLI release: clicking in a command, and the automatic update check.
+            names = ("terminal.command-cursor", "updates.check-automatically")
+            listed = json.dumps(cli.json("settings", "list"))
+            for name in names:
+                expect(name in listed, f"{name} is not listed")
+                expect(cli.json("settings", "get", name)[name] is True, f"{name} is not on by default")
+            if not self.own_settings:
+                return "listed and on; set and reset left out for the installed app's settings"
+            for name in names:
+                cli("settings", "set", name, "off")
+                expect(cli.json("settings", "get", name)[name] is False, f"{name} did not turn off")
+                cli("settings", "reset", name)
+                expect(cli.json("settings", "get", name)[name] is True, f"{name} did not reset")
+            self.fails("settings", "set", "terminal.command-cursor", "maybe")
+            return "listed, off, reset, bad value refused"
+        c("settings: command cursor and update checks", newer_settings)
+
         def config():
             backup = self.scratch / "all.gloamuxconfig"
             cli("config", "export", backup)
@@ -358,6 +409,35 @@ class FeatureCheck:
         c("recordings: list", lambda: f"{len(cli.json('recordings', 'list'))} recordings")
         c("videos: list", lambda: f"{len(cli.json('videos', 'list'))} videos")
         c("benchmark", lambda: len(json.loads(stress.run([str(stress.CLI), "benchmark", "--megabytes", "2", "--json"], timeout=300)[1])["results"]))
+        def feedback():
+            # Only --dry-run, which prints the request instead of sending it: the check never reaches the service.
+            expect("feedback" in stress.run([str(stress.CLI), "--help"])[1], "gloamux --help does not list feedback")
+            rated = json.loads(stress.run([str(stress.CLI), "feedback", "--rating", "4", "--message", "fine", "--dry-run"])[1])
+            expect(rated == {"app_version": rated.get("app_version"), "category": "feedback", "message": "fine",
+                             "rating": 4, "source": "cli"}, f"general feedback: {rated}")
+            bug = json.loads(stress.run([str(stress.CLI), "feedback", "--category", "bug", "--area", "terminal",
+                                         "--message", "it broke", "--steps", "open a tab", "--email",
+                                         "tester@example.com", "--dry-run"])[1])
+            expect(bug["area"] == "terminal" and bug["email"] == "tester@example.com" and "rating" not in bug
+                   and bug["message"] == "it broke\n\nSteps to reproduce:\nopen a tab", f"bug report: {bug}")
+            piped = stress.run([str(stress.CLI), "feedback", "--category", "feature", "--message-stdin", "--dry-run"],
+                               stdin="from standard input\n")[1]
+            expect(json.loads(piped)["message"].startswith("from standard input"), f"--message-stdin: {piped}")
+            refused = [
+                ("feedback", "--category", "bug", "--message", "x"),
+                ("feedback", "--area", "terminal", "--message", "x"),
+                ("feedback", "--category", "bug", "--area", "terminal", "--rating", "3", "--message", "x"),
+                ("feedback", "--rating", "6", "--message", "x"),
+                ("feedback", "--category", "praise", "--message", "x"),
+                ("feedback", "--category", "bug", "--area", "terminal", "--message", "x", "--email", "not-an-address"),
+                ("feedback", "--category", "bug", "--area", "terminal", "--message", " "),
+            ]
+            for args in refused:
+                process = subprocess.run([str(stress.CLI), *args, "--dry-run"], capture_output=True, text=True, timeout=60)
+                expect(process.returncode == 2 and process.stderr.strip() and not process.stdout.strip(),
+                       f"{' '.join(args[1:])}: exit {process.returncode} {process.stdout[:80]!r}")
+            return f"3 dry-run payloads; {len(refused)} usage errors exit 2"
+        c("feedback: dry-run payloads, usage errors", feedback)
         c("tabs need the running app", lambda: self.fails("tabs", "list"))
         c("web needs the running app", lambda: self.fails("web", "list"))
 
@@ -365,7 +445,8 @@ class FeatureCheck:
 
     def start_app(self):
         fixture = next(item for item in self.cli.json("sessions", "list") if item["name"] == "Fixture")
-        (self.workspace / "agent-access.json").write_text(json.dumps({"enabled": True, "sessions": [fixture["id"]]}))
+        (self.workspace / "agent-access.json").write_text(json.dumps(
+            {"enabled": True, "sessions": [fixture["id"]], "readOnlyRuns": [fixture["id"]]}))
         self.app = subprocess.Popen([str(stress.APP_BINARY), "--workspace", str(self.workspace)],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + 40
@@ -403,19 +484,54 @@ class FeatureCheck:
             return "run, send, read"
         c("tabs: run, send, read", run_read)
 
+        def vt100():
+            # VT100 and VT220 output that vttest checks, printed by the shell and read back from the tab: line drawing
+            # in G0 and, through SO and SI, in G1; the British set; REP; and a soft reset that keeps the text.
+            cli("tabs", "run", local, r"printf '\033(0lqk\033(B \033)0\016mqj\017 \033(A#\033(B rep-a\033[2b\n'")
+            self.wait_text(local, "┌─┐ └─┘ £ rep-aaa")
+            cli("tabs", "run", local, r"printf 'kept-%d\033[!p\n' $((8*8))")
+            self.wait_text(local, "kept-64")
+            # In newline mode (LNM), `run` presses Return as the Return key does, sending a line feed after the
+            # carriage return; the shell still runs the command once.
+            cli("tabs", "run", local, r"printf '\033[20hlnm-on-%d\n' $((1+1))")
+            self.wait_text(local, "lnm-on-2")
+            cli("tabs", "run", local, "echo lnm-$((2+3))")
+            self.wait_text(local, "lnm-5")
+            cli("tabs", "run", local, r"printf '\033[20llnm-off-%d\n' $((1+2))")
+            self.wait_text(local, "lnm-off-3")
+            text = cli.json("tabs", "read", local, 40)["text"]
+            expect(text.count("lnm-5") == 1, f"the command ran more than once: {text[-300:]!r}")
+            return "line drawing, SO/SI, British, REP, DECSTR, newline mode"
+        c("terminal: VT100 character sets, REP, soft reset, newline mode", vt100)
+
         def tab_controls():
             cli("tabs", "rename", local, "Checks")
             cli("tabs", "select", local)
             for operation in ("readonly", "timestamps", "copy-mode", "log", "multiexec"):
                 cli("tabs", operation, local, "on")
                 cli("tabs", operation, local, "off")
+            cli("tabs", "timestamps", local, "on")
+            expect(cli.json("tabs", "show", local).get("timestamps") is True, "show lacks timestamps")
+            cli("tabs", "timestamps", local, "off")
+            names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+            keys = ["text", "text(bold)", "background"] + names + [f"{name}(bold)" for name in names]
+            scheme = self.scratch / "Dusk.xcs"
+            scheme.write_text("[Color Scheme]\r\n" + "".join(f"{key}=203040\r\n" for key in keys))
+            cli("tabs", "colors", local, scheme)
+            expect(cli.json("tabs", "show", local).get("colors") == "Dusk", "show lacks the color scheme")
+            cli("tabs", "colors", local, "-")
+            expect(cli.json("tabs", "show", local).get("colors") is None, "- kept the color scheme")
+            # send types without Return; run with no text then presses Return alone.
+            cli("tabs", "send", local, "echo alone-$((4+5))")
+            cli("tabs", "run", local, "")
+            self.wait_text(local, "alone-9")
             cli("tabs", "encoding", local, "utf8")
             cli("tabs", "integration", local)
             cli("tabs", "zmodem", local, "status")
             cli("tabs", "paste-history")
             for view in ("files", "session-log", "terminal"):
                 cli("tabs", "view", ssh, view)
-            return "rename, select, switches, encoding, integration, zmodem, view"
+            return "rename, select, switches, show, colors -, Return alone, encoding, integration, zmodem, view"
         c("tabs: names, switches, views", tab_controls)
 
         def splits():
@@ -430,6 +546,19 @@ class FeatureCheck:
             cli("tabs", "close", extra)
             return "duplicate, split, broadcast, unsplit, window, attach, close"
         c("tabs: split and windows", splits)
+
+        def quick_connect():
+            quick = cli.json("tabs", "connect", f"{self.sshd.user}@127.0.0.1:{self.sshd.port}", f"key={self.sshd.client_key}",
+                             "encoding=utf8")["id"]
+            self.wait_ready(quick)
+            shown = cli.json("tabs", "show", quick)
+            expect("session" not in shown, "a quick connection names a saved session")
+            cli("tabs", "run", quick, "echo quick-$((6+6))")
+            self.wait_text(quick, "quick-12")
+            self.fails("tabs", "connect", "someone@127.0.0.1", "confirm=on")
+            cli("tabs", "close", quick)
+            return "key=, encoding=, confirm refused"
+        c("tabs: connect with connection settings", quick_connect)
 
         def reconnect():
             cli("tabs", "disconnect", ssh)
@@ -460,8 +589,14 @@ class FeatureCheck:
         def quick_commands():
             cli("commands", "run", self.command, local)
             self.wait_text(local, "quick-42")
-            return "run"
-        c("commands: run into a tab", quick_commands)
+            cli("commands", "send", self.command, local)
+            cli("tabs", "run", local, "")
+            deadline = time.monotonic() + 15
+            while cli.json("tabs", "read", local, 40)["text"].count("quick-42") < 2:
+                expect(time.monotonic() < deadline, "send did not type the command")
+                time.sleep(0.3)
+            return "run, send"
+        c("commands: run and send into a tab", quick_commands)
 
         def runbook():
             cli("runbooks", "run", "Check", local)
@@ -543,13 +678,36 @@ class FeatureCheck:
                 tools = client.request("tools/list")["tools"]
                 listed = client.tool("list_sessions")
                 expect([item["name"] for item in listed] == ["Fixture"], "agent saw other sessions")
+                # Read-only commands run at once on this session, beside its terminal, with output and exit status.
+                ran = client.tool("run_command", {"session": "Fixture", "command": "uname -s", "reason": "feature check"})
+                expect(ran["status"] == "finished" and ran["exit_status"] == 0 and ran["output"] == "Darwin\n"
+                       and ran["reviewed"] is False, f"read-only run_command: {ran}")
+                failed = client.tool("run_command", {"session": "Fixture", "command": "ls /gloamux-feature-check-missing"})
+                expect(failed["status"] == "finished" and failed["exit_status"] != 0 and failed["errors"],
+                       f"failing run_command: {failed}")
                 proposal = client.tool("propose_command", {"session": "Fixture", "command": "uptime", "reason": "feature check"})
                 expect(client.tool("get_proposal", {"proposal": proposal["proposal"]})["status"] == "waiting", "ran without review")
-                return f"{len(tools)} tools"
+                # Shell syntax is never read-only: run_command waits for review (25 seconds), then answers waiting.
+                marker = self.scratch / "agent-wrote-this"
+                held = client.tool("run_command", {"session": "Fixture", "command": f"uname -s; touch {marker}"})
+                expect(held["status"] == "waiting" and held["reviewed"] is True and "output" not in held,
+                       f"a command with shell syntax ran without review: {held}")
+                expect(not marker.exists(), "the held command wrote its file")
+                return f"{len(tools)} tools; shell syntax waits for review"
             finally:
                 client.close()
-        c("mcp: tools, allowed sessions, proposals wait", mcp)
+        c("mcp: tools, allowed sessions, read-only run_command, proposals wait", mcp)
         c("agents: history after MCP", lambda: f"{len(self.cli.json('agents', 'history'))} events")
+
+        def agents_off():
+            cli("agents", "revoke", "Fixture")
+            expect(cli.json("agents", "status")["sessions"] == [], "revoke kept the session")
+            cli("agents", "off")
+            expect(cli.json("agents", "status")["enabled"] is False, "access still on")
+            cli("agents", "clear-history")
+            expect(cli.json("agents", "history") == [], "history not cleared")
+            return "revoke, off, clear-history"
+        c("agents: revoke, off, clear-history", agents_off)
 
         def dropdown():
             if not self.own_settings:
@@ -568,8 +726,14 @@ class FeatureCheck:
             cli("tabs", "close", ssh)
             records = cli.json("history", "list", 5)
             expect(any("Fixture" in json.dumps(record) for record in records), "no record of the SSH tab")
-            return f"{len(records)} records"
-        c("history: the SSH tab is recorded", close_and_history)
+            closed = [record for record in records if record["state"] != "connected"]
+            expect(closed, "no closed connection")
+            cli("history", "remove", closed[0]["id"])
+            expect(closed[0]["id"] not in json.dumps(cli.json("history", "list")), "remove left the record")
+            cli("history", "clear")
+            expect(all(record["state"] == "connected" for record in cli.json("history", "list")), "clear left a closed record")
+            return f"{len(records)} records; remove, clear"
+        c("history: the SSH tab is recorded; remove, clear", close_and_history)
 
         def lock():
             cli("workspace", "lock")

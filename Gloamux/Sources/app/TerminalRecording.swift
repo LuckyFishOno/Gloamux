@@ -4,10 +4,14 @@ import Terminal
 
 /// Records what a terminal shows, in the asciinema v2 format (asciicast). Only output is recorded, never keystrokes,
 /// and likely secrets (private keys, access tokens, `password=` values) are masked before anything is written.
-@MainActor final class TerminalRecordings: ObservableObject {
+@MainActor
+final class TerminalRecordings: ObservableObject {
     struct Recording: Identifiable, Equatable {
         let url: URL
-        var id: URL { url }
+        var id: URL {
+            url
+        }
+
         let title: String
         let date: Date
         let duration: TimeInterval
@@ -43,19 +47,26 @@ import Terminal
         reload()
     }
 
-    func isRecording(_ tab: SessionTab) -> Bool { active[tab.id] != nil }
+    func isRecording(_ tab: SessionTab) -> Bool {
+        active[tab.id] != nil
+    }
 
     func start(_ tab: SessionTab) {
         guard active[tab.id] == nil else { return }
-        active[tab.id] = TerminalRecorder(title: UIStrings.text(tab.title, language: UIStrings.language),
-                                          columns: tab.screen.cols, rows: tab.screen.rows)
+        active[tab.id] = TerminalRecorder(
+            title: UIStrings.text(tab.title, language: UIStrings.language),
+            columns: tab.screen.cols,
+            rows: tab.screen.rows
+        )
         tab.objectWillChange.send()
     }
 
     func output(_ tab: SessionTab, bytes: [UInt8]) {
         guard let recorder = active[tab.id] else { return }
         recorder.output(bytes)
-        if recorder.size > Self.limit { stop(tab) }
+        if recorder.size > Self.limit {
+            stop(tab)
+        }
     }
 
     func resize(_ tab: SessionTab, rows: Int, columns: Int) {
@@ -65,7 +76,8 @@ import Terminal
     /// Stops the tab's recording at once and saves it in the background: masking secrets and writing a recording
     /// near the size limit takes about a second, which would otherwise hold up every window. Await the task for
     /// the result.
-    @discardableResult func stop(_ tab: SessionTab) -> Task<StopResult, Never> {
+    @discardableResult
+    func stop(_ tab: SessionTab) -> Task<StopResult, Never> {
         guard let recorder = active.removeValue(forKey: tab.id) else { return Task { .nothingRecorded } }
         tab.objectWillChange.send()
         guard recorder.hasOutput else { return Task { .nothingRecorded } }
@@ -75,23 +87,30 @@ import Terminal
     /// Stops every recording, as quitting does, and saves each in the background.
     func stopAll() {
         for id in Array(active.keys) {
-            if let recorder = active.removeValue(forKey: id), recorder.hasOutput { enqueue(recorder.snapshot) }
+            if let recorder = active.removeValue(forKey: id), recorder.hasOutput {
+                enqueue(recorder.snapshot)
+            }
         }
     }
 
     /// Saves the recordings that could not be saved before. Returns the files written; any that fail again stay.
-    @discardableResult func retryUnsaved() async -> [URL] {
+    @discardableResult
+    func retryUnsaved() async -> [URL] {
         let waiting = unsaved
         unsaved = []
         var written: [URL] = []
         for snapshot in waiting {
-            if case .saved(let url) = await enqueue(snapshot).value { written.append(url) }
+            if case .saved(let url) = await enqueue(snapshot).value {
+                written.append(url)
+            }
         }
         return written
     }
 
     /// Drops the recordings that could not be saved.
-    func discardUnsaved() { unsaved = [] }
+    func discardUnsaved() {
+        unsaved = []
+    }
 
     /// Waits for the saves under way, at most `seconds`. Returns false if one is still running then.
     func finishSaving(within seconds: Double = 20) async -> Bool {
@@ -105,7 +124,8 @@ import Terminal
         return saving == 0
     }
 
-    @discardableResult private func enqueue(_ snapshot: RecordingSnapshot) -> Task<StopResult, Never> {
+    @discardableResult
+    private func enqueue(_ snapshot: RecordingSnapshot) -> Task<StopResult, Never> {
         let previous = lastSave, folder = folder
         saving += 1
         let task = Task { @MainActor [weak self] () -> StopResult in
@@ -119,7 +139,9 @@ import Terminal
                 return .saved(url)
             case .failure:
                 self.unsaved.append(snapshot)
-                if self.unsaved.count > Self.unsavedLimit { self.unsaved.removeFirst(self.unsaved.count - Self.unsavedLimit) }
+                if self.unsaved.count > Self.unsavedLimit {
+                    self.unsaved.removeFirst(self.unsaved.count - Self.unsavedLimit)
+                }
                 return .failed(Self.saveFailed)
             }
         }
@@ -132,8 +154,13 @@ import Terminal
         saved = urls.filter { $0.pathExtension == "cast" }.compactMap { url in
             guard let header = Asciicast.header(of: url) else { return nil }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            return Recording(url: url, title: header.title ?? url.deletingPathExtension().lastPathComponent,
-                             date: Date(timeIntervalSince1970: header.timestamp ?? 0), duration: header.duration ?? 0, size: size)
+            return Recording(
+                url: url,
+                title: header.title ?? url.deletingPathExtension().lastPathComponent,
+                date: Date(timeIntervalSince1970: header.timestamp ?? 0),
+                duration: header.duration ?? 0,
+                size: size
+            )
         }.sorted { $0.date > $1.date }
     }
 
@@ -145,7 +172,11 @@ import Terminal
 
 /// A stopped recording: what was recorded, fixed, so it can be masked and written away from the main actor.
 struct RecordingSnapshot: Sendable {
-    struct Event: Sendable { let time: TimeInterval; let kind: String; let data: String }
+    struct Event: Sendable { let time: TimeInterval
+        let kind: String
+        let data: String
+    }
+
     let title: String
     let started: Date
     let columns: Int, rows: Int
@@ -156,15 +187,25 @@ struct RecordingSnapshot: Sendable {
         var outputs = redacted.makeIterator()
         var lines: [String] = []
         let duration = events.last?.time ?? 0
-        let header: [String: Any] = ["version": 2, "width": columns, "height": rows, "timestamp": Int(started.timeIntervalSince1970),
-                                     "duration": (duration * 1000).rounded() / 1000, "title": title,
-                                     "env": ["TERM": "xterm-256color"]]
+        let header: [String: Any] = [
+            "version": 2,
+            "width": columns,
+            "height": rows,
+            "timestamp": Int(started.timeIntervalSince1970),
+            "duration": (duration * 1000).rounded() / 1000,
+            "title": title,
+            "env": ["TERM": "xterm-256color"],
+        ]
         lines.append(String(decoding: try JSONSerialization.data(withJSONObject: header, options: [.sortedKeys]), as: UTF8.self))
         for event in events {
             let data = event.kind == "o" ? (outputs.next()?.1 ?? "") : event.data
-            if event.kind == "o" && data.isEmpty { continue }
-            let line = try JSONSerialization.data(withJSONObject: [(event.time * 1_000_000).rounded() / 1_000_000, event.kind, data],
-                                                  options: [.fragmentsAllowed])
+            if event.kind == "o" && data.isEmpty {
+                continue
+            }
+            let line = try JSONSerialization.data(
+                withJSONObject: [(event.time * 1_000_000).rounded() / 1_000_000, event.kind, data],
+                options: [.fragmentsAllowed]
+            )
             lines.append(String(decoding: line, as: UTF8.self))
         }
         return Data((lines.joined(separator: "\n") + "\n").utf8)
@@ -173,8 +214,14 @@ struct RecordingSnapshot: Sendable {
     /// Writes the recording as a private `.cast` file named for its start time and title. Saves run one at a time,
     /// so the name chosen here is still free when the file is written.
     func write(into folder: URL) throws -> URL {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"; formatter.locale = Locale(identifier: "en_US_POSIX")
+        try FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         let safe = title.map { "/:\\".contains($0) ? "_" : $0 }
         let base = "\(formatter.string(from: started)) \(String(safe.prefix(60)))"
         // Two recordings with the same title can stop within one second; neither replaces the other.
@@ -197,9 +244,15 @@ final class TerminalRecorder {
     private var pending: [UInt8] = []
     private(set) var size = 0
 
-    init(title: String, columns: Int, rows: Int) { self.title = title; self.columns = columns; self.rows = rows }
+    init(title: String, columns: Int, rows: Int) {
+        self.title = title
+        self.columns = columns
+        self.rows = rows
+    }
 
-    var hasOutput: Bool { events.contains { $0.kind == "o" } }
+    var hasOutput: Bool {
+        events.contains { $0.kind == "o" }
+    }
 
     func output(_ bytes: [UInt8]) {
         size += bytes.count
@@ -211,7 +264,9 @@ final class TerminalRecorder {
         if end - back - 1 >= 0 {
             let lead = pending[end - back - 1]
             let needed = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0
-            if needed > back { end = end - back - 1 }
+            if needed > back {
+                end = end - back - 1
+            }
         }
         guard end > 0 else { return }
         let text = String(decoding: pending[..<end], as: UTF8.self)
@@ -223,9 +278,19 @@ final class TerminalRecorder {
         events.append(.init(time: Date().timeIntervalSince(started), kind: "r", data: "\(columns)x\(rows)"))
     }
 
-    var snapshot: RecordingSnapshot { RecordingSnapshot(title: title, started: started, columns: columns, rows: rows, events: events) }
+    var snapshot: RecordingSnapshot {
+        RecordingSnapshot(
+            title: title,
+            started: started,
+            columns: columns,
+            rows: rows,
+            events: events
+        )
+    }
 
-    func asciicast() throws -> Data { try snapshot.asciicast() }
+    func asciicast() throws -> Data {
+        try snapshot.asciicast()
+    }
 }
 
 /// Masks likely secrets in recorded output. Matches are found across chunk boundaries: the mask goes in the chunk
@@ -246,7 +311,10 @@ enum SecretRedaction {
 
     /// Secrets given to commands as arguments: `--password x`, `-u user:x`, `sshpass -p x`, `mysql -px`, `https://user:x@host`.
     private static let arguments: [(NSRegularExpression, String)] = [
-        (#"(?i)(--?[a-z-]*(?:password|passwd|passphrase|secret|token|api-?key|access-?key)[ =])('[^']*'|"[^"]*"|\S+)"#, "$1" + mask),
+        (
+            #"(?i)(--?[a-z-]*(?:password|passwd|passphrase|secret|token|api-?key|access-?key)[ =])('[^']*'|"[^"]*"|\S+)"#,
+            "$1" + mask
+        ),
         (#"(?i)\b([a-z_]*(?:password|passwd|secret|token|api_?key|access_?key)=)('[^']*'|"[^"]*"|[^\s;&|]+)"#, "$1" + mask),
         (#"(\bsshpass\s+-p\s*)('[^']*'|"[^"]*"|\S+)"#, "$1" + mask),
         (#"(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^|;&]*?\s-p)('[^']*'|"[^"]*"|[^\s]+)"#, "$1" + mask),
@@ -277,7 +345,10 @@ enum SecretRedaction {
         for (pattern, template) in patterns {
             for match in pattern.matches(in: joined as String, range: NSRange(location: 0, length: joined.length)) {
                 guard !replacements.contains(where: { NSIntersectionRange($0.0, match.range).length > 0 }) else { continue }
-                replacements.append((match.range, pattern.replacementString(for: match, in: joined as String, offset: 0, template: template)))
+                replacements.append((
+                    match.range,
+                    pattern.replacementString(for: match, in: joined as String, offset: 0, template: template)
+                ))
             }
         }
         guard !replacements.isEmpty else { return chunks }
@@ -289,12 +360,28 @@ enum SecretRedaction {
             let range = NSRange(location: offset, length: chunk.length)
             var output = ""
             var position = range.location
-            for (secret, replacement) in replacements where NSMaxRange(secret) > range.location && secret.location < NSMaxRange(range) {
-                if secret.location > position { output += joined.substring(with: NSRange(location: position, length: secret.location - position)) }
-                if secret.location >= range.location { output += replacement } else if marksContinued { output += mask }
+            for (secret, replacement) in replacements
+                where NSMaxRange(secret) > range.location && secret.location < NSMaxRange(range)
+            {
+                if secret.location > position {
+                    output += joined.substring(with: NSRange(
+                        location: position,
+                        length: secret.location - position
+                    ))
+                }
+                if secret.location >= range.location {
+                    output += replacement
+                } else if marksContinued {
+                    output += mask
+                }
                 position = max(position, min(NSMaxRange(secret), NSMaxRange(range)))
             }
-            if position < NSMaxRange(range) { output += joined.substring(with: NSRange(location: position, length: NSMaxRange(range) - position)) }
+            if position < NSMaxRange(range) {
+                output += joined.substring(with: NSRange(
+                    location: position,
+                    length: NSMaxRange(range) - position
+                ))
+            }
             result.append((time, output))
             offset += chunk.length
         }
@@ -304,8 +391,16 @@ enum SecretRedaction {
 
 /// Reads asciicast v2 files for the recordings list and the player.
 enum Asciicast {
-    struct Header { var width = 80, height = 24; var title: String?; var timestamp: Double?; var duration: Double? }
-    struct Event { let time: TimeInterval; let kind: String; let data: String }
+    struct Header { var width = 80, height = 24
+        var title: String?
+        var timestamp: Double?
+        var duration: Double?
+    }
+
+    struct Event { let time: TimeInterval
+        let kind: String
+        let data: String
+    }
 
     static func header(of url: URL) -> Header? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
@@ -316,7 +411,10 @@ enum Asciicast {
     }
 
     private static func parseHeader(_ data: Data) -> Header? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], object["version"] as? Int == 2 else { return nil }
+        guard
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            object["version"] as? Int == 2
+        else { return nil }
         var header = Header()
         header.width = min(400, max(20, object["width"] as? Int ?? 80))
         header.height = min(200, max(5, object["height"] as? Int ?? 24))
@@ -328,18 +426,27 @@ enum Asciicast {
 
     /// The header and output events of a file up to 64 MiB.
     static func read(_ url: URL) throws -> (Header, [Event]) {
-        let handle = try FileHandle(forReadingFrom: url); defer { try? handle.close() }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
         let data = try handle.read(upToCount: 64 * 1024 * 1024 + 1) ?? Data()
         guard data.count <= 64 * 1024 * 1024 else { throw WorkspaceError.invalid("The recording is larger than 64 MiB.") }
         let lines = data.split(separator: UInt8(ascii: "\n"))
-        guard let first = lines.first, var header = parseHeader(Data(first)) else { throw WorkspaceError.invalid("This is not an asciicast v2 recording.") }
+        guard
+            let first = lines.first,
+            var header = parseHeader(Data(first))
+        else { throw WorkspaceError.invalid("This is not an asciicast v2 recording.") }
         var events: [Event] = []
         for line in lines.dropFirst() {
-            guard let array = try? JSONSerialization.jsonObject(with: Data(line)) as? [Any], array.count == 3,
-                  let time = (array[0] as? NSNumber)?.doubleValue, let kind = array[1] as? String, let text = array[2] as? String else { continue }
+            guard
+                let array = try? JSONSerialization.jsonObject(with: Data(line)) as? [Any], array.count == 3,
+                let time = (array[0] as? NSNumber)?.doubleValue, let kind = array[1] as? String,
+                let text = array[2] as? String
+            else { continue }
             events.append(Event(time: max(0, time), kind: kind, data: text))
         }
-        if header.duration == nil { header.duration = events.last?.time }
+        if header.duration == nil {
+            header.duration = events.last?.time
+        }
         return (header, events)
     }
 }
@@ -356,8 +463,12 @@ struct UnsavedRecordingBanner: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text(T("Recording not saved")).fontWeight(.medium)
                 InfoButton(T(TerminalRecordings.saveFailed))
-                Button(T("Try again")) { Task { if let url = await recordings.retryUnsaved().last { saved(url) } } }
-                    .disabled(recordings.saving > 0)
+                Button(T("Try again")) { Task {
+                    if let url = await recordings.retryUnsaved().last {
+                        saved(url)
+                    }
+                } }
+                .disabled(recordings.saving > 0)
                 Button(T("Discard")) { confirmingDiscard = true }
             }
             .appFont(.callout)
@@ -368,7 +479,7 @@ struct UnsavedRecordingBanner: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .confirmationDialog(T("Discard the unsaved recording?"), isPresented: $confirmingDiscard) {
                 Button(T("Discard"), role: .destructive) { recordings.discardUnsaved() }
-                Button(T("Cancel"), role: .cancel) {}
+                Button(T("Cancel"), role: .cancel) { }
             } message: {
                 Text(T("The recorded output is lost."))
             }

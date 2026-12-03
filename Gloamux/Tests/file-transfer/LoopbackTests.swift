@@ -1,13 +1,13 @@
-import XCTest
-import Foundation
 import Citadel
-@preconcurrency import NIOSSH
+@testable import FileTransfer
+import Foundation
+import GloamuxNetwork
+import GloamuxShared
 import NIOCore
 import NIOPosix
-import GloamuxShared
-import GloamuxNetwork
+@preconcurrency import NIOSSH
 @testable import Ssh
-@testable import FileTransfer
+import XCTest
 
 // Real end-to-end tests: an in-process Citadel SSH server on 127.0.0.1 (random port), driven through
 // our own SSHSession / SFTPTransfer wrappers. This exercises the actual SSH transport, auth, exec and
@@ -17,7 +17,10 @@ import GloamuxNetwork
 // Accept one fixed password identity.
 final class PasswordAuth: NIOSSHServerUserAuthenticationDelegate, Sendable {
     let supportedAuthenticationMethods: NIOSSHAvailableUserAuthenticationMethods = .password
-    func requestReceived(request: NIOSSHUserAuthenticationRequest, responsePromise: EventLoopPromise<NIOSSHUserAuthenticationOutcome>) {
+    func requestReceived(
+        request: NIOSSHUserAuthenticationRequest,
+        responsePromise: EventLoopPromise<NIOSSHUserAuthenticationOutcome>
+    ) {
         if case .password(let p) = request.request, request.username == "tester", p.password == "secret" {
             responsePromise.succeed(.success)
         } else {
@@ -28,10 +31,12 @@ final class PasswordAuth: NIOSSHServerUserAuthenticationDelegate, Sendable {
 
 // Exec delegate: replies on stdout with the uppercased command, so the test can prove a real round trip.
 private final class UppercasingExec: ExecDelegate, @unchecked Sendable {
-    struct Ctx: ExecCommandContext { func terminate() async throws {} }
-    func setEnvironmentValue(_ value: String, forKey key: String) async throws {}
+    struct Ctx: ExecCommandContext { func terminate() async throws { } }
+    func setEnvironmentValue(_ value: String, forKey key: String) async throws { }
     func start(command: String, outputHandler: ExecOutputHandler) async throws -> ExecCommandContext {
-        if command == "hang" { return Ctx() }
+        if command == "hang" {
+            return Ctx()
+        }
         DispatchQueue.global().async {
             let h = outputHandler.stdoutPipe.fileHandleForWriting
             h.write(Data(command.uppercased().utf8))
@@ -48,42 +53,80 @@ final class MemorySFTP: SFTPDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var files: [String: [UInt8]] = [:]
     private var dirs: Set<String> = []
-    func put(_ path: String, _ bytes: [UInt8]) { lock.withLock { files[path] = bytes } }
-    func bytes(_ path: String) -> [UInt8]? { lock.withLock { files[path] } }
+    func put(_ path: String, _ bytes: [UInt8]) {
+        lock.withLock { files[path] = bytes }
+    }
+
+    func bytes(_ path: String) -> [UInt8]? {
+        lock.withLock { files[path] }
+    }
 
     private final class Handle: SFTPFileHandle, @unchecked Sendable {
-        let owner: MemorySFTP; let path: String; let writable: Bool
-        init(owner: MemorySFTP, path: String, writable: Bool) { self.owner = owner; self.path = path; self.writable = writable }
+        let owner: MemorySFTP
+        let path: String
+        let writable: Bool
+        init(owner: MemorySFTP, path: String, writable: Bool) {
+            self.owner = owner
+            self.path = path
+            self.writable = writable
+        }
+
         func read(at offset: UInt64, length: UInt32) async throws -> ByteBuffer {
-            owner.lock.lock(); defer { owner.lock.unlock() }
+            owner.lock.lock()
+            defer { owner.lock.unlock() }
             let bytes = owner.files[path] ?? []
-            let start = Int(offset); if start >= bytes.count { return ByteBuffer() }
+            let start = Int(offset)
+            if start >= bytes.count {
+                return ByteBuffer()
+            }
             let end = min(start + Int(length), bytes.count)
             return ByteBuffer(bytes: bytes[start..<end])
         }
+
         func write(_ data: ByteBuffer, atOffset offset: UInt64) async throws -> SFTPStatusCode {
-            owner.lock.lock(); defer { owner.lock.unlock() }
+            owner.lock.lock()
+            defer { owner.lock.unlock() }
             var bytes = owner.files[path] ?? []
-            let start = Int(offset); let incoming = Array(data.readableBytesView)
-            if bytes.count < start + incoming.count { bytes.append(contentsOf: [UInt8](repeating: 0, count: start + incoming.count - bytes.count)) }
+            let start = Int(offset)
+            let incoming = Array(data.readableBytesView)
+            if bytes.count < start + incoming.count {
+                bytes.append(contentsOf: [UInt8](
+                    repeating: 0,
+                    count: start + incoming.count - bytes.count
+                ))
+            }
             bytes.replaceSubrange(start..<start + incoming.count, with: incoming)
             owner.files[path] = bytes
             return .ok
         }
-        func close() async throws -> SFTPStatusCode { .ok }
+
+        func close() async throws -> SFTPStatusCode {
+            .ok
+        }
+
         func readFileAttributes() async throws -> SFTPFileAttributes {
-            owner.lock.lock(); defer { owner.lock.unlock() }
+            owner.lock.lock()
+            defer { owner.lock.unlock() }
             return SFTPFileAttributes(size: UInt64(owner.files[path]?.count ?? 0))
         }
-        func setFileAttributes(to attributes: SFTPFileAttributes) async throws {}
+
+        func setFileAttributes(to attributes: SFTPFileAttributes) async throws { }
     }
 
     private final class Dir: SFTPDirectoryHandle, @unchecked Sendable {
-        let entries: [SFTPPathComponent]; let done = NSLock(); var sent = false
-        init(entries: [SFTPPathComponent]) { self.entries = entries }
+        let entries: [SFTPPathComponent]
+        let done = NSLock()
+        var sent = false
+        init(entries: [SFTPPathComponent]) {
+            self.entries = entries
+        }
+
         func listFiles(context: SSHContext) async throws -> [SFTPFileListing] {
-            done.lock(); defer { done.unlock() }
-            if sent { return [] }          // second call -> EOF
+            done.lock()
+            defer { done.unlock() }
+            if sent {
+                return []
+            } // second call -> EOF
             sent = true
             return [SFTPFileListing(path: entries)]
         }
@@ -92,49 +135,107 @@ final class MemorySFTP: SFTPDelegate, @unchecked Sendable {
     func realPath(for canonicalUrl: String, context: SSHContext) async throws -> [SFTPPathComponent] {
         [SFTPPathComponent(filename: canonicalUrl, longname: canonicalUrl, attributes: .none)]
     }
+
     func fileAttributes(atPath path: String, context: SSHContext) async throws -> SFTPFileAttributes {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         guard let bytes = files[path] else { throw SFTPStatusCode.noSuchFile }
         return SFTPFileAttributes(size: UInt64(bytes.count))
     }
-    func openFile(_ filePath: String, withAttributes: SFTPFileAttributes, flags: SFTPOpenFileFlags, context: SSHContext) async throws -> SFTPFileHandle {
+
+    func openFile(
+        _ filePath: String,
+        withAttributes: SFTPFileAttributes,
+        flags: SFTPOpenFileFlags,
+        context: SSHContext
+    ) async throws -> SFTPFileHandle {
         lock.lock()
-        if flags.contains(.create) && (files[filePath] == nil || flags.contains(.truncate)) { files[filePath] = [] }
+        if flags.contains(.create) && (files[filePath] == nil || flags.contains(.truncate)) {
+            files[filePath] = []
+        }
         let exists = files[filePath] != nil
         lock.unlock()
         guard exists else { throw SFTPStatusCode.noSuchFile }
         return Handle(owner: self, path: filePath, writable: flags.contains(.write))
     }
-    func createDirectory(_ filePath: String, withAttributes: SFTPFileAttributes, context: SSHContext) async throws -> SFTPStatusCode {
-        lock.lock(); dirs.insert(filePath); lock.unlock(); return .ok
-    }
-    func removeFile(_ filePath: String, context: SSHContext) async throws -> SFTPStatusCode {
-        lock.lock(); files[filePath] = nil; lock.unlock(); return .ok
-    }
-    func rename(oldPath: String, newPath: String, flags: UInt32, context: SSHContext) async throws -> SFTPStatusCode {
-        lock.lock(); defer { lock.unlock() }
-        if let b = files[oldPath] { files[newPath] = b; files[oldPath] = nil }
+
+    func createDirectory(
+        _ filePath: String,
+        withAttributes: SFTPFileAttributes,
+        context: SSHContext
+    ) async throws -> SFTPStatusCode {
+        lock.lock()
+        dirs.insert(filePath)
+        lock.unlock()
         return .ok
     }
+
+    func removeFile(_ filePath: String, context: SSHContext) async throws -> SFTPStatusCode {
+        lock.lock()
+        files[filePath] = nil
+        lock.unlock()
+        return .ok
+    }
+
+    func rename(oldPath: String, newPath: String, flags: UInt32, context: SSHContext) async throws -> SFTPStatusCode {
+        lock.lock()
+        defer { lock.unlock() }
+        if let b = files[oldPath] {
+            files[newPath] = b
+            files[oldPath] = nil
+        }
+        return .ok
+    }
+
     func openDirectory(atPath path: String, context: SSHContext) async throws -> SFTPDirectoryHandle {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         let prefix = path.hasSuffix("/") ? path : path + "/"
-        let names = files.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }.filter { !$0.contains("/") }
+        let names = files.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+            .filter { !$0.contains("/") }
         let comps = names.sorted().map { name -> SFTPPathComponent in
-            SFTPPathComponent(filename: name, longname: name, attributes: SFTPFileAttributes(size: UInt64(files[prefix + name]?.count ?? 0)))
+            SFTPPathComponent(
+                filename: name,
+                longname: name,
+                attributes: SFTPFileAttributes(size: UInt64(files[prefix + name]?.count ?? 0))
+            )
         }
         return Dir(entries: comps)
     }
+
     // Remaining protocol methods are not used by these tests.
     func removeDirectory(_ filePath: String, context: SSHContext) async throws -> SFTPStatusCode {
-        lock.lock(); dirs.remove(filePath); lock.unlock(); return .ok
+        lock.lock()
+        dirs.remove(filePath)
+        lock.unlock()
+        return .ok
     }
-    func setFileAttributes(to attributes: SFTPFileAttributes, atPath path: String, context: SSHContext) async throws -> SFTPStatusCode { .ok }
-    func addSymlink(linkPath: String, targetPath: String, context: SSHContext) async throws -> SFTPStatusCode { .unsupportedOperation }
-    func readSymlink(atPath path: String, context: SSHContext) async throws -> [SFTPPathComponent] { throw SFTPStatusCode.noSuchFile }
+
+    func setFileAttributes(
+        to attributes: SFTPFileAttributes,
+        atPath path: String,
+        context: SSHContext
+    ) async throws -> SFTPStatusCode {
+        .ok
+    }
+
+    func addSymlink(
+        linkPath: String,
+        targetPath: String,
+        context: SSHContext
+    ) async throws -> SFTPStatusCode {
+        .unsupportedOperation
+    }
+
+    func readSymlink(
+        atPath path: String,
+        context: SSHContext
+    ) async throws -> [SFTPPathComponent] {
+        throw SFTPStatusCode.noSuchFile
+    }
 }
 
-extension SFTPStatusCode: @retroactive Error {}
+extension SFTPStatusCode: @retroactive Error { }
 
 @available(macOS 15.0, *)
 final class LoopbackTests: XCTestCase {
@@ -148,7 +249,8 @@ final class LoopbackTests: XCTestCase {
             let candidate = Int.random(in: 49152...65500)
             do {
                 server = try await SSHServer.host(
-                    host: "127.0.0.1", port: candidate,
+                    host: "127.0.0.1",
+                    port: candidate,
                     hostKeys: [NIOSSHPrivateKey(p521Key: .init())],
                     authenticationDelegate: PasswordAuth()
                 )
@@ -156,16 +258,24 @@ final class LoopbackTests: XCTestCase {
                 break
             } catch { continue }
         }
-        guard let server else { XCTFail("could not bind a loopback port"); return }
+        guard let server else { XCTFail("could not bind a loopback port")
+            return
+        }
         server.enableExec(withDelegate: UppercasingExec())
         server.enableSFTP(withDelegate: sftp)
-        do { try await body(port, sftp) } catch { try? await server.close(); throw error }
+        do { try await body(port, sftp) } catch { try? await server.close()
+            throw error
+        }
         try? await server.close()
     }
 
     private func session(_ port: Int) async throws -> SSHSession {
-        try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
-                                     credential: .password("secret"), hostKey: .acceptAny, connectTimeoutSeconds: 5)
+        try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
+            credential: .password("secret"),
+            hostKey: .acceptAny,
+            connectTimeoutSeconds: 5
+        )
     }
 
     func testExecRoundTrip() async throws {
@@ -182,7 +292,10 @@ final class LoopbackTests: XCTestCase {
         try await withServer { port, _ in
             let s = try await SSHSession.connect(
                 settings: SSHConnectionSettings(host: "localhost", port: port, username: "tester"),
-                credential: .password("secret"), hostKey: .acceptAny, connectTimeoutSeconds: 5)
+                credential: .password("secret"),
+                hostKey: .acceptAny,
+                connectTimeoutSeconds: 5
+            )
             let out = try await s.runCommand("second address")
             XCTAssertEqual(out, "SECOND ADDRESS")
             try await s.close()
@@ -194,7 +307,11 @@ final class LoopbackTests: XCTestCase {
         try await withServer { port, _ in
             let s = try await SSHSession.connect(
                 settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
-                credential: .password("secret"), proxy: .direct, hostKey: .acceptAny, connectTimeoutSeconds: 5)
+                credential: .password("secret"),
+                proxy: .direct,
+                hostKey: .acceptAny,
+                connectTimeoutSeconds: 5
+            )
             let out = try await s.runCommand("via direct proxy path")
             XCTAssertEqual(out, "VIA DIRECT PROXY PATH")
             try await s.close()
@@ -211,7 +328,9 @@ final class LoopbackTests: XCTestCase {
                 settings: SSHConnectionSettings(host: "127.0.0.1", port: sshPort, username: "tester"),
                 credential: .password("secret"),
                 proxy: ProxyConfiguration(kind: .socks5, host: "127.0.0.1", port: proxyPort),
-                hostKey: .acceptAny, connectTimeoutSeconds: 5)
+                hostKey: .acceptAny,
+                connectTimeoutSeconds: 5
+            )
             let out = try await s.runCommand("through socks")
             XCTAssertEqual(out, "THROUGH SOCKS")
             try await s.close()
@@ -221,7 +340,12 @@ final class LoopbackTests: XCTestCase {
     func testSFTPOverSOCKS5Proxy() async throws {
         try await OpenSSHFixture.withServer { port, root in
             let (proxy, proxyPort) = try await SOCKSTestProxy.start(upstreamHost: "127.0.0.1", upstreamPort: port)
-            let ssh = try await SSHSession.connect(settings: .init(host: "127.0.0.1", port: port, username: "tester"), credential: .password("secret"), proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxyPort), connectTimeoutSeconds: 5)
+            let ssh = try await SSHSession.connect(
+                settings: .init(host: "127.0.0.1", port: port, username: "tester"),
+                credential: .password("secret"),
+                proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxyPort),
+                connectTimeoutSeconds: 5
+            )
             do {
                 let transfer = try await SFTPTransfer.open(ssh)
                 let input = root.appendingPathComponent("input.bin")
@@ -237,20 +361,27 @@ final class LoopbackTests: XCTestCase {
                 XCTAssertTrue(entries.contains { $0.name == "renamed.bin" })
                 try await transfer.removeFile(root.appendingPathComponent("renamed.bin").path)
                 try await transfer.close()
-            } catch { try? await ssh.close(); try? await proxy.close().get(); throw error }
-            try await ssh.close(); try await proxy.close().get()
+            } catch { try? await ssh.close()
+                try? await proxy.close().get()
+                throw error
+            }
+            try await ssh.close()
+            try await proxy.close().get()
         }
     }
 
     func testExecTimeoutAndNonzeroExitAndOutputLimit() async throws {
         try await withServer { port, _ in
             let ssh = try await self.session(port)
-            do { _ = try await ssh.runCommand("hang", timeoutSeconds: 1); XCTFail("expected timeout") }
-            catch let error as SSHError { XCTAssertEqual(error, .commandFailed("command timed out")) }
-            do { _ = try await ssh.runCommand("exit-7"); XCTFail("expected exit error") }
-            catch let error as SSHError { XCTAssertEqual(error, .commandFailed("exit status 7")) }
-            do { _ = try await ssh.runCommand("too long", maxResponseBytes: 4); XCTFail("expected output limit") }
-            catch let error as SSHError { XCTAssertEqual(error, .commandFailed("command output exceeds limit")) }
+            do { _ = try await ssh.runCommand("hang", timeoutSeconds: 1)
+                XCTFail("expected timeout")
+            } catch let error as SSHError { XCTAssertEqual(error, .commandFailed("command timed out")) }
+            do { _ = try await ssh.runCommand("exit-7")
+                XCTFail("expected exit error")
+            } catch let error as SSHError { XCTAssertEqual(error, .commandFailed("exit status 7")) }
+            do { _ = try await ssh.runCommand("too long", maxResponseBytes: 4)
+                XCTFail("expected output limit")
+            } catch let error as SSHError { XCTAssertEqual(error, .commandFailed("command output exceeds limit")) }
             try await ssh.close()
         }
     }
@@ -258,7 +389,12 @@ final class LoopbackTests: XCTestCase {
     func testUntrustedHostKeyFails() async throws {
         try await withServer { port, _ in
             do {
-                _ = try await SSHSession.connect(settings: .init(host: "127.0.0.1", port: port, username: "tester"), credential: .password("secret"), hostKey: .trusted([]), connectTimeoutSeconds: 2)
+                _ = try await SSHSession.connect(
+                    settings: .init(host: "127.0.0.1", port: port, username: "tester"),
+                    credential: .password("secret"),
+                    hostKey: .trusted([]),
+                    connectTimeoutSeconds: 2
+                )
                 XCTFail("expected host key rejection")
             } catch let error as SSHError {
                 guard case .connectFailed = error else { return XCTFail("unexpected error: \(error)") }
@@ -270,34 +406,57 @@ final class LoopbackTests: XCTestCase {
         let proxy = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton).bind(host: "127.0.0.1", port: 0).get()
         do {
             do {
-                _ = try await NetworkConnector.connect(host: "127.0.0.1", port: 22, proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxy.localAddress!.port!), group: MultiThreadedEventLoopGroup.singleton, connectTimeout: .seconds(1))
+                _ = try await NetworkConnector.connect(
+                    host: "127.0.0.1",
+                    port: 22,
+                    proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxy.localAddress!.port!),
+                    group: MultiThreadedEventLoopGroup.singleton,
+                    connectTimeout: .seconds(1)
+                )
                 XCTFail("expected proxy timeout")
             } catch let error as NetworkError {
                 guard case .proxyFailed = error else { return XCTFail("unexpected error: \(error)") }
             }
             try await proxy.close().get()
-        } catch { try? await proxy.close().get(); throw error }
+        } catch { try? await proxy.close().get()
+            throw error
+        }
     }
 
     func testSilentPeerTimesOutDuringHandshake() async throws {
-        let server = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton).bind(host: "127.0.0.1", port: 0).get()
+        let server = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton).bind(host: "127.0.0.1", port: 0)
+            .get()
         do {
             do {
-                _ = try await SSHSession.connect(settings: .init(host: "127.0.0.1", port: server.localAddress!.port!, username: "tester"), credential: .password("secret"), connectTimeoutSeconds: 1)
+                _ = try await SSHSession.connect(
+                    settings: .init(host: "127.0.0.1", port: server.localAddress!.port!, username: "tester"),
+                    credential: .password("secret"),
+                    connectTimeoutSeconds: 1
+                )
                 XCTFail("expected handshake timeout")
             } catch let error as SSHError { XCTAssertEqual(error, .connectFailed("SSH handshake/authentication timed out")) }
             try await server.close().get()
-        } catch { try? await server.close().get(); throw error }
+        } catch { try? await server.close().get()
+            throw error
+        }
     }
 
     func testNetworkConnectorEstablishesSOCKSBeforeReturning() async throws {
         try await OpenSSHFixture.withServer { port, _ in
             let (proxy, proxyPort) = try await SOCKSTestProxy.start(upstreamHost: "127.0.0.1", upstreamPort: port)
             do {
-                let channel = try await NetworkConnector.connect(host: "127.0.0.1", port: port, proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxyPort), group: MultiThreadedEventLoopGroup.singleton, connectTimeout: .seconds(2))
+                let channel = try await NetworkConnector.connect(
+                    host: "127.0.0.1",
+                    port: port,
+                    proxy: .init(kind: .socks5, host: "127.0.0.1", port: proxyPort),
+                    group: MultiThreadedEventLoopGroup.singleton,
+                    connectTimeout: .seconds(2)
+                )
                 XCTAssertTrue(channel.isActive)
                 try await channel.close().get()
-            } catch { try? await proxy.close().get(); throw error }
+            } catch { try? await proxy.close().get()
+                throw error
+            }
             try await proxy.close().get()
         }
     }
@@ -305,9 +464,12 @@ final class LoopbackTests: XCTestCase {
     func testRejectedExecChannelFailsWithoutHanging() async throws {
         try await OpenSSHFixture.withServer(rejectSessions: true) { port, _ in
             let ssh = try await self.session(port)
-            do { _ = try await ssh.runCommand("denied", timeoutSeconds: 2); XCTFail("expected channel rejection") }
-            catch let error as SSHError {
-                guard case .commandFailed = error else { try? await ssh.close(); return XCTFail("unexpected error: \(error)") }
+            do { _ = try await ssh.runCommand("denied", timeoutSeconds: 2)
+                XCTFail("expected channel rejection")
+            } catch let error as SSHError {
+                guard case .commandFailed = error else { try? await ssh.close()
+                    return XCTFail("unexpected error: \(error)")
+                }
             }
             try await ssh.close()
         }
@@ -316,8 +478,9 @@ final class LoopbackTests: XCTestCase {
     func testRejectedSFTPChannelFailsWithoutHanging() async throws {
         try await OpenSSHFixture.withServer(rejectSessions: true) { port, _ in
             let ssh = try await self.session(port)
-            do { _ = try await SFTPSession.start(ssh, timeoutSeconds: 2); XCTFail("expected channel rejection") }
-            catch { XCTAssertFalse(String(describing: error).isEmpty) }
+            do { _ = try await SFTPSession.start(ssh, timeoutSeconds: 2)
+                XCTFail("expected channel rejection")
+            } catch { XCTAssertFalse(String(describing: error).isEmpty) }
             try await ssh.close()
         }
     }
@@ -325,11 +488,17 @@ final class LoopbackTests: XCTestCase {
     func testWrongPasswordFails() async throws {
         try await withServer { port, _ in
             do {
-                _ = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
-                                                 credential: .password("wrong"), hostKey: .acceptAny, connectTimeoutSeconds: 5)
+                _ = try await SSHSession.connect(
+                    settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
+                    credential: .password("wrong"),
+                    hostKey: .acceptAny,
+                    connectTimeoutSeconds: 5
+                )
                 XCTFail("expected auth failure")
             } catch let e as SSHError {
-                switch e { case .connectFailed, .authenticationFailed: break; default: XCTFail("wrong error \(e)") }
+                switch e { case .connectFailed,
+                     .authenticationFailed: break
+                default: XCTFail("wrong error \(e)") }
             }
         }
     }
@@ -340,16 +509,24 @@ final class LoopbackTests: XCTestCase {
             let sftp = try await SFTPTransfer.open(s)
             let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("gloamux-test-\(UUID().uuidString)")
             let localIn = tmp.appendingPathExtension("in"), localOut = tmp.appendingPathExtension("out")
-            let payload = Data((0..<100000).map { UInt8($0 % 251) })   // crosses three 32 KiB chunk boundaries
+            let payload = Data((0..<100000).map { UInt8($0 % 251) }) // crosses three 32 KiB chunk boundaries
             try payload.write(to: localIn)
-            defer { try? FileManager.default.removeItem(at: localIn); try? FileManager.default.removeItem(at: localOut) }
+            defer { try? FileManager.default.removeItem(at: localIn)
+                try? FileManager.default.removeItem(at: localOut)
+            }
 
             var lastProgress = 0.0
-            try await sftp.upload(localURL: localIn, to: root.appendingPathComponent("data.bin").path) { p in if let f = p.fraction { lastProgress = f } }
+            try await sftp
+                .upload(localURL: localIn, to: root.appendingPathComponent("data.bin").path) { p in
+                    if let f = p.fraction {
+                        lastProgress = f
+                    }
+                }
             XCTAssertEqual(lastProgress, 1.0, accuracy: 0.0001)
             try await sftp.download(remotePath: root.appendingPathComponent("data.bin").path, to: localOut)
             XCTAssertEqual(try Data(contentsOf: localOut), payload)
-            try await sftp.close(); try await s.close()
+            try await sftp.close()
+            try await s.close()
         }
     }
 
@@ -361,14 +538,18 @@ final class LoopbackTests: XCTestCase {
             try Data("one".utf8).write(to: a)
             defer { try? FileManager.default.removeItem(at: a) }
             try await sftp.upload(localURL: a, to: root.appendingPathComponent("first.txt").path)
-            try await sftp.rename(from: root.appendingPathComponent("first.txt").path, to: root.appendingPathComponent("renamed.txt").path)
+            try await sftp.rename(
+                from: root.appendingPathComponent("first.txt").path,
+                to: root.appendingPathComponent("renamed.txt").path
+            )
             let entries = try await sftp.listDirectory(root.path)
             XCTAssertEqual(entries.map(\.name).sorted(), ["renamed.txt"])
             XCTAssertEqual(entries.first?.size, 3)
             try await sftp.removeFile(root.appendingPathComponent("renamed.txt").path)
             let afterRemove = try await sftp.listDirectory(root.path)
             XCTAssertTrue(afterRemove.isEmpty)
-            try await sftp.close(); try await s.close()
+            try await sftp.close()
+            try await s.close()
         }
     }
 }
@@ -376,12 +557,17 @@ final class LoopbackTests: XCTestCase {
 final class CTRCompatibilityTests: XCTestCase {
     func testCTRAndSHA2OnlyPeerSupportsExecAndSFTP() async throws {
         try await OpenSSHFixture.withServer(ctrOnly: true) { port, root in
-            let ssh = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"), credential: .password("secret"), connectTimeoutSeconds: 5)
+            let ssh = try await SSHSession.connect(
+                settings: SSHConnectionSettings(host: "127.0.0.1", port: port, username: "tester"),
+                credential: .password("secret"),
+                connectTimeoutSeconds: 5
+            )
             let output = try await ssh.runCommand("ctr compatibility")
             XCTAssertEqual(output, "CTR COMPATIBILITY")
             let sftp = try await SFTPTransfer.open(ssh)
             _ = try await sftp.listDirectory(root.path)
-            try await sftp.close(); try await ssh.close()
+            try await sftp.close()
+            try await ssh.close()
         }
     }
 }

@@ -107,7 +107,11 @@ fn main() {
     let result = run(&mut output);
     // Report only the local context, never peer strings or credentials.
     if let Err(error) = result {
-        let kind = if error.downcast_ref::<Lost>().is_some() { LOST } else { ERROR };
+        let kind = if error.downcast_ref::<Lost>().is_some() {
+            LOST
+        } else {
+            ERROR
+        };
         let _ = send(&mut output, kind, &[error.to_string().as_bytes()]);
     } else {
         let _ = send(&mut output, CLOSED, &[]);
@@ -199,7 +203,8 @@ fn clipboard(output: &mut impl Write, text: &str) -> Result<()> {
     while !text.is_char_boundary(end) {
         end -= 1;
     }
-    send(output, CLIPBOARD, &[&text.as_bytes()[..end]]).context("Cannot pass on the remote clipboard.")
+    send(output, CLIPBOARD, &[&text.as_bytes()[..end]])
+        .context("Cannot pass on the remote clipboard.")
 }
 
 fn checked_pixels(width: u16, height: u16) -> Result<usize> {

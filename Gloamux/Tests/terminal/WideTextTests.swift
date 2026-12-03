@@ -1,12 +1,15 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 /// Text outside ASCII is written a row at a time when a whole run arrives in one read. These tests check that the
 /// result is the same as writing one character at a time, which is what happens when a read ends mid-character.
 final class WideTextTests: XCTestCase {
     private func screen(_ rows: Int, _ cols: Int, ambiguousWide: Bool = false) -> TerminalScreen {
         var options = TerminalOptions()
-        options.rows = rows; options.cols = cols; options.scrollbackSize = 100; options.cjkAmbiguousAsWide = ambiguousWide
+        options.rows = rows
+        options.cols = cols
+        options.scrollbackSize = 100
+        options.cjkAmbiguousAsWide = ambiguousWide
         return TerminalScreen(options: options)
     }
 
@@ -21,12 +24,24 @@ final class WideTextTests: XCTestCase {
         return lines.joined(separator: "\n")
     }
 
-    private func assertSameAsOneByteAtATime(_ text: [UInt8], rows: Int = 4, cols: Int = 7, ambiguousWide: Bool = false,
-                                            file: StaticString = #filePath, line: UInt = #line) {
+    private func assertSameAsOneByteAtATime(
+        _ text: [UInt8],
+        rows: Int = 4,
+        cols: Int = 7,
+        ambiguousWide: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let whole = screen(rows, cols, ambiguousWide: ambiguousWide), bytes = screen(rows, cols, ambiguousWide: ambiguousWide)
         whole.feed(text)
         for b in text { bytes.feed([b]) }
-        XCTAssertEqual(snapshot(whole), snapshot(bytes), "for \(String(decoding: text, as: UTF8.self).debugDescription)", file: file, line: line)
+        XCTAssertEqual(
+            snapshot(whole),
+            snapshot(bytes),
+            "for \(String(decoding: text, as: UTF8.self).debugDescription)",
+            file: file,
+            line: line
+        )
     }
 
     func testRunsMatchCharacterByCharacterWriting() {
@@ -55,11 +70,34 @@ final class WideTextTests: XCTestCase {
 
     func testRandomTextMatchesCharacterByCharacterWriting() {
         var generator = SystemRandomNumberGenerator()
-        let pieces = ["中", "文", "a", "b", " ", "한", "の", "\u{301}", "é", "α", "①", "\u{1F600}", "\r\n", "\u{1B}[1m", "\u{1B}[0m", "\t", "─"]
+        let pieces = [
+            "中",
+            "文",
+            "a",
+            "b",
+            " ",
+            "한",
+            "の",
+            "\u{301}",
+            "é",
+            "α",
+            "①",
+            "\u{1F600}",
+            "\r\n",
+            "\u{1B}[1m",
+            "\u{1B}[0m",
+            "\t",
+            "─",
+        ]
         for _ in 0..<200 {
-            let text = (0..<Int.random(in: 1...40, using: &generator)).map { _ in pieces.randomElement(using: &generator)! }.joined()
-            assertSameAsOneByteAtATime(Array(text.utf8), rows: 3, cols: Int.random(in: 1...9, using: &generator),
-                                       ambiguousWide: Bool.random(using: &generator))
+            let text = (0..<Int.random(in: 1...40, using: &generator)).map { _ in pieces.randomElement(using: &generator)! }
+                .joined()
+            assertSameAsOneByteAtATime(
+                Array(text.utf8),
+                rows: 3,
+                cols: Int.random(in: 1...9, using: &generator),
+                ambiguousWide: Bool.random(using: &generator)
+            )
         }
     }
 

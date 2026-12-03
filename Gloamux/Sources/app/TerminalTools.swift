@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 import Terminal
 
 /// The Terminal menu: prompt navigation, shell integration, and recording for the focused session.
@@ -7,7 +7,10 @@ public struct TerminalCommands: Commands {
     private let model: WorkspaceModel
     /// Observed in place of the whole workspace, so these menus rebuild only when what they show changes.
     @ObservedObject private var state: WorkspaceCommandState
-    public init(model: WorkspaceModel) { self.model = model; state = model.commandState }
+    public init(model: WorkspaceModel) {
+        self.model = model
+        state = model.commandState
+    }
 
     public var body: some Commands {
         let menu = state.snapshot
@@ -73,11 +76,22 @@ public struct TerminalCommands: Commands {
             Button(T("Paste from history")) { model.pasteHistoryShown = true }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(!live)
-            Button(T("Share with Agents")) { if let tab = model.selected { model.shareWithAgents(tab, selection: WorkspaceModel.terminalSelection()) } }
-                .disabled(!menu.hasSelection || menu.isDesktop || !menu.agentsEnabled)
+            Button(T("Share with Agents")) {
+                if let tab = model.selected {
+                    model.shareWithAgents(
+                        tab,
+                        selection: WorkspaceModel.terminalSelection()
+                    )
+                }
+            }
+            .disabled(!menu.hasSelection || menu.isDesktop || !menu.agentsEnabled)
             Divider()
-            Button(T("Enable shell integration")) { if let tab = model.selected { model.installShellIntegration(tab) } }
-                .disabled(!live || menu.hasShellIntegration)
+            Button(T("Enable shell integration")) {
+                if let tab = model.selected {
+                    model.installShellIntegration(tab)
+                }
+            }
+            .disabled(!live || menu.hasShellIntegration)
             Button(T(menu.recording ? "Stop recording" : "Start recording")) { model.toggleRecording() }
                 .keyboardShortcut("r", modifiers: [.command, .option])
                 .disabled(!live && !menu.recording)
@@ -125,7 +139,11 @@ extension WorkspaceModel {
         guard let tab = tab ?? selected else { return }
         if recordings.isRecording(tab) {
             let saving = recordings.stop(tab)
-            Task { if case .saved(let url) = await saving.value { recordingSaved = url } }
+            Task {
+                if case .saved(let url) = await saving.value {
+                    recordingSaved = url
+                }
+            }
         } else if tab.terminalReady {
             recordings.start(tab)
         }
@@ -145,8 +163,12 @@ struct CommandStatusButton: View {
                 HStack(spacing: 3) {
                     Image(systemName: failed ? "xmark.circle.fill" : "checkmark.circle.fill")
                         .foregroundStyle(failed ? Color.red : Color.green)
-                    if failed, let code = last.exitCode { Text("\(code)").monospacedDigit() }
-                    if let duration = last.duration { Text(formatDuration(duration)).foregroundStyle(.secondary) }
+                    if failed, let code = last.exitCode {
+                        Text("\(code)").monospacedDigit()
+                    }
+                    if let duration = last.duration {
+                        Text(formatDuration(duration)).foregroundStyle(.secondary)
+                    }
                 }
                 .appFont(.system(size: 10.5, weight: .medium))
                 .padding(.horizontal, 6).frame(height: 20)
@@ -199,8 +221,12 @@ struct CommandHistoryList: View {
                     .foregroundStyle(mark.finishedAt == nil ? Color.secondary : failed ? Color.red : Color.green)
                 Text(mark.command ?? "").appFont(.system(size: 12, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 6)
-                if failed, let code = mark.exitCode { Text("\(code)").appFont(.caption.monospacedDigit()).foregroundStyle(.red) }
-                if let duration = mark.duration { Text(formatDuration(duration)).appFont(.caption).foregroundStyle(.secondary) }
+                if failed, let code = mark.exitCode {
+                    Text("\(code)").appFont(.caption.monospacedDigit()).foregroundStyle(.red)
+                }
+                if let duration = mark.duration {
+                    Text(formatDuration(duration)).appFont(.caption).foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 5)
             .contentShape(Rectangle())
@@ -211,7 +237,9 @@ struct CommandHistoryList: View {
             Button(T("Copy command")) { copy(mark.command ?? "") }
             if let output = mark.outputLine, let end = mark.endLine {
                 Button(T("Copy output")) { copy(tab.screen.text(lines: output..<end)) }
-                Button(T("Select output")) { model.navigate(.lines(output, through: end), in: tab); dismiss() }
+                Button(T("Select output")) { model.navigate(.lines(output, through: end), in: tab)
+                    dismiss()
+                }
             }
         }
     }

@@ -1,11 +1,13 @@
-import XCTest
 @testable import App
+import XCTest
 
 final class SerialDeviceTests: XCTestCase {
     func testOneUSBAdapterIsSuggestedAlongsideSystemAndBluetoothPorts() {
-        let devices = [SerialDevice(path: "/dev/cu.debug-console", isUSB: false),
-                       SerialDevice(path: "/dev/cu.Bluetooth-Incoming-Port", isUSB: false),
-                       SerialDevice(path: "/dev/cu.SLAB_USBtoUART", isUSB: true)]
+        let devices = [
+            SerialDevice(path: "/dev/cu.debug-console", isUSB: false),
+            SerialDevice(path: "/dev/cu.Bluetooth-Incoming-Port", isUSB: false),
+            SerialDevice(path: "/dev/cu.SLAB_USBtoUART", isUSB: true),
+        ]
         XCTAssertEqual(SerialDevice.suggestedPath(in: devices, current: ""), "/dev/cu.SLAB_USBtoUART")
         XCTAssertEqual(SerialDevice.suggestedPath(in: devices, current: "  "), "/dev/cu.SLAB_USBtoUART")
         XCTAssertNil(SerialDevice.suggestedPath(in: devices, current: "/dev/cu.manual"))

@@ -1,7 +1,8 @@
-import XCTest
 @testable import App
+import XCTest
 
-@MainActor final class ConnectionHistoryTests: XCTestCase {
+@MainActor
+final class ConnectionHistoryTests: XCTestCase {
     private func scratch() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-history-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -13,7 +14,14 @@ import XCTest
         let file = try scratch().appendingPathComponent("history.jsonl")
         let history = ConnectionHistory(url: file)
         let key = "shortkey"
-        let id = try XCTUnwrap(history.begin(name: "Gateway", kind: "sftp", host: "192.0.2.10", port: 4997, user: key, secret: key))
+        let id = try XCTUnwrap(history.begin(
+            name: "Gateway",
+            kind: "sftp",
+            host: "192.0.2.10",
+            port: 4997,
+            user: key,
+            secret: key
+        ))
         history.add(.connected, to: id)
         history.add(.downloaded, to: id, detail: "/tmp/a.csv", bytes: 12)
         history.add(.transferFailed, to: id, detail: "refused \(key) password=hunter22")
@@ -64,8 +72,15 @@ import XCTest
         history.addRoute(to: id, target: target, hops: [hop], names: ["Bastion"])
         history.add(.connected, to: id)
         history.add(.command, to: id, detail: "df -h")
-        for secret in ["mysql -u root -phunter22 app", "deploy --password hunter22", "curl -u me:hunter22 https://x", "git clone https://me:hunter22@x/r",
-                       "sshpass -p hunter22 ssh x", "export DB_PASSWORD='hunter22'", "tool --api-key=hunter22"] {
+        for secret in [
+            "mysql -u root -phunter22 app",
+            "deploy --password hunter22",
+            "curl -u me:hunter22 https://x",
+            "git clone https://me:hunter22@x/r",
+            "sshpass -p hunter22 ssh x",
+            "export DB_PASSWORD='hunter22'",
+            "tool --api-key=hunter22",
+        ] {
             history.add(.command, to: id, detail: secret)
         }
         history.add(.renamed, to: id, detail: "/a → /b")
@@ -125,7 +140,9 @@ import XCTest
         try Data("secret".utf8).write(to: outside)
         history.add(.log, to: id, detail: outside.path)
         let handle = try FileHandle(forWritingTo: file)
-        try handle.seekToEnd(); try handle.write(contentsOf: Data("not json\n{\"id\":1}\n".utf8)); try handle.close()
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("not json\n{\"id\":1}\n".utf8))
+        try handle.close()
         history.reload()
         let record = try XCTUnwrap(history.records.first)
         XCTAssertNil(history.logText(record))

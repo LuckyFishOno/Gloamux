@@ -49,6 +49,36 @@ The Swift package lives in [Gloamux](../../Gloamux).
 
 ## Conventions
 
+### Swift coding style
+
+First-party Swift follows an [Airbnb-derived baseline](https://github.com/airbnb/swift), adapted to four-space indentation and a 130-column wrapping threshold (aim for 100). Literal content, protocol fixtures and URLs may exceed the threshold. The root [.swiftformat](../../.swiftformat) explicitly selects layout rules; it preserves declaration order, names, access levels and expression forms instead of enabling every upstream semantic rewrite. This is formatting enforcement, not a complete architectural or naming audit.
+
+Use **SwiftFormat 0.63.0**, pinned in [.swiftformat-version](../../.swiftformat-version). The [wrapper](../../Gloamux/scripts/format-swift.sh) checks the exact version and covers Package.swift, Sources and Tests; Vendor, build output and third-party/generated resources are outside the scope. Rust and website JavaScript have their own conventions below; C, Python, shell and localization catalogs retain their existing conventions.
+
+```sh
+Gloamux/scripts/format-swift.sh --lint    # default; checks without editing
+Gloamux/scripts/format-swift.sh --format  # apply the project rules
+```
+
+The tool must already be installed; set `SWIFTFORMAT_BIN` to a matching executable when necessary. The wrapper does not install tools or change global Xcode settings. Keep formatting-only migrations separate from behavioral changes, review the diff and run relevant tests. CI enforcement is not added by this migration.
+
+### Rust coding style
+
+The desktop helper follows the [official Rust Style Guide](https://doc.rust-lang.org/style-guide/): four spaces, 100 columns and edition-2024 style. Settings live in [rustfmt.toml](../../Gloamux/RDP/rustfmt.toml); [.rustfmt-version](../../Gloamux/RDP/.rustfmt-version) pins rustfmt 1.11.0. This pins the formatter, not the compiler; Cargo.toml retains edition 2024 and rust-version 1.94. The migration was validated with rustc 1.100.0.
+
+```sh
+Gloamux/scripts/format-rust.sh --lint
+Gloamux/scripts/format-rust.sh --format
+cargo clippy --offline --locked --manifest-path Gloamux/RDP/Cargo.toml --all-targets -- -D warnings
+cargo test --offline --locked --manifest-path Gloamux/RDP/Cargo.toml
+```
+
+The wrapper checks its formatter version and works from any directory when called by absolute path. Set RUSTFMT to an alternative matching executable. Review Clippy suggestions against the supported Rust version and protocol behavior; do not enable all pedantic/restriction lints or automatically rewrite authentication, buffer ownership or the Swift/helper contract.
+
+### Website JavaScript
+
+The static website uses an Airbnb-derived JavaScript baseline, separate from Swift/Rust formatting. See [website instructions](../../web/README.md) for pinned ESLint/Prettier tools, classic-script/DOM exceptions, generation and local preview. Website sources/assets are eligible for tracking; development dependencies, caches and machine-specific hosting/account records remain ignored. Formatting or generation does not deploy the site.
+
 ### Interface text
 
 - Explanations go behind an `InfoButton` (the "!" popover, an AppKit `NSPopover`, so it opens without redrawing the SwiftUI views around it), not in caption paragraphs.
@@ -77,7 +107,7 @@ Gloamux stores its working files under `~/Library/Application Support/Gloamux`. 
 | `triggers.json` | Output triggers. |
 | `connection-history.jsonl` | One event per line for each connection (see `ConnectionHistory`; commands come from `CommandCapture`). |
 | `open-tabs.json`, `recent-sessions.json` | Tabs to reopen at launch, and recently opened sessions. |
-| `agent-access.json`, `agent-activity.json` | Agent access, allowed sessions, and the activity history. |
+| `agent-access.json`, `agent-activity.json` | Agent access, allowed sessions and where read-only commands run without review, and the activity history. |
 | `ssh-key-secure-enclave` | The Gloamux Secure Enclave SSH key (see `AppSSHKey`). |
 | `runbooks/`, `recordings/`, `logs/` | Runbooks and their results, recordings, and session logs (mode 0600). |
 | `videos.json` | The history of window videos Gloamux saved (in Downloads or `video.folder`), kept when a file is gone until it is removed or cleared, and the recordings in progress, so a cut-off one is named at the next launch (mode 0600). |
@@ -119,6 +149,7 @@ Naming:
 - **One window:** its tabs, selection, splits, layout state, tool windows, MultiExec, and lock.
 - **One connection:** a `SessionTab` owns its SSH session, pending jump host, file channel, shell, forwards, keep-alive and reconnect tasks, and `epoch`. `disconnect` closes all of them and changes `epoch`, so work started for the old connection ends or is ignored. It also cancels `reconnectTask`; a reconnect attempt that was cancelled does not schedule another. Moving a tab to its own window (`moveTabToWindow`) and back keeps the same connection; closing that window disconnects it, and closing the workspace window closes those windows too.
 - `ConnectionService` (`model.connections`) opens SSH and FTP connections from the shared data only: owner confirmation, the Touch ID vault read, jump hosts, sign-in, credential saving, and the file channel (`openFiles`). Each attempt brings a `SignInHandler`. `TabSignIn` shows host keys and sign-in questions in its tab, saves what worked, and stops when the tab's `epoch` changes; `CommandSignIn` accepts only trusted or `--host-key` keys, answers with `--interactive`, and saves nothing. The caller owns what it returns.
+- Agents: `gloamux mcp` (`MCPServer`) holds nothing and forwards each tool call to the running app, where `WorkspaceCommand.agent` checks `AgentAccess` (per workspace folder: allowed sessions, `readOnlyRuns`, proposals, activity). `run_command` uses the tab's `SSHSession.capture`, a separate exec channel on the same connection, through `WorkspaceModel.agentRunner` (tests replace it). `AgentCommandPolicy.readsOnly` decides which commands run without review; production sessions always wait. The call waits up to `agentReviewWait` and `agentRunWait` (25 seconds each) and otherwise answers with the proposal for `get_proposal`. Output is redacted with `SecretRedaction` and kept only in memory; `AgentRunNote` shows the latest run over its pane, and `notifyAgentReview` posts a notification when Gloamux is in the background.
 - A session lists its jump hosts in `SavedConnection.jumpPath`: `jumpSessionID` is the last one (the field older catalogs have) and `earlierJumpSessionIDs` the ones before it. `SessionTreeStore.jumpChain` puts the first listed host's own chain before the list, as OpenSSH's `ProxyJump` does, so a single jump host chains as before. `openSSH` takes typed secrets per hop (`jumpSecrets`, in `hops` order). Exports write `earlierJumps` (Gloamux) or a comma-separated `ProxyJump` (OpenSSH); CSV keeps only the last jump host.
 - After a connection through jump hosts, `SessionTab.route` lists each `RouteStop` (name, endpoint, trusted host key fingerprint) and `routeSessions` keeps the hop sessions. `checkRoute` runs `printf '%s' "$SSH_CONNECTION"` on each one only when the user asks, since a forced command would run instead; `RouteStop.Seen` accepts only a four-field reply with IP addresses.
 - `SessionTab.connectionState` is `disconnected`, `connected`, or `lost`, and `moveConnection(to:)` refuses an illegal move (a tab that never connected cannot be lost). `connected` and `transportLost` read from it.
@@ -228,6 +259,7 @@ Naming:
 - `BoundedCommand` runs external tools in their own process group with stdin from `/dev/null`, output limits applied while reading, a deadline, and cancellation that stops the whole group.
 - `gloamux files` and `gloamux ssh` call `ConnectionService` with a `CommandSignIn` and no tab, close what they opened when the operation ends or fails, and keep supplied passwords and one-time host fingerprints in memory only.
 - `gloamux xserver` checks and starts XQuartz in the CLI process through `XQuartz`, since XQuartz belongs to the Mac rather than a workspace.
+- `FeedbackSubmission` validates/encodes explicit reports and `FeedbackClient` submits them through an ephemeral HTTPS session. `FeedbackCommand` parses the CLI and offers `--dry-run`; it does not create a workspace. `FeedbackWindow.swift` holds the App's two windows (`FeedbackDraft` per window, which requires a rating for general feedback), the Help menu and palette entries, and `FeedbackReminder`/`FeedbackPrompt` for the local reminder; `--show-feedback-prompt` shows the reminder for checks. `HelpMenu.swift` builds the Help menu: Gloamux Help opens the GitHub user guide in the app's language (`UserGuide`), then the two feedback items. Feedback does not require per-control GUI/CLI parity; reminders stay in the App, and no MCP tool is added. The client, new in 1.9, requires backend schema v2.
 - While a newer CLI is editing a workspace, use the current packaged app for that same workspace.
 
 ## X11
@@ -295,7 +327,7 @@ On an Apple silicon Mac at 160×48, from a packaged build (November 26, 2026, af
 
 - It needs only the Python 3 standard library and macOS's OpenSSH, so an agent can run it unattended after `package-app.sh`.
 - It creates a throwaway workspace and a throwaway `sshd` on 127.0.0.1 that accepts only a key made for the run. It never opens your workspace, never signs in with a password, and never connects to another host. In that workspace only, it turns on agent access for the test session.
-- Options: `--quick` runs about a fifth of the load, `--no-app` skips the phases that need the app, `--app PATH` runs another copy such as a renamed test copy, `--out DIR` chooses the report folder, and `--keep` keeps the throwaway files.
+- Options: `--quick` runs about a fifth of the load, `--no-app` skips the phases that need the app, `--app PATH` runs another copy such as a renamed test copy, `--out DIR` chooses the report folder, `--keep` keeps the throwaway files, and `--seed N` repeats the escape-sequence noise of an earlier run (the report shows each run's seed).
 - The app and its `gloamux` write the app's own preferences domain. With the installed app's identifier, `local.gloamux.desktop`, the run leaves out the configuration import, so your settings stay as they are.
 - It writes `report.md`, `report.json`, and once-a-second samples in `samples.csv`. The exit status is 0 when every phase passed, 1 when any failed, and 2 for a setup problem.
 
@@ -309,7 +341,9 @@ It covers:
 - 20 local and 10 SSH tabs, each printing a million lines
 - port forwarding, checked with a TCP echo server
 - every MCP tool, including that an agent sees only allowed sessions and that a proposed command waits for review
+- read-only `run_command` calls on a session that allows them: 60 in a row and 60 more from four agents at once, each checked for its output and exit status, a large output cut at the limit, and a command with shell syntax that must wait for review and leave nothing behind
 - wide text and inline images: CJK lines and kitty graphics images printed in a local tab
+- escape sequences: seeded noise (cursor moves, erasing, inserting and deleting, scrolling regions, SL and SR, REP, the G0 and G1 character sets, modes, the alternate screen, titles, cut-off sequences and invalid UTF-8) printed in a local tab, which must still take commands afterwards. The noise leaves out sequences that make the terminal answer, ring the bell, write the clipboard, post notifications, or start a file transfer.
 - the browser panel, against a local web server: more pages than the 20-page limit, navigation churn, a cookie that Clear website data removes, and the WebKit processes and memory left after closing the pages
 
 Each phase gets a pass or fail, its own figures, the app's CPU time and peak memory, and the CPU used by the CLI processes it ran. Memory figures are the physical footprint shown in Activity Monitor; RSS is also recorded, but it stays high after memory is freed.
@@ -318,8 +352,8 @@ Each phase gets a pass or fail, its own figures, the app's CPU time and peak mem
 
 `python3 Gloamux/scripts/feature-check.py` checks one working operation of every `gloamux` command group against the packaged app, with the same throwaway workspace, `sshd`, and local web servers as the stress test.
 
-- Without the app: version, self-test, help, completion, sessions, hosts, files over SFTP and SCP, `sftp` and `ssh` reading standard input, forwards, commands, triggers, runbooks, history, appearance, layout, settings, config, agents, vault, X server, recordings, videos, and benchmark.
-- With the app: tabs (run, read, switches, views, splits, windows, reconnect, recording), video status (starting a video needs Screen Recording permission, which a person grants), quick commands and runbooks run in a tab, a live forward, the browser panel (navigation, zoom, an untrusted HTTPS certificate trusted and refused, Clear website data, closing pages), `gloamux mcp`, the dropdown window, and workspace lock.
+- Without the app: version, self-test, help, completion, sessions (including an FTPS certificate set and forgotten), hosts (including a key replaced and removed and the history cleared), files over SFTP and SCP, `sftp` and `ssh` reading standard input, forwards, commands, triggers, runbooks, history, appearance, layout, settings (including the command cursor and update check settings), config, agents, vault, X server, recordings, videos, benchmark, and `gloamux feedback` (`--dry-run` payloads for a rating, a bug report with steps and email, and a message from standard input, and seven usage errors that must exit 2; nothing is sent).
+- With the app: tabs (run, read, switches and what `tabs show` reports, a color scheme and `colors -`, Return alone, views, splits, windows, a quick connection with a key, reconnect, recording), VT100 output in a tab (line drawing in G0 and G1, the British set, REP, soft reset, and `tabs run` in newline mode), video status (starting a video needs Screen Recording permission, which a person grants), quick commands run and sent and runbooks run in a tab, a live forward, the browser panel (navigation, zoom, an untrusted HTTPS certificate trusted and refused, Clear website data, closing pages), `gloamux mcp` (including a read-only `run_command` that runs without review, one that fails, and one with shell syntax that waits for review instead of running), agent access revoked and turned off, removing and clearing history, the dropdown window, and workspace lock.
 - Options: `--app PATH`, `--no-app`, `--out DIR`, and `--keep`, as in the stress test. With a renamed copy it also sets and resets a setting and imports a backup; with the installed app's identifier it leaves those out.
 - It does not run steps that need a person: Touch ID for saved passwords, unlocking the workspace, and approving an agent's proposed command. It never runs `runbooks delete`, `recordings remove`, or `web external`, which move files to the Trash or open your browser.
 - It writes `report.md` and `report.json`. The exit status is 0 when every check passed, 1 when any failed, and 2 for a setup problem.
@@ -357,6 +391,11 @@ cargo test --offline --manifest-path Gloamux/RDP/Cargo.toml
 |---|---|
 | `ReflowTests` | Rewrapping on resize, splitting output at any byte, and CSI parameter parsing. |
 | `TerminalModesTests` | Mouse and focus reports, cursor shapes, OSC 52, scrollback size, and legacy encodings. |
+| `CommandCursorTests` | Finding the command at a shell prompt (shell integration or wrapped and `\`-continued rows) and the ← and → presses that move to a click or another row. |
+| `VT100BehaviourTests` | Column mode, tab clearing, the G0 and G1 character sets, the British set and DEC special graphics, REP, SL and SR, reports, newline mode, and soft reset. |
+| `ParserFuzzTests` | Seeded random output: the cursor stays in bounds, wide characters keep both halves, output means the same in one piece or many, resizing is safe, and a reset gives a fresh screen; plus regression tests for what it found. |
+| `ProgramCompatibilityTests` | Vim and tmux on a real pseudo-terminal: the alternate screen, scrolling, inserted and deleted lines, wide characters, resizing, status lines, splits, and detaching. |
+| `VTTestTests` | vttest's VT100, VT102 and xterm pages on a real pseudo-terminal, checked against what each page says the screen should show. |
 | `TerminalViewBehaviorTests` | Input method composition, find, mouse reports, and the cursor in a real window. |
 | `TerminalFeaturesTests` | Redaction, asciicast files, runbook parsing, risky commands, environments, container command lines, discovery parsers, host key history, palette search, the URL scheme, reachability probes, and the benchmark workloads. |
 | `RemoteKindsTests` | Saved desktop profiles open dedicated tabs and keep their protocol. |
@@ -369,7 +408,8 @@ Local protocol fixtures have also verified RDP certificate approval, CredSSP sig
 Optional inputs:
 
 - **Xshell formats.** Compatibility tests read from the folder in `XSHELL_DIR`. The Xshell installation and fixtures are external.
-- **Remote SSH hosts.** Set `GLOAMUX_REMOTE_HOSTS` to a comma-separated list of `user@host[:port]` targets, and `GLOAMUX_REMOTE_KEYS` to a folder with test private keys and a `known_hosts` file with the verified server keys. Run `swift test --package-path Gloamux --filter RemoteHostTests`. The second target is also tested through the first as a jump host. `GLOAMUX_REMOTE_LOGIN_ONLY` lists hosts whose restricted shells can only be checked for a successful login.
+- **Terminal programs.** `ProgramCompatibilityTests` uses `/usr/bin/vim` and `/opt/homebrew/bin/tmux`, and `VTTestTests` uses `/opt/homebrew/bin/vttest` (`brew install tmux vttest`). Each test skips when its program is missing.
+- **Remote SSH hosts.** Set `GLOAMUX_REMOTE_HOSTS` to a comma-separated list of `user@host[:port]` targets, and `GLOAMUX_REMOTE_KEYS` to a folder with test private keys and a `known_hosts` file with the verified server keys (Ed25519 or ECDSA; lines with other key types are left out). Run `swift test --package-path Gloamux --filter RemoteHostTests`. The second target is also tested through the first as a jump host. `GLOAMUX_REMOTE_LOGIN_ONLY` lists hosts whose restricted shells can only be checked for a successful login.
 
 Without these inputs the related tests are skipped.
 

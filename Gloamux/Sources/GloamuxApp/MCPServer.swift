@@ -8,42 +8,99 @@ enum MCPServer {
     static let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
     static let instructions = """
-        Gloamux is an SSH and terminal app on this Mac. The user decides which saved sessions you can see. You never \
-        receive passwords or keys. Commands you propose run only after the user reviews them in Gloamux; check the \
-        result with get_proposal, then ask the user to share the output (Terminal › Share with Agents) and read it \
-        with read_shared_output.
-        """
+    Gloamux is an SSH and terminal app on this Mac. The user decides which saved sessions you can see. You never \
+    receive passwords or keys. Open a session with open_session; sign-in happens in Gloamux. On an SSH session, \
+    run_command runs a command beside the user's terminal and returns its output and exit status. It waits for the \
+    user's review in Gloamux, unless the user lets read-only commands run on their own in that session; production \
+    sessions always ask. When run_command answers waiting or running, check again with get_proposal. \
+    propose_command types a command into the user's terminal after review instead; ask the user to share what it \
+    printed (Terminal › Share with Agents) and read it with read_shared_output. Recognized secrets are removed from \
+    output.
+    """
 
     static let tools: [[String: Any]] = [
-        tool("list_sessions", "List the saved sessions the user allows agents to use, with their destinations and open tabs.",
-             [:], required: []),
-        tool("open_session", "Open an allowed session in Gloamux, or bring forward the tab where it is already open. Sign-in happens in Gloamux.",
-             ["session": ["type": "string", "description": "Session name or ID from list_sessions."]], required: ["session"]),
-        tool("read_shared_output", "Read terminal text the user shared with agents from Gloamux, oldest first.",
-             ["after": ["type": "string", "description": "Only excerpts after this excerpt ID."]], required: []),
-        tool("propose_command", "Propose one command for a connected session. Gloamux shows the full command and destination, and the user decides whether it runs.",
-             ["session": ["type": "string", "description": "Session name or ID from list_sessions."],
-              "command": ["type": "string", "description": "The exact command line to run."],
-              "reason": ["type": "string", "description": "Why, in one sentence, shown to the user."],
-              "tab": ["type": "string", "description": "A tab ID from list_sessions when the session is open in more than one tab."]],
-             required: ["session", "command"]),
-        tool("get_proposal", "Check whether the user ran or declined a proposed command: waiting, sent, declined, expired, or revoked.",
-             ["proposal": ["type": "string", "description": "The ID propose_command returned."]], required: ["proposal"]),
+        tool(
+            "list_sessions",
+            "List the saved sessions the user allows agents to use, with their destinations and open tabs.",
+            [:],
+            required: []
+        ),
+        tool(
+            "open_session",
+            "Open an allowed session in Gloamux, or bring forward the tab where it is already open. Sign-in happens in Gloamux.",
+            ["session": ["type": "string", "description": "Session name or ID from list_sessions."]],
+            required: ["session"]
+        ),
+        tool(
+            "read_shared_output",
+            "Read terminal text the user shared with agents from Gloamux, oldest first.",
+            ["after": ["type": "string", "description": "Only excerpts after this excerpt ID."]],
+            required: []
+        ),
+        tool(
+            "propose_command",
+            "Propose one command for a connected session. Gloamux shows the full command and destination, and the user decides whether it runs.",
+            [
+                "session": ["type": "string", "description": "Session name or ID from list_sessions."],
+                "command": ["type": "string", "description": "The exact command line to run."],
+                "reason": ["type": "string", "description": "Why, in one sentence, shown to the user."],
+                "tab": [
+                    "type": "string",
+                    "description": "A tab ID from list_sessions when the session is open in more than one tab.",
+                ],
+            ],
+            required: ["session", "command"]
+        ),
+        tool(
+            "run_command",
+            "Run one command on a connected SSH session, beside the user's terminal, and return its output and exit status. It waits for the user's review in Gloamux unless the user lets read-only commands such as ls, cat, df, or ps run on their own in this session. If the answer says waiting or running, check later with get_proposal.",
+            [
+                "session": ["type": "string", "description": "Session name or ID from list_sessions."],
+                "command": ["type": "string", "description": "The exact command line to run."],
+                "reason": ["type": "string", "description": "Why, in one sentence, shown to the user."],
+                "tab": [
+                    "type": "string",
+                    "description": "A tab ID from list_sessions when the session is open in more than one tab.",
+                ],
+                "timeout_seconds": [
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 600,
+                    "description": "Stop the command after this many seconds. 30 when left out.",
+                ],
+            ],
+            required: ["session", "command"]
+        ),
+        tool(
+            "get_proposal",
+            "Check a command from propose_command or run_command: waiting, sent, declined, expired, revoked, running, finished, or failed. A finished run_command includes its output and exit status.",
+            ["proposal": ["type": "string", "description": "The ID propose_command returned."]],
+            required: ["proposal"]
+        ),
     ]
 
-    private static func tool(_ name: String, _ description: String, _ properties: [String: Any], required: [String]) -> [String: Any] {
-        ["name": name, "description": description,
-         "inputSchema": ["type": "object", "properties": properties, "required": required, "additionalProperties": false]]
+    private static func tool(
+        _ name: String,
+        _ description: String,
+        _ properties: [String: Any],
+        required: [String]
+    ) -> [String: Any] {
+        [
+            "name": name,
+            "description": description,
+            "inputSchema": ["type": "object", "properties": properties, "required": required, "additionalProperties": false],
+        ]
     }
 
-    @MainActor static func run(_ arguments: [String]) async throws {
+    @MainActor
+    static func run(_ arguments: [String]) async throws {
         if CLICatalog.asksForHelp(arguments) {
             print("""
-                Usage: gloamux mcp [--workspace PATH]
+            Usage: gloamux mcp [--workspace PATH]
 
-                Serves the Model Context Protocol on standard input and output for an AI agent. Add this command to the
-                agent's MCP settings. Gloamux must be open, with agent access turned on in Settings › Agents.
-                """)
+            Serves the Model Context Protocol on standard input and output for an AI agent. Add this command to the
+            agent's MCP settings. Gloamux must be open, with agent access turned on in Settings › Agents.
+            """)
             return
         }
         let args = try CLIArguments(arguments, values: ["--workspace"], switches: [])
@@ -57,19 +114,23 @@ enum MCPServer {
                 continue
             }
             let id = message["id"]
-            guard let method = message["method"] as? String else { continue }   // A response to us; none are expected.
+            guard let method = message["method"] as? String else { continue } // A response to us; none are expected.
             let params = message["params"] as? [String: Any] ?? [:]
-            if id == nil { continue }   // Notifications, such as notifications/initialized, need no answer.
+            if id == nil {
+                continue
+            } // Notifications, such as notifications/initialized, need no answer.
             switch method {
             case "initialize":
                 if let info = params["clientInfo"] as? [String: Any], let name = info["name"] as? String, !name.isEmpty {
                     client = String(name.prefix(80))
                 }
                 let requested = params["protocolVersion"] as? String ?? versions[0]
-                reply(id, ["protocolVersion": versions.contains(requested) ? requested : versions[0],
-                           "capabilities": ["tools": ["listChanged": false]],
-                           "serverInfo": ["name": "gloamux", "title": "Gloamux", "version": "1"],
-                           "instructions": instructions])
+                reply(id, [
+                    "protocolVersion": versions.contains(requested) ? requested : versions[0],
+                    "capabilities": ["tools": ["listChanged": false]],
+                    "serverInfo": ["name": "gloamux", "title": "Gloamux", "version": "1"],
+                    "instructions": instructions,
+                ])
             case "ping": reply(id, [:])
             case "tools/list": reply(id, ["tools": tools])
             case "tools/call":
@@ -86,7 +147,8 @@ enum MCPServer {
     }
 
     /// Sends one tool call to the running app and turns its answer into a tool result.
-    @MainActor static func call(_ name: String, _ input: [String: Any], client: String, workspace: URL) async -> [String: Any] {
+    @MainActor
+    static func call(_ name: String, _ input: [String: Any], client: String, workspace: URL) async -> [String: Any] {
         func result(_ text: String, error: Bool) -> [String: Any] {
             ["content": [["type": "text", "text": text]], "isError": error]
         }
@@ -95,11 +157,17 @@ enum MCPServer {
             let channel = try WorkspaceCommandChannel(workspace: workspace)
             if try channel.claim() {
                 channel.release()
-                return result("Gloamux is not open. Ask the user to open Gloamux and turn on agent access in Settings › Agents.", error: true)
+                return result(
+                    "Gloamux is not open. Ask the user to open Gloamux and turn on agent access in Settings › Agents.",
+                    error: true
+                )
             }
             guard let reply = try await channel.send(["agent", name, json, client]) else {
                 channel.release()
-                return result("Gloamux is not open. Ask the user to open Gloamux and turn on agent access in Settings › Agents.", error: true)
+                return result(
+                    "Gloamux is not open. Ask the user to open Gloamux and turn on agent access in Settings › Agents.",
+                    error: true
+                )
             }
             var output = result(reply.text, error: reply.code != 0)
             if reply.code == 0, let object = try? JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [String: Any] {

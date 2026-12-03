@@ -3,8 +3,13 @@ import Foundation
 
 struct CLIUsageError: LocalizedError {
     let detail: String
-    init(_ detail: String) { self.detail = detail }
-    var errorDescription: String? { detail }
+    init(_ detail: String) {
+        self.detail = detail
+    }
+
+    var errorDescription: String? {
+        detail
+    }
 }
 
 struct CLIArguments {
@@ -21,7 +26,10 @@ struct CLIArguments {
             if arg == "--" {
                 while let value = rest.next() { operands.append(value) }
             } else if values.contains(arg) {
-                guard let value = rest.next(), !value.isEmpty, !value.hasPrefix("--") else { throw CLIUsageError("Missing value for \(arg).") }
+                guard
+                    let value = rest.next(), !value.isEmpty,
+                    !value.hasPrefix("--")
+                else { throw CLIUsageError("Missing value for \(arg).") }
                 guard options[arg] == nil || repeated.contains(arg) else { throw CLIUsageError("Specify \(arg) once.") }
                 options[arg, default: []].append(value)
             } else if switches.contains(arg) {
@@ -37,14 +45,27 @@ struct CLIArguments {
         self.flags = flags
     }
 
-    func option(_ key: String) -> String? { options[key]?.first }
-    func all(_ key: String) -> [String] { options[key] ?? [] }
-    func has(_ key: String) -> Bool { flags.contains(key) }
-    var workspace: URL? { option("--workspace").map { URL(fileURLWithPath: $0, isDirectory: true) } }
+    func option(_ key: String) -> String? {
+        options[key]?.first
+    }
+
+    func all(_ key: String) -> [String] {
+        options[key] ?? []
+    }
+
+    func has(_ key: String) -> Bool {
+        flags.contains(key)
+    }
+
+    var workspace: URL? {
+        option("--workspace").map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
 }
 
 enum ProductCLI {
-    static var usage: String { CLICatalog.usage }
+    static var usage: String {
+        CLICatalog.usage
+    }
 
     static func writeError(_ text: String) {
         FileHandle.standardError.write(Data((safe(text) + "\n").utf8))
@@ -59,7 +80,8 @@ enum ProductCLI {
         print(String(decoding: data, as: UTF8.self))
     }
 
-    @MainActor static func run(_ arguments: [String]) async -> Int32 {
+    @MainActor
+    static func run(_ arguments: [String]) async -> Int32 {
         do {
             guard let command = arguments.first, !["help", "--help", "-h"].contains(command) else {
                 print(usage)
@@ -71,6 +93,7 @@ enum ProductCLI {
                 guard rest.isEmpty else { throw CLIUsageError("Usage: gloamux --version") }
                 print(version)
             case "files": try await FilesCommand.run(rest)
+            case "feedback": try await FeedbackCommand.run(rest)
             case "sftp": return try await SFTPShell.run(rest)
             case "ssh": return try await SSHCommand.run(rest)
             case "mcp": try await MCPServer.run(rest)
@@ -94,9 +117,11 @@ enum ProductCLI {
         }
     }
 
-    private static var version: String {
+    static var version: String {
         let key = "CFBundleShortVersionString"
-        if let value = Bundle.main.object(forInfoDictionaryKey: key) as? String { return value }
+        if let value = Bundle.main.object(forInfoDictionaryKey: key) as? String {
+            return value
+        }
         let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
         let enclosingApp = executable.resolvingSymlinksInPath()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -1,10 +1,13 @@
-import XCTest
+import Formats
 import GloamuxShared
 @testable import Profiles
-import Formats
+import XCTest
 
 final class ProfilesFeatureTests: XCTestCase {
-    func testDeclaresPlannedInterface() { XCTAssertEqual(ProfilesFeature.id, "profiles"); XCTAssertEqual(ProfilesFeature.contractSha256, "15eeb0817f41b3cc959114bad8f89ff5f7b1457987244378de9249f50b942490") }
+    func testDeclaresPlannedInterface() {
+        XCTAssertEqual(ProfilesFeature.id, "profiles")
+        XCTAssertEqual(ProfilesFeature.contractSha256, "15eeb0817f41b3cc959114bad8f89ff5f7b1457987244378de9249f50b942490")
+    }
 
     // A synthetic .xsh session file.
     static let sampleXsh = """
@@ -28,7 +31,9 @@ final class ProfilesFeatureTests: XCTestCase {
     FontSize=12\r
     """
 
-    func data(_ s: String, bom: Bool) -> Data { bom ? Data([0xFF, 0xFE]) + s.data(using: .utf16LittleEndian)! : Data(s.utf8) }
+    func data(_ s: String, bom: Bool) -> Data {
+        bom ? Data([0xFF, 0xFE]) + s.data(using: .utf16LittleEndian)! : Data(s.utf8)
+    }
 
     func testParsesWellKnownKeysFromBothEncodings() throws {
         for bom in [false, true] {
@@ -58,11 +63,15 @@ final class ProfilesFeatureTests: XCTestCase {
     }
 
     func testEmptyFileIsRejected() {
-        XCTAssertThrowsError(try SessionProfile(data: Data(), name: "x")) { XCTAssertEqual($0 as? XshellFormatError, .missingSection("SessionInfo")) }
+        XCTAssertThrowsError(try SessionProfile(data: Data(), name: "x")) { XCTAssertEqual(
+            $0 as? XshellFormatError,
+            .missingSection("SessionInfo")
+        ) }
     }
 
     func testFolderLoadCollectsFailures() throws {
-        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("gloamux-test-profiles-\(UUID().uuidString)")
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("gloamux-test-profiles-\(UUID().uuidString)")
         let sub = dir.appendingPathComponent("group")
         try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }

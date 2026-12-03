@@ -41,14 +41,22 @@ struct RoutePopover: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Text(T("Connection route")).appFont(.headline)
-                InfoButton(T("Gloamux signs in to each jump host in turn and asks it to open the connection to the next host, so each host is reached only from the one above it. Check from each server asks every server where the connection came from (echo $SSH_CONNECTION); each one should name the host above it. A server set to run a fixed command for your key runs that command instead."))
+                InfoButton(
+                    T(
+                        "Gloamux signs in to each jump host in turn and asks it to open the connection to the next host, so each host is reached only from the one above it. Check from each server asks every server where the connection came from (echo $SSH_CONNECTION); each one should name the host above it. A server set to run a fixed command for your key runs that command instead."
+                    )
+                )
             }
             VStack(alignment: .leading, spacing: 0) {
                 stop(symbol: "laptopcomputer", title: T("This Mac"), last: false) { EmptyView() }
                 ForEach(Array(tab.route.enumerated()), id: \.offset) { index, hop in
                     let destination = index == tab.route.count - 1
-                    stop(number: destination ? nil : index + 1, symbol: destination ? "server.rack" : nil,
-                         title: hop.name, last: destination) {
+                    stop(
+                        number: destination ? nil : index + 1,
+                        symbol: destination ? "server.rack" : nil,
+                        title: hop.name,
+                        last: destination
+                    ) {
                         details(hop, previous: index > 0 ? tab.route[index - 1] : nil, destination: destination)
                     }
                 }
@@ -57,7 +65,9 @@ struct RoutePopover: View {
                 Button(T("Check from each server")) { Task { await model.checkRoute(tab) } }
                     .disabled(tab.checkingRoute || !tab.connected)
                     .accessibilityIdentifier("checkRouteButton")
-                if tab.checkingRoute { ProgressView().controlSize(.small) }
+                if tab.checkingRoute {
+                    ProgressView().controlSize(.small)
+                }
             }
         }
         .padding(16)
@@ -65,8 +75,13 @@ struct RoutePopover: View {
     }
 
     /// One stop: a badge on the route line, its name, and what is known about it.
-    private func stop<Details: View>(number: Int? = nil, symbol: String? = nil, title: String, last: Bool,
-                                     @ViewBuilder details: () -> Details) -> some View {
+    private func stop<Details: View>(
+        number: Int? = nil,
+        symbol: String? = nil,
+        title: String,
+        last: Bool,
+        @ViewBuilder details: () -> Details
+    ) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(spacing: 0) {
                 ZStack {
@@ -78,7 +93,9 @@ struct RoutePopover: View {
                     }
                 }
                 .frame(width: 22, height: 22)
-                if !last { Rectangle().fill(Color.primary.opacity(0.15)).frame(width: 2).frame(minHeight: 14) }
+                if !last {
+                    Rectangle().fill(Color.primary.opacity(0.15)).frame(width: 2).frame(minHeight: 14)
+                }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title).appFont(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
@@ -89,7 +106,8 @@ struct RoutePopover: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private func details(_ hop: RouteStop, previous: RouteStop?, destination: Bool) -> some View {
+    @ViewBuilder
+    private func details(_ hop: RouteStop, previous: RouteStop?, destination: Bool) -> some View {
         Text(verbatim: hop.endpoint).appFont(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             .textSelection(.enabled)
         if let fingerprint = hop.fingerprint {

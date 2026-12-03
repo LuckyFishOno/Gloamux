@@ -34,12 +34,13 @@
 | Gloamux 1.8.3 (build 22) | `v1.8.3` | `1.8.3` | `22` |
 | Gloamux 1.8.4 (build 23) | `v1.8.4` | `1.8.4` | `23` |
 | Gloamux 1.8.5 (build 24) | `v1.8.5` | `1.8.5` | `24` |
-| **下一個一般版本範例：Gloamux 1.9 (build 25)** | `v1.9` | `1.9` | `25` |
+| Gloamux 1.9 (build 25) | `v1.9` | `1.9` | `25` |
+| **下一個修正版範例：Gloamux 1.9.1 (build 26)** | `v1.9.1` | `1.9.1` | `26` |
 
 - 版本是使用者看到的號碼。一般發布提高第二個數字（1.1、1.2），重大改版提高第一個數字（2.0）。第三個數字只用在已發布版本的純修正版（1.1.1）。
 - Build 號碼每發布一次就加一，不論版本為何，且絕不重複使用。Tag 也不重複使用，所以替換壞掉的 DMG 時，要發一個修正版並用下一個 build 號碼，例如 1.9.1 (build 26)。
 - Release 標題固定是 `Gloamux 版本 (build 號碼)`，tag 固定是 `v版本`。
-- 本機建置使用和最新 release 相同的版號，也就是 `Gloamux/scripts/package-app.sh` 裡的預設值（目前是 `version=${GLOAMUX_VERSION:-1.8.5}` 和 `build_number=${GLOAMUX_BUILD:-24}`）。發布的 commit 要把它們調成新版號，否則 `release.sh` 不會建置。
+- 本機建置使用和最新 release 相同的版號，也就是 `Gloamux/scripts/package-app.sh` 裡的預設值（目前是 `version=${GLOAMUX_VERSION:-1.9}` 和 `build_number=${GLOAMUX_BUILD:-25}`）。發布的 commit 要把它們調成新版號，否則 `release.sh` 不會建置。
 
 ## 開始之前
 
@@ -57,7 +58,7 @@
 - 文件以英文撰寫，`docs/en` 的每份文件在 `docs/zh-TW` 都有同名的繁體中文版（README 則是 `README.md` 和 `README.zh-TW.md`），兩者要在同一個 commit 中修改。
 - 截圖和文件絕不出現真實的主機名稱、使用者名稱、IP 位址或金鑰。用 `--workspace` 搭配可拋棄的資料夾，主機用 `server.example.com` 這類範例。
 - 任何語言的介面文字都不能以「…」或「...」結尾。
-- 絕不 commit 機密、`.env`、金鑰，或 `build/`、`web/`、`/analysis/`、`.agent-memory/` 底下的任何東西。
+- 絕不 commit 機密、`.env`、金鑰，或 `build/`、`/analysis/`、`.agent-memory/` 底下的任何東西。`web/` 的網站原始碼會納入版本控制，其相依套件與本機部署紀錄由 `web/.gitignore` 排除。
 - 絕不 force-push `main`；未經擁有者同意，絕不刪除或取代已發布的 release 或 tag。
 
 ## 1. 從最新的 main 開始
@@ -84,7 +85,7 @@ gh release list -R LuckyFishOno/Gloamux --limit 5
 - [ ] `docs/*/DEVELOPMENT.md`：新的架構、設定鍵或測試說明。
 - [ ] `docs/assets/*.png`：只有介面明顯改變時才重拍，並遵守上面的截圖規則。
 - [ ] 文件搬移或改名後，檢查兩種語言的相對連結與章節錨點，並以封裝後 CLI 的說明核對文件指令。
-- [ ] 更新本機 `.agent-memory/status.md` 的發布 commit、安裝路徑、完成的檢查和待驗證項目。這份檔案保留在本機。網站維護筆記放在同樣不納入公開提交的 `web/`。
+- [ ] 更新本機 `.agent-memory/status.md` 的發布 commit、安裝路徑、完成的檢查和待驗證項目。這份檔案保留在本機。網站部署筆記放在同樣不納入公開提交的 `web/deploy/`。
 
 接著檢查要 commit 的內容：
 

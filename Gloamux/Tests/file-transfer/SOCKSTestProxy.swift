@@ -29,11 +29,18 @@ enum TestProxyError: Error { case noPort }
 private final class Relay: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = ByteBuffer
     private let peer: Channel
-    init(peer: Channel) { self.peer = peer }
+    init(peer: Channel) {
+        self.peer = peer
+    }
+
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         peer.writeAndFlush(NIOAny(unwrapInboundIn(data)), promise: nil)
     }
-    func channelInactive(context: ChannelHandlerContext) { peer.close(promise: nil); context.fireChannelInactive() }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        peer.close(promise: nil)
+        context.fireChannelInactive()
+    }
 }
 
 private final class MiniSOCKS5: ChannelInboundHandler, @unchecked Sendable {
@@ -46,11 +53,16 @@ private final class MiniSOCKS5: ChannelInboundHandler, @unchecked Sendable {
     private let upstreamHost: String
     private let upstreamPort: Int
     private var upstream: Channel?
-    init(upstreamHost: String, upstreamPort: Int) { self.upstreamHost = upstreamHost; self.upstreamPort = upstreamPort }
+    init(upstreamHost: String, upstreamPort: Int) {
+        self.upstreamHost = upstreamHost
+        self.upstreamPort = upstreamPort
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         if phase == .relay {
-            if let up = upstream { up.writeAndFlush(NIOAny(unwrapInboundIn(data)), promise: nil) }
+            if let up = upstream {
+                up.writeAndFlush(NIOAny(unwrapInboundIn(data)), promise: nil)
+            }
             return
         }
         var incoming = unwrapInboundIn(data)
@@ -58,21 +70,37 @@ private final class MiniSOCKS5: ChannelInboundHandler, @unchecked Sendable {
         switch phase {
         case .greeting:
             // [ver, nmethods, methods...]
-            guard let ver = buffer.getInteger(at: buffer.readerIndex, as: UInt8.self), let n = buffer.getInteger(at: buffer.readerIndex + 1, as: UInt8.self) else { return }
+            guard
+                let ver = buffer.getInteger(at: buffer.readerIndex, as: UInt8.self), let n = buffer.getInteger(
+                    at: buffer.readerIndex + 1,
+                    as: UInt8.self
+                )
+            else { return }
             guard buffer.readableBytes >= 2 + Int(n) else { return }
             buffer.moveReaderIndex(forwardBy: 2 + Int(n))
             precondition(ver == 5)
-            var reply = context.channel.allocator.buffer(capacity: 2); reply.writeBytes([0x05, 0x00])
+            var reply = context.channel.allocator.buffer(capacity: 2)
+            reply.writeBytes([0x05, 0x00])
             context.writeAndFlush(wrapOutboundOut(reply), promise: nil)
             phase = .request
-            if buffer.readableBytes > 0 { let rest = buffer; buffer = ByteBuffer(); channelRead(context: context, data: NIOAny(rest)) }
+            if buffer.readableBytes > 0 {
+                let rest = buffer
+                buffer = ByteBuffer()
+                channelRead(context: context, data: NIOAny(rest))
+            }
         case .request:
             // [ver, cmd, rsv, atyp, addr, port]; we don't need the target (fixed upstream).
-            guard buffer.readableBytes >= 4, let atyp = buffer.getInteger(at: buffer.readerIndex + 3, as: UInt8.self) else { return }
+            guard
+                buffer.readableBytes >= 4,
+                let atyp = buffer.getInteger(at: buffer.readerIndex + 3, as: UInt8.self)
+            else { return }
             let addrLen: Int
-            switch atyp { case 0x01: addrLen = 4; case 0x04: addrLen = 16
-            case 0x03: guard let l = buffer.getInteger(at: buffer.readerIndex + 4, as: UInt8.self) else { return }; addrLen = 1 + Int(l)
-            default: context.close(promise: nil); return }
+            switch atyp { case 0x01: addrLen = 4
+            case 0x04: addrLen = 16
+            case 0x03: guard let l = buffer.getInteger(at: buffer.readerIndex + 4, as: UInt8.self) else { return }
+                addrLen = 1 + Int(l)
+            default: context.close(promise: nil)
+                return }
             guard buffer.readableBytes >= 4 + addrLen + 2 else { return }
             buffer.moveReaderIndex(forwardBy: 4 + addrLen + 2)
             dialUpstream(context: context)
@@ -103,5 +131,8 @@ private final class MiniSOCKS5: ChannelInboundHandler, @unchecked Sendable {
             }
     }
 
-    func channelInactive(context: ChannelHandlerContext) { upstream?.close(promise: nil); context.fireChannelInactive() }
+    func channelInactive(context: ChannelHandlerContext) {
+        upstream?.close(promise: nil)
+        context.fireChannelInactive()
+    }
 }

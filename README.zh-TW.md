@@ -4,11 +4,11 @@
 
 **macOS 原生的 SSH、檔案傳輸與遠端桌面工作區。**
 
-目前版本：**Gloamux 1.8.5 (build 24)**。
+目前版本：**Gloamux 1.9 (build 25)**。
 
 Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可以並排，伺服器的檔案就在 shell 旁邊，Windows 或 Mac 桌面也能開在分頁裡。它以 Swift、SwiftUI 和 AppKit 打造，資料全部留在你的 Mac 上，並提供 `gloamux` 命令列管理連線、控制終端、傳輸檔案和設定工作區。遠端桌面的鍵盤與指標輸入使用 App，密碼庫建立、解鎖和機密顯示也由 App 處理。
 
-> **目前免費試用。** 原始碼公開供檢視，尚未採用開源授權。未來可能推出付費版本。[查看授權說明](#授權狀態)。
+> **免費下載。** Gloamux 1.9 是免費版的最後一個功能版本，之後維持免費，並持續推出 1.9.x 修正版。原始碼公開供檢視，尚未採用開源授權。未來可能推出付費版本。[查看授權說明](#授權狀態)。
 
 <p align="center">
   <a href="https://github.com/LuckyFishOno/Gloamux/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/LuckyFishOno/Gloamux?display_name=tag"></a>
@@ -51,7 +51,8 @@ Gloamux 給用 Mac 管伺服器、又不想同時開終端、SFTP 工具、遠�
 | **檔案就在 shell 旁邊** | 像 Finder 的檔案側欄會跟著目前的窗格，另有雙欄傳輸畫面。 |
 | **登入一次就好** | 密碼只留在這台 Mac，由 Secure Enclave 保護，也可以另用主密碼保護的密碼庫。 |
 | **正式環境的防護** | 為環境加上標籤，高風險指令在正式伺服器執行前先確認。 |
-| **可寫腳本** | `gloamux` 命令列提供連線、終端和檔案操作；本機 MCP 伺服器讓 AI 代理在核可範圍內操作。 |
+| **可寫腳本** | `gloamux` 命令列提供連線、終端和檔案操作。 |
+| **AI 代理，由你審核** | 透過本機 MCP 伺服器，Claude Code 等代理只能使用你允許的連線；它的指令要等你在 Gloamux 裡看過才會執行（你可以讓單純的唯讀指令直接執行），也拿不到任何密碼或金鑰。 |
 | **預設就重視隱私** | 不用帳號、沒有遙測。已存主機的連通性探測和更新檢查，都能各自在設定中關閉。 |
 
 ## 畫面
@@ -75,6 +76,12 @@ Gloamux 給用 Mac 管伺服器、又不想同時開終端、SFTP 工具、遠�
 每次連線都會留下一筆紀錄：時間、對象、經過哪些跳板、執行過的指令、傳輸或變更的檔案，以及怎麼結束。可以搜尋、直接看，也可以下載成紀錄檔。
 
 <p align="center">
+  <img src="docs/assets/gloamux-agents.gif" width="1000" alt="代理的唯讀 grep 自動執行，接著 gzip 指令在審核視窗中顯示代理、連線、目的地與原因，等待按下執行" />
+</p>
+
+Claude Code 等 AI 代理只能使用你允許的連線。單純的唯讀指令可以自動執行，窗格會顯示一則提示；其他指令都要等你按 **執行**，輸出和結束碼再交回給代理。
+
+<p align="center">
   <img src="docs/assets/gloamux-new-connection.png" width="1320" alt="新連線分頁展開 RDP 區段，顯示解析度、Retina、連線品質和剪貼簿選項" />
 </p>
 
@@ -82,7 +89,7 @@ Gloamux 給用 Mac 管伺服器、又不想同時開終端、SFTP 工具、遠�
 
 ## 功能
 
-- **終端** · 分頁、拖曳分割窗格、本機 shell、Shell 整合（提示字元標記、指令狀態、通知）、搜尋、記錄檔、會遮住密碼的終端文字錄影、視窗錄影（MP4 或 MOV），以及 73 組配色。鍵盤拷貝模式、貼上歷史、每行時間戳記、sixel、iTerm2 與 kitty 內嵌圖片、`sz` 與 `rz`（ZMODEM），以及用快速鍵叫出的下拉視窗。
+- **終端** · 分頁、拖曳分割窗格、本機 shell、點擊移動指令中的游標、Shell 整合（提示字元標記、指令狀態、通知）、搜尋、記錄檔、會遮住密碼的終端文字錄影、視窗錄影（MP4 或 MOV），以及 73 組配色。鍵盤拷貝模式、貼上歷史、每行時間戳記、sixel、iTerm2 與 kitty 內嵌圖片、`sz` 與 `rz`（ZMODEM），以及用快速鍵叫出的下拉視窗。
 - **SSH** · 密碼，Ed25519、ECDSA、RSA 金鑰，`ssh-agent`、Secure Enclave 金鑰、鍵盤互動式（PAM）登入、以 session key 取代使用者名稱的閘道、依序列出最多八層跳板並顯示每一跳的連線路徑、SOCKS 和 HTTP 代理、連接埠轉發、代理轉發、透過 XQuartz 的 X11，以及給舊伺服器和網路設備用的「相容」金鑰交換設定。
 - **檔案** · 跟著目前窗格的檔案側欄、可續傳佇列的雙欄傳輸畫面、快速查看，以及用 Mac App 編輯遠端檔案，支援 SFTP、SCP、FTP 和 FTPS。貼上一次 `sftp` 指令就能存成連線。
 - **遠端桌面** · 在 Gloamux 分頁裡使用 RDP（含網路層級驗證）和 VNC（含 macOS 螢幕共享），可走 SSH 通道並共用剪貼簿。
@@ -92,6 +99,7 @@ Gloamux 給用 Mac 管伺服器、又不想同時開終端、SFTP 工具、遠�
 - **安全** · Production、Staging、Test、Development 標籤，高風險指令確認，主機金鑰檢視與紀錄，以及鎖定工作區。
 - **帶著連線過來** · 可從 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 和 CSV 匯入，匯出時不含密碼。也能用 Bonjour、Tailscale 和 AWS 找主機。
 - **自動化** · 快速指令、輸出觸發、Markdown 操作手冊、指令面板、Spotlight、捷徑和 `gloamux://` 連結。
+- **AI 代理** · `gloamux mcp` 讓代理列出和開啟你允許的連線、讀取你分享的輸出，並在你看過後執行指令、拿回輸出和結束碼。你可以讓指定連線的單純唯讀指令自動執行（正式環境除外），每個請求都會留在活動紀錄裡。
 - **調成你要的樣子** · 預設、經典和工作台三種版面，可調整的應用程式字級，介面提供英文、繁體中文、簡體中文、日文和西班牙文。
 
 [使用手冊](docs/zh-TW/USER-GUIDE.md)逐步說明每項功能，並列出所有選單項目、快捷鍵、設定和指令。
@@ -184,7 +192,7 @@ Shell 補全：Zsh 先執行 `autoload -Uz compinit && compinit`，再執行 `so
 claude mcp add gloamux -- /Applications/Gloamux.app/Contents/Resources/bin/gloamux mcp
 ```
 
-代理可以列出和開啟允許的連線、讀取你分享的輸出，並提議指令。提議的指令要你在 Gloamux 裡看過才會執行，代理也拿不到密碼或金鑰。`gloamux agents status|history|clear-history|revoke|off` 可查看及撤銷權限。
+代理可以列出和開啟允許的連線、讀取你分享的輸出，並在 SSH 連線上執行指令，拿到輸出和結束碼。指令要你在 Gloamux 裡看過才會執行，除非你讓某個連線的 `ls`、`df` 等單純唯讀指令自動執行；正式環境的連線一律要先看過。代理拿不到密碼或金鑰。`gloamux agents status|history|clear-history|review|revoke|off` 可查看及縮小權限。
 
 ## 從原始碼建置
 
@@ -212,7 +220,7 @@ swift test --package-path Gloamux
 cd Gloamux/RDP && cargo test --release
 ```
 
-Swift 測試約有 500 項，包含本機回送的 SSH、SFTP、FTP 和轉發伺服器。少數需要指定遠端主機或 Xshell 範例檔的測試，在沒有這些條件時會略過。
+Swift 測試約有 690 項，包含本機回送的 SSH、SFTP、FTP 和轉發伺服器。少數需要指定遠端主機或 Xshell 範例檔的測試，在沒有這些條件時會略過。
 
 ## 本機資料與隱私
 
@@ -228,7 +236,7 @@ Gloamux 曾名為 Termac，更早叫 MShell。第一次啟動會從最近一個�
 
 ## 文件
 
-本機架構修改於 2026 年 11 月 24 日完成自動化與壓力測試，範圍和待驗證項目見[驗證紀錄](docs/zh-TW/VERIFICATION.md)。
+Gloamux 1.9 已於 2026 年 12 月 3 日通過完整 Swift 測試、所有指令群組的功能檢查與壓力測試，範圍和待驗證項目見[驗證紀錄](docs/zh-TW/VERIFICATION.md)。
 
 每份文件都有英文版和繁體中文版，分別放在 [`docs/en`](docs/en) 和 [`docs/zh-TW`](docs/zh-TW)。
 
@@ -243,13 +251,13 @@ Gloamux 曾名為 Termac，更早叫 MShell。第一次啟動會從最近一個�
 
 ## 授權狀態
 
-Gloamux 目前提供免費下載試用，尚未採用 MIT 或其他開源授權。公開原始碼供檢視；如需修改、重新散布或商業利用，請先聯絡作者取得授權。第三方元件仍適用各自的授權，詳見[第三方授權聲明](docs/zh-TW/DEVELOPMENT.md#第三方授權聲明)。
+Gloamux 目前提供免費下載試用；1.9 是免費版的最後一個功能版本，之後的修正以 1.9.x 版本發布。Gloamux 尚未採用 MIT 或其他開源授權。公開原始碼供檢視；如需修改、重新散布或商業利用，請先聯絡作者取得授權。第三方元件仍適用各自的授權，詳見[第三方授權聲明](docs/zh-TW/DEVELOPMENT.md#第三方授權聲明)。
 
 未來會依社群回饋考慮推出付費版本，目前尚未決定定價與授權條款。現階段免費提供，不代表承諾永久免費或免費更新。
 
 ## 參與貢獻
 
-歡迎回報問題和提出功能建議。提交程式碼前，請先開 Issue 討論修改內容並確認貢獻條款，包括是否可用於未來可能推出的付費版本。回報時附上 macOS 版本、Mac 機型、連線種類（SSH、SFTP、RDP、VNC 等）、知道的話也附上伺服器軟體，介面問題請附截圖或短片。請拿掉不想公開的主機名稱、使用者名稱和金鑰。
+歡迎在 GitHub 回報問題和提出功能建議；1.9 起也能直接在 App 裡回報：**說明 › 回報問題** 會送出問題回報，可選填 Email 方便回覆；**說明 › 傳送意見** 可以給星等並留言。兩者都不會附上終端、主機或檔案的任何內容。提交程式碼前，請先開 Issue 討論修改內容並確認貢獻條款，包括是否可用於未來可能推出的付費版本。回報時附上 macOS 版本、Mac 機型、連線種類（SSH、SFTP、RDP、VNC 等）、知道的話也附上伺服器軟體，介面問題請附截圖或短片。請拿掉不想公開的主機名稱、使用者名稱和金鑰。
 
 如果 Gloamux 對你有幫助，幫專案按個星星，能讓更多 Mac 使用者找到它。
 

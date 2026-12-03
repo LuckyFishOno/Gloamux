@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 
 struct SessionTreeView: View {
@@ -37,12 +37,16 @@ struct SessionTreeView: View {
                     Label(T("Session Manager"), systemImage: "folder").labelStyle(.iconOnly)
                 }
                 .appFont(.system(size: 13, weight: .semibold))
-                .accessibilityElement(children: .ignore).accessibilityLabel(T("Session Manager")).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .contextMenu { rootMenu }
+                .accessibilityElement(children: .ignore).accessibilityLabel(T("Session Manager"))
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .contextMenu { rootMenu }
                 Menu {
-                    Picker(T("Sort"), selection: Binding(get: { store.sorting }, set: { sorting in perform { try store.setSorting(sorting) } })) {
+                    Picker(
+                        T("Sort"),
+                        selection: Binding(get: { store.sorting }, set: { sorting in perform { try store.setSorting(sorting) } })
+                    ) {
                         Text(T("Custom")).tag(SessionTreeSorting.custom)
                         Text(T("Name (ascending)")).tag(SessionTreeSorting.nameAscending)
                         Text(T("Name (descending)")).tag(SessionTreeSorting.nameDescending)
@@ -78,20 +82,25 @@ struct SessionTreeView: View {
                         .buttonStyle(.plain).accessibilityLabel(T("Clear search"))
                 }
             }.padding(8).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
-            SessionOutline(store: store, reachability: reachabilityEnabled ? model.reachability : nil,
-                           activate: { model.openSaved($0) }, menu: { contextMenu(for: $0) },
-                           delete: { deleting = $0 }, failed: { model.error = $0.localizedDescription })
-                .overlay(alignment: .topLeading) {
-                    Group {
-                        if store.nodes.isEmpty {
-                            Text(T("Save a connection or create a folder using +.")).padding(.vertical, 10)
-                        } else if !store.children(of: nil).contains(where: { store.matches($0.id) }) {
-                            Text(T("No matching sessions")).padding(.vertical, 4)
-                        }
+            SessionOutline(
+                store: store,
+                reachability: reachabilityEnabled ? model.reachability : nil,
+                activate: { model.openSaved($0) },
+                menu: { contextMenu(for: $0) },
+                delete: { deleting = $0 },
+                failed: { model.error = $0.localizedDescription }
+            )
+            .overlay(alignment: .topLeading) {
+                Group {
+                    if store.nodes.isEmpty {
+                        Text(T("Save a connection or create a folder using +.")).padding(.vertical, 10)
+                    } else if !store.children(of: nil).contains(where: { store.matches($0.id) }) {
+                        Text(T("No matching sessions")).padding(.vertical, 4)
                     }
-                    .appFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 6).allowsHitTesting(false)
                 }
-                .frame(minHeight: 120, maxHeight: .infinity)
+                .appFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 6).allowsHitTesting(false)
+            }
+            .frame(minHeight: 120, maxHeight: .infinity)
         }
         // Checks the SSH port of visible saved hosts now and then; the dots after their names show the result.
         .task(id: reachabilityEnabled) {
@@ -110,10 +119,22 @@ struct SessionTreeView: View {
                 submit(current)
             }
         }
-        .alert(T("Delete saved item?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .alert(T("Delete saved item?"), isPresented: Binding(get: { deleting != nil }, set: {
+            if !$0 {
+                deleting = nil
+            }
+        })) {
             Button(T("Cancel"), role: .cancel) { deleting = nil }
-            Button(T("Delete"), role: .destructive) { if let item = deleting { perform { try store.remove(item.id) } }; deleting = nil }
-        } message: { Text(String(format: T("%@ and its saved descendants will be removed. Open connections and remote files are unaffected."), deleting?.name ?? "")) }
+            Button(T("Delete"), role: .destructive) {
+                if let item = deleting {
+                    perform { try store.remove(item.id) }
+                }
+                deleting = nil
+            }
+        } message: { Text(String(
+            format: T("%@ and its saved descendants will be removed. Open connections and remote files are unaffected."),
+            deleting?.name ?? ""
+        )) }
     }
 
     private var canSaveCurrent: Bool {
@@ -121,14 +142,16 @@ struct SessionTreeView: View {
         return !tab.isLocal && NewConnectionType.usesSSHForm(tab.newConnectionType)
     }
 
-    @ViewBuilder private func newItems(parent: UUID?) -> some View {
+    @ViewBuilder
+    private func newItems(parent: UUID?) -> some View {
         Button(T("New folder…")) { edit(.folder, parent: parent) }
         Button(T("New saved session…")) { connectionEditor = ConnectionEditRequest(parent: parent) }
         Button(T(ContainerSession.Tool.rdp.title)) { model.openTool(.rdp, parent: parent) }
         Button(T(ContainerSession.Tool.vnc.title)) { model.openTool(.vnc, parent: parent) }
     }
 
-    @ViewBuilder private var rootMenu: some View {
+    @ViewBuilder
+    private var rootMenu: some View {
         newItems(parent: nil)
         Divider()
         Button(T("Paste")) { perform { try store.paste(into: nil) } }.disabled(store.clipboard == nil)
@@ -154,7 +177,9 @@ struct SessionTreeView: View {
             add(T("Gloamux sessions file (for teammates, no passwords)…"), to: formats) { export(root, .gloamux) }
             add(T("CSV file (for spreadsheets)…"), to: formats) { export(root, .csv) }
             add(T("OpenSSH config (for ssh in any terminal)…"), to: formats) { export(root, .openSSH) }
-            let entry = NSMenuItem(title: title, action: nil, keyEquivalent: ""); entry.submenu = formats; entry.isEnabled = enabled
+            let entry = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            entry.submenu = formats
+            entry.isEnabled = enabled
             menu.addItem(entry)
         }
         guard let item else {
@@ -176,20 +201,30 @@ struct SessionTreeView: View {
             add(T("Open in new window")) { model.openSaved(item, inNewWindow: true) }
             add(T("Open in tab")) { model.openSaved(item) }
             add(T("Session properties…")) {
-                if item.container != nil { model.editContainer(item) }
-                else { connectionEditor = ConnectionEditRequest(item: item, parent: item.parent) }
+                if item.container != nil {
+                    model.editContainer(item)
+                } else {
+                    connectionEditor = ConnectionEditRequest(item: item, parent: item.parent)
+                }
             }
             add(T("Session Log")) { model.showConnectionHistory(search: item.name) }
         }
         // Sessions inherit their folder's tag, so "none" reads "Same as folder" under a tagged folder.
         let environments = NSMenu()
-        add(T(item.parent.flatMap { store.effectiveEnvironment($0) }.map { _ in "Same as folder" } ?? "None"), to: environments,
-            on: item.environment == nil) { perform { try store.setEnvironment(item.id, nil) } }
+        add(
+            T(item.parent.flatMap { store.effectiveEnvironment($0) }.map { _ in "Same as folder" } ?? "None"),
+            to: environments,
+            on: item.environment == nil
+        ) { perform { try store.setEnvironment(item.id, nil) } }
         environments.addItem(.separator())
         for environment in SessionEnvironment.allCases {
-            add(T(environment.title), to: environments, on: item.environment == environment) { perform { try store.setEnvironment(item.id, environment) } }
+            add(T(environment.title), to: environments, on: item.environment == environment) { perform { try store.setEnvironment(
+                item.id,
+                environment
+            ) } }
         }
-        let environmentItem = NSMenuItem(title: T("Environment"), action: nil, keyEquivalent: ""); environmentItem.submenu = environments
+        let environmentItem = NSMenuItem(title: T("Environment"), action: nil, keyEquivalent: "")
+        environmentItem.submenu = environments
         menu.addItem(environmentItem)
         if !item.isFolder {
             let allowed = model.agents.allowedSessions.contains(item.id)
@@ -198,33 +233,47 @@ struct SessionTreeView: View {
             }
         }
         menu.addItem(.separator())
-        add(T("Rename…")) { name = item.name; editor = TreeEditor(kind: .rename, item: item.id, parent: item.parent, tab: nil) }
+        add(T("Rename…")) { name = item.name
+            editor = TreeEditor(kind: .rename, item: item.id, parent: item.parent, tab: nil)
+        }
         add(T("Copy")) { store.prepareClipboard(item.id, cut: false) }
         add(T("Cut")) { store.prepareClipboard(item.id, cut: true) }
         add(T("Delete…")) { deleting = item }
         return menu
     }
+
     private func edit(_ kind: TreeEditor.Kind, parent: UUID?) {
-        name = ""; editor = TreeEditor(kind: kind, item: nil, parent: parent, tab: nil)
+        name = ""
+        editor = TreeEditor(kind: kind, item: nil, parent: parent, tab: nil)
     }
+
     private func saveCurrent(parent: UUID? = nil) {
         guard let tab = model.selected, !tab.isLocal else { return }
         name = tab.host.isEmpty ? "" : tab.title == "New connection" ? tab.host : tab.title
         editor = TreeEditor(kind: .save, item: nil, parent: parent ?? store.destination, tab: tab.id)
     }
+
     private func submit(_ current: TreeEditor) {
         do {
             switch current.kind {
             case .folder: try store.add(name: name, parent: current.parent)
-            case .rename: if let id = current.item { try store.rename(id, to: name) }
+            case .rename: if let id = current.item {
+                    try store.rename(id, to: name)
+                }
             case .save:
-                guard let tab = model.tabs.first(where: { $0.id == current.tab }) else { throw WorkspaceError.invalid("The connection tab was closed.") }
+                guard let tab = model.tabs.first(where: { $0.id == current.tab })
+                else { throw WorkspaceError.invalid("The connection tab was closed.") }
                 try model.saveConnection(tab, name: name, parent: current.parent)
             }
             editor = nil
-        } catch { model.error = error.localizedDescription; editor = nil }
+        } catch { model.error = error.localizedDescription
+            editor = nil
+        }
     }
-    private func perform(_ action: () throws -> Void) { do { try action() } catch { model.error = error.localizedDescription } }
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { model.error = error.localizedDescription }
+    }
 
     /// Export as a Gloamux sessions file (every setting, for Gloamux) or CSV (for spreadsheets). Neither holds passwords.
     private func exportMenu(_ title: String, root: UUID?) -> some View {
@@ -240,7 +289,9 @@ struct SessionTreeView: View {
             let data = try SessionExport.data(store, root: root, format: format)
             let panel = NSSavePanel()
             panel.nameFieldStringValue = (root.flatMap(store.node)?.name ?? T("Gloamux sessions")) + "." + format.fileExtension
-            panel.allowedContentTypes = [format == .openSSH ? .plainText : UTType(filenameExtension: format.fileExtension) ?? .data]
+            panel.allowedContentTypes = [format == .openSSH
+                ? .plainText
+                : UTType(filenameExtension: format.fileExtension) ?? .data]
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
             try data.write(to: url, options: .atomic)
@@ -254,10 +305,19 @@ private final class MenuAction: NSMenuItem {
     init(_ title: String, enabled: Bool, on: Bool, _ run: @escaping () -> Void) {
         self.run = run
         super.init(title: title, action: #selector(choose), keyEquivalent: "")
-        target = self; isEnabled = enabled; state = on ? .on : .off
+        target = self
+        isEnabled = enabled
+        state = on ? .on : .off
     }
-    required init(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    @objc private func choose() { run() }
+
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    @objc
+    private func choose() {
+        run()
+    }
 }
 
 private struct TreeEditor: Identifiable {
@@ -267,7 +327,11 @@ private struct TreeEditor: Identifiable {
     let item: UUID?
     let parent: UUID?
     let tab: UUID?
-    var title: String { switch kind { case .folder: return T("New folder"); case .rename: return T("Rename saved item"); case .save: return T("Save connection") } }
+    var title: String {
+        switch kind { case .folder: return T("New folder")
+        case .rename: return T("Rename saved item")
+        case .save: return T("Save connection") }
+    }
 }
 
 struct SessionNameSheet: View {
@@ -281,14 +345,20 @@ struct SessionNameSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 6) {
                 Text(title).appFont(.headline)
-                if showsConnectionInfo { InfoButton(T("Host, account and proxy settings only. Passwords are excluded.")) }
+                if showsConnectionInfo {
+                    InfoButton(T("Host, account and proxy settings only. Passwords are excluded."))
+                }
             }
             // A label that stays once the field is filled in: a Save suggests the host as the name, and without it the
             // field read as the host rather than the name the item gets in the session tree.
             VStack(alignment: .leading, spacing: 6) {
                 Text(T("Name")).appFont(.callout.weight(.medium)).foregroundStyle(.secondary)
                 TextField(T("Name"), text: $name).textFieldStyle(.roundedBorder)
-                    .onSubmit { if canSave { onSave() } }
+                    .onSubmit {
+                        if canSave {
+                            onSave()
+                        }
+                    }
                     .accessibilityLabel(T("Name"))
             }
             DialogActions(cancel: onCancel, title: T("Save"), enabled: canSave, confirm: onSave)
@@ -297,7 +367,9 @@ struct SessionNameSheet: View {
         .frame(width: 360)
     }
 
-    private var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 }
 
 private struct ConnectionEditRequest: Identifiable {

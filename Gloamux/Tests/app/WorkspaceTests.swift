@@ -1,16 +1,24 @@
-import XCTest
+@testable import App
 import Foundation
 import MasterPassword
-@testable import App
+import XCTest
 
-@MainActor final class WorkspaceTests: XCTestCase {
+@MainActor
+final class WorkspaceTests: XCTestCase {
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-app-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }; return url
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
     }
+
     /// Panes only split for signed-in sessions; these tests stand in for one without a server.
-    @discardableResult private func connected(_ tab: SessionTab) -> SessionTab { tab.connected = true; return tab }
+    @discardableResult
+    private func connected(_ tab: SessionTab) -> SessionTab {
+        tab.connected = true
+        return tab
+    }
+
     func testWorkspaceLayoutAppliesAtOnceSurvivesReopeningAndKeepsTheSavedTheme() throws {
         let storage = try directory()
         let model = try WorkspaceModel(storage: storage)
@@ -34,6 +42,7 @@ import MasterPassword
         XCTAssertEqual(WorkspaceLayout(argument: "terminal"), .terminal)
         XCTAssertNil(WorkspaceLayout(argument: "windows"))
     }
+
     func testSplitKeepsIndependentLocalTerminalsAndRestoresSurvivingTab() async throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
@@ -49,7 +58,9 @@ import MasterPassword
         model.selectTab(second.id)
         model.sendTerminal(second, bytes: Array("printf 'SPLIT_%s\\n' two\r".utf8))
         for _ in 0..<100 {
-            if first.transcript.contains("SPLIT_one"), second.transcript.contains("SPLIT_two") { break }
+            if first.transcript.contains("SPLIT_one"), second.transcript.contains("SPLIT_two") {
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertTrue(first.transcript.contains("SPLIT_one"))
@@ -78,6 +89,7 @@ import MasterPassword
         XCTAssertTrue(model.selected?.terminalReady == true)
         await model.closeAll()
     }
+
     func testOnlyConnectedOrLocalTabsCanBeSplit() async throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
@@ -98,18 +110,23 @@ import MasterPassword
         XCTAssertFalse(split.tabIDs.contains(remote.id), "Splitting opens a local terminal rather than the sign-in form.")
         await model.closeAll()
     }
+
     func testPaneTreeSplitsReplacesAndCollapsesWithoutAPaneLimit() {
         let ids = (0..<6).map { _ in UUID() }
         var split = WorkspaceSplit(axis: .stacked, first: ids[0], second: ids[1])
         split = split.splitting(ids[0], axis: .sideBySide, adding: ids[2])
         split = split.splitting(ids[1], axis: .sideBySide, adding: ids[3])
-        XCTAssertEqual(split.root, .split(.stacked, .split(.sideBySide, .tab(ids[0]), .tab(ids[2])), .split(.sideBySide, .tab(ids[1]), .tab(ids[3]))))
+        XCTAssertEqual(
+            split.root,
+            .split(.stacked, .split(.sideBySide, .tab(ids[0]), .tab(ids[2])), .split(.sideBySide, .tab(ids[1]), .tab(ids[3])))
+        )
         split = split.splitting(ids[3], axis: .stacked, adding: ids[4]).splitting(ids[4], axis: .sideBySide, adding: ids[5])
         XCTAssertEqual(split.tabIDs, [ids[0], ids[2], ids[1], ids[3], ids[4], ids[5]])
         let removed = try? XCTUnwrap(split.removing(ids[0]))
         XCTAssertEqual(removed?.tabIDs, [ids[2], ids[1], ids[3], ids[4], ids[5]])
         XCTAssertNil(WorkspaceSplit(axis: .stacked, first: ids[0], second: ids[1]).removing(ids[1]))
     }
+
     func testDropZonesFollowTheNearestEdgeAndTheMiddleReplaces() {
         let size = CGSize(width: 400, height: 200)
         XCTAssertEqual(PaneDropEdge.at(CGPoint(x: 20, y: 100), in: size), .left)
@@ -122,10 +139,12 @@ import MasterPassword
         XCTAssertEqual(PaneDrag.tabID(from: PaneDrag.prefix + id.uuidString), id)
         XCTAssertNil(PaneDrag.tabID(from: id.uuidString))
     }
+
     func testDraggingTabsOntoPaneEdgesSplitsMovesAndSwaps() throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
-        let a = connected(model.addTab()).id, b = connected(model.addTab(select: false)).id, c = connected(model.addTab(select: false)).id
+        let a = connected(model.addTab()).id, b = connected(model.addTab(select: false)).id,
+            c = connected(model.addTab(select: false)).id
         model.selectTab(a)
 
         model.placeTab(b, at: .left, of: a)
@@ -148,6 +167,7 @@ import MasterPassword
         model.placeTab(d, at: .center, of: b)
         XCTAssertEqual(model.split?.tabIDs, [c, d, a])
     }
+
     func testFourPaneWorkspaceMaximizesOnePaneAndClosesBackIntoTheGrid() async throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
@@ -176,6 +196,7 @@ import MasterPassword
         XCTAssertTrue(model.split?.contains(first.id) == true)
         await model.closeAll()
     }
+
     func testBroadcastSendsTypedInputToEveryPaneButRepliesStayLocal() async throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
@@ -195,7 +216,12 @@ import MasterPassword
         model.typeTerminal(first, bytes: Array("printf 'BROADCAST_%s\\n' ALL\r".utf8))
         model.sendTerminal(second, bytes: Array("printf 'DIRECT_%s\\n' ONLY\r".utf8))
         for _ in 0..<200 {
-            if [first, second, third].allSatisfy({ $0.transcript.contains("BROADCAST_ALL") }), second.transcript.contains("DIRECT_ONLY") { break }
+            if
+                [first, second, third].allSatisfy({ $0.transcript.contains("BROADCAST_ALL") }),
+                second.transcript.contains("DIRECT_ONLY")
+            {
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         for tab in [first, second, third] { XCTAssertTrue(tab.transcript.contains("BROADCAST_ALL")) }
@@ -228,7 +254,9 @@ import MasterPassword
         XCTAssertTrue(model.multiExec)
         model.typeTerminal(first, bytes: Array("printf 'MULTI_%s\\n' ALL\r".utf8))
         for _ in 0..<300 {
-            if [first, second, ownWindow].allSatisfy({ $0.transcript.contains("MULTI_ALL") }) { break }
+            if [first, second, ownWindow].allSatisfy({ $0.transcript.contains("MULTI_ALL") }) {
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         for tab in [first, second, ownWindow] { XCTAssertTrue(tab.transcript.contains("MULTI_ALL")) }
@@ -267,6 +295,7 @@ import MasterPassword
         model.detachPane(d)
         XCTAssertTrue(model.groups.isEmpty)
     }
+
     func testChangingAFileExtensionIsFlagged() {
         XCTAssertNil(FileNameCheck.warning(original: "report.txt", chosen: "notes.txt"))
         XCTAssertNil(FileNameCheck.warning(original: "report.TXT", chosen: "report.txt"))
@@ -274,6 +303,7 @@ import MasterPassword
         XCTAssertNotNil(FileNameCheck.warning(original: ".bashrc", chosen: "bashrc.sh"))
         XCTAssertNotNil(FileNameCheck.warning(original: "archive.tar.gz", chosen: "archive.tar"))
     }
+
     func testDisconnectClosesTheSessionAndItsPane() async throws {
         let model = try WorkspaceModel(storage: directory())
         model.tabs.removeAll()
@@ -288,24 +318,40 @@ import MasterPassword
         XCTAssertNil(model.split)
         XCTAssertEqual(model.tabs.map(\.id), [a.id])
     }
+
     func testTabsHaveIndependentStateAndClosingLastCreatesBlankTab() async throws {
         let model = try WorkspaceModel(storage: directory())
-        let first = model.tabs[0]; first.host = "first.test"; first.password = "not-persisted"
-        let second = model.addTab(); second.host = "second.test"
-        XCTAssertNotEqual(first.id, second.id); XCTAssertEqual(first.host, "first.test")
-        await model.closeTab(first); XCTAssertEqual(first.password, ""); XCTAssertEqual(model.tabs.count, 1)
-        await model.closeTab(second); XCTAssertEqual(model.tabs.count, 1); XCTAssertEqual(model.selected?.host, "127.0.0.1"); XCTAssertEqual(model.selected?.isLocal, true)
+        let first = model.tabs[0]
+        first.host = "first.test"
+        first.password = "not-persisted"
+        let second = model.addTab()
+        second.host = "second.test"
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(first.host, "first.test")
+        await model.closeTab(first)
+        XCTAssertEqual(first.password, "")
+        XCTAssertEqual(model.tabs.count, 1)
+        await model.closeTab(second)
+        XCTAssertEqual(model.tabs.count, 1)
+        XCTAssertEqual(model.selected?.host, "127.0.0.1")
+        XCTAssertEqual(model.selected?.isLocal, true)
         await model.closeAll()
     }
+
     func testLocalShellPTYInputResizeIsolationAndExit() async throws {
         let model = try WorkspaceModel(storage: directory())
         let first = model.addLocalTab(), second = model.addLocalTab()
-        defer { first.localShell?.close(); second.localShell?.close() }
-        XCTAssertTrue(first.terminalReady); XCTAssertEqual(first.host, "127.0.0.1")
+        defer { first.localShell?.close()
+            second.localShell?.close()
+        }
+        XCTAssertTrue(first.terminalReady)
+        XCTAssertEqual(first.host, "127.0.0.1")
         model.resizeTerminal(first, rows: 31, columns: 91)
         model.sendTerminal(first, bytes: Array("printf '\\nLOCAL_PTY_%s\\n' OK; stty size\r".utf8))
         for _ in 0..<100 {
-            if first.transcript.contains("LOCAL_PTY_OK"), first.transcript.contains("31 91") { break }
+            if first.transcript.contains("LOCAL_PTY_OK"), first.transcript.contains("31 91") {
+                break
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertTrue(first.transcript.contains("LOCAL_PTY_OK"), first.transcript)
@@ -313,19 +359,28 @@ import MasterPassword
         XCTAssertFalse(second.transcript.contains("LOCAL_PTY_OK"))
         model.sendTerminal(first, bytes: Array("exit\r".utf8))
         for _ in 0..<100 {
-            if !first.terminalReady { break }
+            if !first.terminalReady {
+                break
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertFalse(first.terminalReady)
         XCTAssertTrue(second.terminalReady)
         await model.closeAll()
     }
+
     func testInvalidSettingsDoNotStartConnection() async throws {
-        let model = try WorkspaceModel(storage: directory()); let tab = model.tabs[0]
-        tab.host = "localhost"; tab.username = "user"; tab.port = "70000"
+        let model = try WorkspaceModel(storage: directory())
+        let tab = model.tabs[0]
+        tab.host = "localhost"
+        tab.username = "user"
+        tab.port = "70000"
         await model.connect(tab)
-        XCTAssertNotNil(tab.error); XCTAssertFalse(tab.busy); XCTAssertFalse(tab.connected)
+        XCTAssertNotNil(tab.error)
+        XCTAssertFalse(tab.busy)
+        XCTAssertFalse(tab.connected)
     }
+
     func testHostTrustPersistsAndChangedKeysAreRejected() throws {
         let path = try directory().appendingPathComponent("known-hosts.json")
         let key = "ssh-test " + Data("first-public-key".utf8).base64EncodedString()
@@ -339,6 +394,7 @@ import MasterPassword
         XCTAssertThrowsError(try reloaded.trust(endpoint: "[server]:22", key: changed))
         XCTAssertTrue(try KnownHosts(url: path).isTrusted(endpoint: "[server]:22", key: key))
     }
+
     func testVaultPasswordIsEncryptedAndRequiresUnlockAfterReopening() async throws {
         let path = try directory().appendingPathComponent("vault.json")
         let vault = try CredentialVault(url: path)
@@ -346,13 +402,21 @@ import MasterPassword
         try await vault.save(id: "account", password: "connection-secret")
         XCTAssertFalse(try String(contentsOf: path, encoding: .utf8).contains("connection-secret"))
         let reopened = try CredentialVault(url: path)
-        do { _ = try await reopened.password(id: "account"); XCTFail("expected locked") } catch {}
-        do { try await reopened.unlock(password: "incorrect"); XCTFail("expected wrong password") } catch {}
+        do { _ = try await reopened.password(id: "account")
+            XCTFail("expected locked")
+        } catch { }
+        do { try await reopened.unlock(password: "incorrect")
+            XCTFail("expected wrong password")
+        } catch { }
         try await reopened.unlock(password: "master-secret")
-        let secret = try await reopened.password(id: "account"); XCTAssertEqual(secret, "connection-secret")
+        let secret = try await reopened.password(id: "account")
+        XCTAssertEqual(secret, "connection-secret")
         await reopened.lock()
-        do { _ = try await reopened.password(id: "account"); XCTFail("expected locked") } catch {}
+        do { _ = try await reopened.password(id: "account")
+            XCTFail("expected locked")
+        } catch { }
     }
+
     func testSuccessfulCredentialCacheIsMemoryOnlyAndLockInvalidatesPendingWrites() async throws {
         let path = try directory().appendingPathComponent("vault.json"), vault = try CredentialVault(url: path)
         let generation = await vault.sessionGeneration
@@ -360,14 +424,20 @@ import MasterPassword
         let secret = try await vault.password(id: "alice@[server]:22")
         XCTAssertEqual(secret, "ephemeral-secret")
         XCTAssertFalse(FileManager.default.fileExists(atPath: path.path))
-        do { _ = try await vault.password(id: "bob@[server]:22"); XCTFail("Separate accounts must not share credentials") } catch {}
+        do { _ = try await vault.password(id: "bob@[server]:22")
+            XCTFail("Separate accounts must not share credentials")
+        } catch { }
         await vault.lock()
         await vault.rememberForSession(id: "alice@[server]:22", password: "late-secret", generation: generation)
-        do { _ = try await vault.password(id: "alice@[server]:22"); XCTFail("Lock must clear credentials and reject stale writes") } catch {}
+        do { _ = try await vault.password(id: "alice@[server]:22")
+            XCTFail("Lock must clear credentials and reject stale writes")
+        } catch { }
     }
+
     func testSingleXshellFileImportsAsOneSessionWithoutItsPassword() throws {
         let root = try directory(), file = root.appendingPathComponent("session.xsh")
-        try Data("[SessionInfo]\r\nHost=server.test\r\nUserName=alice\r\nProtocol=SSH\r\nPassword=not-a-native-vault-secret\r\n".utf8).write(to: file)
+        try Data("[SessionInfo]\r\nHost=server.test\r\nUserName=alice\r\nProtocol=SSH\r\nPassword=not-a-native-vault-secret\r\n"
+            .utf8).write(to: file)
         let draft = try ProfileImport.scan(file)
         XCTAssertEqual(draft.name, "session")
         XCTAssertEqual(draft.folders.count, 0)
@@ -377,8 +447,10 @@ import MasterPassword
         let id = try model.sessionTree.importProfiles(draft, name: "Imported", parent: nil)
         XCTAssertFalse(model.tabs.contains { $0.connected })
         XCTAssertNotNil(model.sessionTree.node(id))
-        XCTAssertFalse(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8).contains("not-a-native-vault-secret"))
+        XCTAssertFalse(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
+            .contains("not-a-native-vault-secret"))
     }
+
     func testCorruptVaultIterationMetadataIsRejectedBeforeUnlocking() throws {
         let root = try directory(), file = root.appendingPathComponent("password-vault.json")
         let vault = try MasterVault.create(password: "master-secret", iterations: 100)
@@ -389,7 +461,8 @@ import MasterPassword
     }
 
     func testRemoteFileNamesCannotEscapeSelectedDirectory() throws {
-        let model = try WorkspaceModel(storage: directory()), tab = model.tabs[0]; tab.remotePath = "/tmp"
+        let model = try WorkspaceModel(storage: directory()), tab = model.tabs[0]
+        tab.remotePath = "/tmp"
         for name in ["../file", "..", ".", "a/b", "a\0b", ""] { XCTAssertThrowsError(try model.remoteFile(name, in: tab)) }
         XCTAssertEqual(try model.remoteFile("file.txt", in: tab), "/tmp/file.txt")
     }

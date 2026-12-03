@@ -1,8 +1,9 @@
-import XCTest
-import Foundation
 @testable import App
+import Foundation
+import XCTest
 
-@MainActor final class ClassicLayoutTests: XCTestCase {
+@MainActor
+final class ClassicLayoutTests: XCTestCase {
     private func model() throws -> WorkspaceModel {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-classic-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -77,7 +78,11 @@ import Foundation
         XCTAssertEqual(a.sent, 4000)
 
         var b = a
-        b.time = 12; b.cpuTotal = 1200; b.cpuIdle = 850; b.received = 12048; b.sent = 4000
+        b.time = 12
+        b.cpuTotal = 1200
+        b.cpuIdle = 850
+        b.received = 12048
+        b.sent = 4000
         let stats = HostStats(b, previous: a)
         XCTAssertEqual(stats.cpu ?? -1, 75, accuracy: 0.01)
         XCTAssertEqual(stats.memoryUsed, 2_000_000 * 1024)

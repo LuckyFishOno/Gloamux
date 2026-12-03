@@ -20,8 +20,14 @@ struct VaultTouchID: Sendable {
     }
 
     init(protecting key: Data) throws {
-        guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-                                                           [.privateKeyUsage, .biometryCurrentSet], nil) else {
+        guard
+            let access = SecAccessControlCreateWithFlags(
+                nil,
+                kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                [.privateKeyUsage, .biometryCurrentSet],
+                nil
+            )
+        else {
             throw WorkspaceError.invalid("Could not enable Touch ID for the password vault.")
         }
         let protectedKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)

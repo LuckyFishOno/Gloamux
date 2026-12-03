@@ -17,8 +17,12 @@ extension NetworkError: LocalizedError {
 public enum ProxyHandshake {
     /// Handlers to install ahead of the SSH handler on a channel that connects to `proxy`. They hold the SSH
     /// client's first bytes until the proxy has opened the tunnel to `host:port`, then step aside.
-    public static func handlers(for proxy: ProxyConfiguration, host: String, port: Int,
-                                established: EventLoopPromise<Void>? = nil) -> [ChannelHandler] {
+    public static func handlers(
+        for proxy: ProxyConfiguration,
+        host: String,
+        port: Int,
+        established: EventLoopPromise<Void>? = nil
+    ) -> [ChannelHandler] {
         switch proxy.kind {
         case .none: return []
         case .socks5: return [SOCKSClientHandler(targetAddress: .domain(host, port: port))]
@@ -51,7 +55,9 @@ public enum ProxyHandshake {
     static func httpReply(_ bytes: [UInt8]) throws -> Int? {
         let end = Array("\r\n\r\n".utf8)
         guard let range = bytes.firstRange(of: end) else {
-            if bytes.count > 16 * 1024 { throw NetworkError.proxyFailed("The HTTP proxy sent an oversized reply.") }
+            if bytes.count > 16 * 1024 {
+                throw NetworkError.proxyFailed("The HTTP proxy sent an oversized reply.")
+            }
             return nil
         }
         let header = String(decoding: bytes[..<range.lowerBound], as: UTF8.self)
@@ -73,7 +79,8 @@ public enum ProxyHandshake {
         guard bytes[0] == 0 else { throw NetworkError.proxyFailed("The SOCKS4 proxy sent an unreadable reply.") }
         switch bytes[1] {
         case 90: return 8
-        case 92, 93: throw NetworkError.proxyFailed("The SOCKS4 proxy could not confirm the user (identd).")
+        case 92,
+             93: throw NetworkError.proxyFailed("The SOCKS4 proxy could not confirm the user (identd).")
         default: throw NetworkError.proxyFailed("The SOCKS4 proxy refused the connection.")
         }
     }
@@ -100,12 +107,15 @@ final class ProxyHandshakeHandler: ChannelDuplexHandler, RemovableChannelHandler
     init(_ kind: Kind, host: String, port: Int, established: EventLoopPromise<Void>?) {
         self.kind = kind
         self.established = established
-        request = kind == .http ? ProxyHandshake.httpRequest(host: host, port: port)
+        request = kind == .http
+            ? ProxyHandshake.httpRequest(host: host, port: port)
             : ProxyHandshake.socks4Request(host: host, port: port)
     }
 
     func handlerAdded(context: ChannelHandlerContext) {
-        if context.channel.isActive { sendRequest(context) }
+        if context.channel.isActive {
+            sendRequest(context)
+        }
     }
 
     func channelActive(context: ChannelHandlerContext) {
@@ -120,7 +130,9 @@ final class ProxyHandshakeHandler: ChannelDuplexHandler, RemovableChannelHandler
     }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        guard !open else { context.fireChannelRead(data); return }
+        guard !open else { context.fireChannelRead(data)
+            return
+        }
         guard !failed else { return }
         var buffer = unwrapInboundIn(data)
         received += buffer.readBytes(length: buffer.readableBytes) ?? []
@@ -144,21 +156,31 @@ final class ProxyHandshakeHandler: ChannelDuplexHandler, RemovableChannelHandler
     }
 
     func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
-        if open { context.write(data, promise: promise) } else { pending.append((data, promise)) }
+        if open {
+            context.write(data, promise: promise)
+        } else {
+            pending.append((data, promise))
+        }
     }
 
     func flush(context: ChannelHandlerContext) {
-        if open { context.flush() }
+        if open {
+            context.flush()
+        }
     }
 
     func channelInactive(context: ChannelHandlerContext) {
-        if !open { fail(context, NetworkError.proxyFailed("The proxy closed the connection before opening the tunnel.")) }
+        if !open {
+            fail(context, NetworkError.proxyFailed("The proxy closed the connection before opening the tunnel."))
+        }
         context.fireChannelInactive()
     }
 
     func handlerRemoved(context: ChannelHandlerContext) {
         // A name with several addresses adds this handler once for each; one that never connected does not count.
-        if sent && !open && !failed { fail(context, NetworkError.proxyFailed("The proxy connection was closed.")) }
+        if sent && !open && !failed {
+            fail(context, NetworkError.proxyFailed("The proxy connection was closed."))
+        }
     }
 
     private func fail(_ context: ChannelHandlerContext, _ error: Error) {

@@ -1,3 +1,6 @@
+import Foundation
+import GloamuxNetwork
+
 // SSH client built directly on SwiftNIO SSH (NIOSSH) plus NIOSOCKS for proxies. Citadel supplies the
 // AES-CTR compatibility primitive; transport/session management and SFTP remain native NIO implementations.
 //
@@ -5,13 +8,11 @@
 // the NIOSSH handler, so the SOCKS tunnel is established before the SSH handshake runs over it. Direct
 // connections skip the SOCKS handler. SFTP is provided by the file-transfer module over this session.
 import GloamuxShared
-import Foundation
 import NIOCore
 import NIOPosix
-import NIOSSH
 import NIOSOCKS
+import NIOSSH
 import Profiles
-import GloamuxNetwork
 
 public enum SSHCredential: Sendable {
     case password(String)
@@ -28,12 +29,20 @@ public struct SSHLoginChallenge: Equatable, Sendable {
         public var text: String
         /// True for secrets, which should not be shown as they are typed.
         public var hidden: Bool
-        public init(text: String, hidden: Bool) { self.text = text; self.hidden = hidden }
+        public init(text: String, hidden: Bool) {
+            self.text = text
+            self.hidden = hidden
+        }
     }
+
     public var name: String
     public var instruction: String
     public var prompts: [Prompt]
-    public init(name: String, instruction: String, prompts: [Prompt]) { self.name = name; self.instruction = instruction; self.prompts = prompts }
+    public init(name: String, instruction: String, prompts: [Prompt]) {
+        self.name = name
+        self.instruction = instruction
+        self.prompts = prompts
+    }
 }
 
 /// Answers a login challenge with one answer per prompt, in order. Throwing cancels the sign-in.
@@ -55,14 +64,21 @@ public struct SSHConnectionSettings: Equatable, Sendable {
     /// The key exchanges offered: Modern, or Compatible for servers that have only finite-field Diffie-Hellman.
     public var algorithms: SSHAlgorithmSet = .modern
     public init(host: String, port: Int = 22, username: String, algorithms: SSHAlgorithmSet = .modern) {
-        self.host = host; self.port = port; self.username = username; self.algorithms = algorithms
+        self.host = host
+        self.port = port
+        self.username = username
+        self.algorithms = algorithms
     }
 
     public init(profile: SessionProfile) throws {
         guard !profile.connection.host.isEmpty else { throw SSHError.invalidSettings("session has no host") }
         switch profile.resolvedProtocol {
-        case .ssh, .sftp: break
-        default: throw SSHError.invalidSettings("session protocol is \(profile.connection.protocolName.isEmpty ? "unset" : profile.connection.protocolName), not SSH/SFTP")
+        case .ssh,
+             .sftp: break
+        default: throw SSHError
+            .invalidSettings(
+                "session protocol is \(profile.connection.protocolName.isEmpty ? "unset" : profile.connection.protocolName), not SSH/SFTP"
+            )
         }
         self.host = profile.connection.host
         self.port = Int(profile.connection.port)
@@ -103,19 +119,31 @@ final class PasswordAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
     init(username: String, credential: SSHCredential, answer: SSHLoginAnswerer? = nil) {
         self.username = username
         self.answer = answer
-        if case .password(let p) = credential { password = p } else { password = nil }
-        if case .interactive = credential { interactive = true } else { interactive = false }
+        if case .password(let p) = credential {
+            password = p
+        } else {
+            password = nil
+        }
+        if case .interactive = credential {
+            interactive = true
+        } else {
+            interactive = false
+        }
         func key(_ k: NIOSSHPrivateKey) -> NIOSSHUserAuthenticationOffer {
             NIOSSHUserAuthenticationOffer(username: username, serviceName: "", offer: .privateKey(.init(privateKey: k)))
         }
         switch credential {
-        case .password, .interactive: offers = []
+        case .password,
+             .interactive: offers = []
         case .privateKey(let k): offers = [key(k)]
         case .privateKeys(let keys): offers = keys.map(key)
         }
     }
 
-    func nextAuthenticationType(availableMethods: NIOSSHAvailableUserAuthenticationMethods, nextChallengePromise: EventLoopPromise<NIOSSHUserAuthenticationOffer?>) {
+    func nextAuthenticationType(
+        availableMethods: NIOSSHAvailableUserAuthenticationMethods,
+        nextChallengePromise: EventLoopPromise<NIOSSHUserAuthenticationOffer?>
+    ) {
         // A method that is no longer listed was accepted and another step follows.
         let nextStep = !offered.isEmpty && availableMethods.isDisjoint(with: offered)
         func offerQuestions() {
@@ -126,25 +154,48 @@ final class PasswordAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
         func offerPassword(_ value: String) {
             passwordSent = true
             offered.insert(.password)
-            nextChallengePromise.succeed(NIOSSHUserAuthenticationOffer(username: username, serviceName: "", offer: .password(.init(password: value))))
+            nextChallengePromise.succeed(NIOSSHUserAuthenticationOffer(
+                username: username,
+                serviceName: "",
+                offer: .password(.init(password: value))
+            ))
         }
         while !offers.isEmpty {
             let offer = offers.removeFirst()
-            if availableMethods.contains(.publicKey) { offered.insert(.publicKey); nextChallengePromise.succeed(offer); return }
+            if availableMethods.contains(.publicKey) {
+                offered.insert(.publicKey)
+                nextChallengePromise.succeed(offer)
+                return
+            }
         }
         let asksQuestions = availableMethods.contains(.keyboardInteractive) && !questionsTried
-        if asksQuestions, answer != nil { offerQuestions(); return }
+        if asksQuestions, answer != nil {
+            offerQuestions()
+            return
+        }
         // The same password is not sent twice: a server may lock the account after a few wrong ones.
-        if availableMethods.contains(.password), let password, !passwordSent || nextStep { offerPassword(password); return }
-        if asksQuestions, password != nil, offered.isEmpty || nextStep { offerQuestions(); return }
+        if availableMethods.contains(.password), let password, !passwordSent || nextStep {
+            offerPassword(password)
+            return
+        }
+        if asksQuestions, password != nil, offered.isEmpty || nextStep {
+            offerQuestions()
+            return
+        }
         if interactive, let answer, availableMethods.contains(.password), !passwordSent, !questionsTried || nextStep {
             let loop = nextChallengePromise.futureResult.eventLoop
             let watcher = self.watcher
             watcher?.pauseTimeout()
             Task {
                 do {
-                    let typed = try await answer(SSHLoginChallenge(name: "", instruction: "", prompts: [.init(text: "Password:", hidden: true)]))
-                    loop.execute { watcher?.resumeTimeout(); offerPassword(typed.first ?? "") }
+                    let typed = try await answer(SSHLoginChallenge(
+                        name: "",
+                        instruction: "",
+                        prompts: [.init(text: "Password:", hidden: true)]
+                    ))
+                    loop.execute { watcher?.resumeTimeout()
+                        offerPassword(typed.first ?? "")
+                    }
                 } catch {
                     nextChallengePromise.fail(SSHError.signInCancelled)
                 }
@@ -154,19 +205,32 @@ final class PasswordAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
         nextChallengePromise.fail(SSHError.authenticationFailed)
     }
 
-    func respondToKeyboardInteractive(_ challenge: NIOSSHKeyboardInteractiveChallenge, responsePromise: EventLoopPromise<[String]>) {
+    func respondToKeyboardInteractive(
+        _ challenge: NIOSSHKeyboardInteractiveChallenge,
+        responsePromise: EventLoopPromise<[String]>
+    ) {
         // Some servers only send a message, with nothing to answer.
-        if challenge.prompts.isEmpty { responsePromise.succeed([]); return }
+        if challenge.prompts.isEmpty {
+            responsePromise.succeed([])
+            return
+        }
         // The session's password answers the server's first password question, once: a second one means it was wrong.
-        if let password, !passwordSent, challenge.prompts.count == 1, !challenge.prompts[0].echo,
-           Self.asksForPassword(challenge.prompts[0].text) {
+        if
+            let password, !passwordSent, challenge.prompts.count == 1, !challenge.prompts[0].echo,
+            Self.asksForPassword(challenge.prompts[0].text)
+        {
             passwordSent = true
             responsePromise.succeed([password])
             return
         }
-        guard let answer else { responsePromise.fail(SSHError.authenticationFailed); return }
-        let question = SSHLoginChallenge(name: challenge.name, instruction: challenge.instruction,
-                                         prompts: challenge.prompts.map { .init(text: $0.text, hidden: !$0.echo) })
+        guard let answer else { responsePromise.fail(SSHError.authenticationFailed)
+            return
+        }
+        let question = SSHLoginChallenge(
+            name: challenge.name,
+            instruction: challenge.instruction,
+            prompts: challenge.prompts.map { .init(text: $0.text, hidden: !$0.echo) }
+        )
         let loop = responsePromise.futureResult.eventLoop
         let watcher = self.watcher
         watcher?.pauseTimeout()
@@ -181,37 +245,64 @@ final class PasswordAuthDelegate: NIOSSHClientUserAuthenticationDelegate {
         }
     }
 
-    private static let passwordWords = ["password", "passwort", "passwd", "mot de passe", "contraseña", "senha", "пароль",
-                                        "パスワード", "비밀번호", "암호", "密碼", "密码"]
+    private static let passwordWords = [
+        "password",
+        "passwort",
+        "passwd",
+        "mot de passe",
+        "contraseña",
+        "senha",
+        "пароль",
+        "パスワード",
+        "비밀번호",
+        "암호",
+        "密碼",
+        "密码",
+    ]
 
     static func asksForPassword(_ prompt: String) -> Bool {
         let text = prompt.lowercased()
         // A one-time password is a code, not the saved password.
-        if text.range(of: #"one[- ]?time|\botp\b"#, options: .regularExpression) != nil { return false }
+        if text.range(of: #"one[- ]?time|\botp\b"#, options: .regularExpression) != nil {
+            return false
+        }
         return passwordWords.contains(where: text.contains)
     }
 }
 
 final class AcceptAllHostKeys: NIOSSHClientServerAuthenticationDelegate {
-    func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) { validationCompletePromise.succeed(()) }
+    func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) {
+        validationCompletePromise.succeed(())
+    }
 }
 
 final class TrustedHostKeys: NIOSSHClientServerAuthenticationDelegate {
     private let trusted: [NIOSSHPublicKey]
-    init(_ keys: [NIOSSHPublicKey]) { trusted = keys }
+    init(_ keys: [NIOSSHPublicKey]) {
+        trusted = keys
+    }
+
     func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) {
-        if trusted.contains(hostKey) { validationCompletePromise.succeed(()) } else { validationCompletePromise.fail(SSHError.connectFailed("untrusted host key")) }
+        if trusted.contains(hostKey) {
+            validationCompletePromise.succeed(())
+        } else {
+            validationCompletePromise.fail(SSHError.connectFailed("untrusted host key"))
+        }
     }
 }
 
 final class ConfirmHostKey: NIOSSHClientServerAuthenticationDelegate {
     let confirm: @Sendable (String) async throws -> Void
-    init(_ confirm: @escaping @Sendable (String) async throws -> Void) { self.confirm = confirm }
+    init(_ confirm: @escaping @Sendable (String) async throws -> Void) {
+        self.confirm = confirm
+    }
+
     func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) {
         let key = String(openSSHPublicKey: hostKey)
         Task {
-            do { try await confirm(key); validationCompletePromise.succeed(()) }
-            catch { validationCompletePromise.fail(error) }
+            do { try await confirm(key)
+                validationCompletePromise.succeed(())
+            } catch { validationCompletePromise.fail(error) }
         }
     }
 }
@@ -229,26 +320,45 @@ final class AuthWatcher: ChannelInboundHandler, @unchecked Sendable {
     private let adopts: Bool
     private var adopted: ObjectIdentifier?
     init(_ promise: EventLoopPromise<Void>, timeoutSeconds: Int64, adopts: Bool = false) {
-        self.promise = promise; self.timeoutSeconds = timeoutSeconds; self.adopts = adopts
+        self.promise = promise
+        self.timeoutSeconds = timeoutSeconds
+        self.adopts = adopts
     }
+
     /// The channel that connected, when several addresses were tried. On the event loop.
     func adopt(_ channel: Channel) {
         adopted = ObjectIdentifier(channel)
         context = try? channel.pipeline.syncOperations.context(handler: self)
-        if !channel.isActive { failIfPending(SSHError.connectFailed("SSH connection closed during authentication")) }
+        if !channel.isActive {
+            failIfPending(SSHError.connectFailed("SSH connection closed during authentication"))
+        }
     }
-    private func concerns(_ context: ChannelHandlerContext) -> Bool { !adopts || adopted == ObjectIdentifier(context.channel) }
+
+    private func concerns(_ context: ChannelHandlerContext) -> Bool {
+        !adopts || adopted == ObjectIdentifier(context.channel)
+    }
+
     func handlerAdded(context: ChannelHandlerContext) {
-        if !adopts { self.context = context }
-        if timeout == nil { startTimeout(context.eventLoop) }
+        if !adopts {
+            self.context = context
+        }
+        if timeout == nil {
+            startTimeout(context.eventLoop)
+        }
     }
+
     /// Stops the clock while the user answers a sign-in question. On the event loop.
-    func pauseTimeout() { timeout?.cancel(); timeout = nil }
+    func pauseTimeout() {
+        timeout?.cancel()
+        timeout = nil
+    }
+
     /// Starts the full time again after an answer. On the event loop.
     func resumeTimeout() {
         guard !settled, timeout == nil, let context else { return }
         startTimeout(context.eventLoop)
     }
+
     private func startTimeout(_ eventLoop: EventLoop) {
         timeout = eventLoop.scheduleTask(in: .seconds(timeoutSeconds)) {
             guard !self.settled else { return }
@@ -257,28 +367,40 @@ final class AuthWatcher: ChannelInboundHandler, @unchecked Sendable {
             self.context?.close(promise: nil)
         }
     }
+
     func failIfPending(_ error: Error) {
         guard !settled else { return }
         settled = true
         timeout?.cancel()
         promise.fail(error)
     }
+
     func handlerRemoved(context: ChannelHandlerContext) {
         guard concerns(context) else { return }
         self.context = nil
         failIfPending(SSHError.connectFailed("SSH connection closed during authentication"))
     }
+
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
-        if event is UserAuthSuccessEvent, !settled { settled = true; timeout?.cancel(); promise.succeed(()) }
+        if event is UserAuthSuccessEvent, !settled {
+            settled = true
+            timeout?.cancel()
+            promise.succeed(())
+        }
         context.fireUserInboundEventTriggered(event)
     }
+
     func channelInactive(context: ChannelHandlerContext) {
-        if concerns(context) { failIfPending(SSHError.connectFailed("SSH connection closed during authentication")) }
+        if concerns(context) {
+            failIfPending(SSHError.connectFailed("SSH connection closed during authentication"))
+        }
         context.fireChannelInactive()
     }
+
     func errorCaught(context: ChannelHandlerContext, error: Error) {
         if concerns(context) {
-            failIfPending((error as? SSHError) ?? SSHError.connectFailed((error as? LocalizedError)?.errorDescription ?? String(describing: error)))
+            failIfPending((error as? SSHError) ?? SSHError
+                .connectFailed((error as? LocalizedError)?.errorDescription ?? String(describing: error)))
         }
         context.close(promise: nil)
     }
@@ -303,55 +425,98 @@ final class CollectingExecHandler: ChannelDuplexHandler {
     private var sawEOF = false
 
     init(command: String, maxBytes: Int, includeStandardError: Bool = false, promise: EventLoopPromise<String>) {
-        self.command = command; self.maxBytes = maxBytes; self.includeStandardError = includeStandardError; self.promise = promise
+        self.command = command
+        self.maxBytes = maxBytes
+        self.includeStandardError = includeStandardError
+        self.promise = promise
     }
 
     func handlerAdded(context: ChannelHandlerContext) {
         context.channel.setOption(ChannelOptions.allowRemoteHalfClosure, value: true).whenFailure { context.fireErrorCaught($0) }
     }
+
     func channelActive(context: ChannelHandlerContext) {
         let exec = SSHChannelRequestEvent.ExecRequest(command: command, wantReply: false)
-        context.triggerUserOutboundEvent(exec).whenFailure { [weak self] error in self?.fail(error); context.close(promise: nil) }
+        context.triggerUserOutboundEvent(exec).whenFailure { [weak self] error in self?.fail(error)
+            context.close(promise: nil)
+        }
         context.fireChannelActive()
     }
+
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         let channelData = unwrapInboundIn(data)
         guard case .byteBuffer(var bytes) = channelData.data else { return }
         if channelData.type == .channel || (includeStandardError && channelData.type == .stdErr) {
             guard bytes.readableBytes <= maxBytes - stdout.readableBytes else {
-                fail(SSHError.commandFailed("command output exceeds limit")); context.close(promise: nil); return
+                fail(SSHError.commandFailed("command output exceeds limit"))
+                context.close(promise: nil)
+                return
             }
             let room = maxBytes - stdout.readableBytes
-            if var slice = bytes.readSlice(length: min(room, bytes.readableBytes)) { stdout.writeBuffer(&slice) }
+            if var slice = bytes.readSlice(length: min(room, bytes.readableBytes)) {
+                stdout.writeBuffer(&slice)
+            }
         }
     }
+
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if let status = event as? SSHChannelRequestEvent.ExitStatus {
             exitStatus = status.exitStatus
-            if sawEOF { finish(); context.close(promise: nil) }
+            if sawEOF {
+                finish()
+                context.close(promise: nil)
+            }
         } else if let event = event as? ChannelEvent, event == .inputClosed {
             sawEOF = true
-            if exitStatus != nil { finish(); context.close(promise: nil) }
-        } else { context.fireUserInboundEventTriggered(event) }
+            if exitStatus != nil {
+                finish()
+                context.close(promise: nil)
+            }
+        } else {
+            context.fireUserInboundEventTriggered(event)
+        }
     }
+
     func errorCaught(context: ChannelHandlerContext, error: Error) {
-        fail(error); context.close(promise: nil)
+        fail(error)
+        context.close(promise: nil)
     }
-    func failOpen(_ error: Error) { fail(error) }
-    func failTimeout() { fail(SSHError.commandFailed("command timed out")) }
+
+    func failOpen(_ error: Error) {
+        fail(error)
+    }
+
+    func failTimeout() {
+        fail(SSHError.commandFailed("command timed out"))
+    }
+
     private func fail(_ error: Error) {
-        guard let p = promise else { return }; promise = nil; p.fail(error)
+        guard let p = promise else { return }
+        promise = nil
+        p.fail(error)
     }
-    func channelInactive(context: ChannelHandlerContext) { finish(); context.fireChannelInactive() }
-    func handlerRemoved(context: ChannelHandlerContext) { finish() }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        finish()
+        context.fireChannelInactive()
+    }
+
+    func handlerRemoved(context: ChannelHandlerContext) {
+        finish()
+    }
 
     private func finish() {
         guard let p = promise else { return }
         promise = nil
-        guard let exitStatus else { p.fail(SSHError.commandFailed("channel closed without an exit status")); return }
+        guard let exitStatus else { p.fail(SSHError.commandFailed("channel closed without an exit status"))
+            return
+        }
         guard exitStatus == 0 else {
-            let output = includeStandardError ? String((stdout.getString(at: stdout.readerIndex, length: stdout.readableBytes) ?? "").prefix(2048)) : ""
-            p.fail(SSHError.commandFailed("exit status \(exitStatus)" + (output.isEmpty ? "" : "\n" + output))); return
+            let output = includeStandardError
+                ? String((stdout.getString(at: stdout.readerIndex, length: stdout.readableBytes) ?? "").prefix(2048))
+                : ""
+            p.fail(SSHError.commandFailed("exit status \(exitStatus)" + (output.isEmpty ? "" : "\n" + output)))
+            return
         }
         p.succeed(stdout.getString(at: stdout.readerIndex, length: stdout.readableBytes) ?? "")
     }
@@ -369,7 +534,9 @@ public actor SSHSession {
     let inbound: InboundChannelRouter
 
     /// False once the connection to the server is gone.
-    public nonisolated var isOpen: Bool { channel.isActive }
+    public nonisolated var isOpen: Bool {
+        channel.isActive
+    }
 
     init(channel: Channel, jump: SSHSession? = nil, inbound: InboundChannelRouter = InboundChannelRouter()) {
         self.channel = channel
@@ -377,38 +544,70 @@ public actor SSHSession {
         self.inbound = inbound
     }
 
-    public static func connect(settings: SSHConnectionSettings, credential: SSHCredential,
-                               hostKey: HostKeyPolicy = .acceptAny, answer: SSHLoginAnswerer? = nil,
-                               connectTimeoutSeconds: Int64 = 30) async throws -> SSHSession {
-        try await connect(settings: settings, credential: credential, proxy: .direct, hostKey: hostKey, answer: answer,
-                          connectTimeoutSeconds: connectTimeoutSeconds)
+    public static func connect(
+        settings: SSHConnectionSettings,
+        credential: SSHCredential,
+        hostKey: HostKeyPolicy = .acceptAny,
+        answer: SSHLoginAnswerer? = nil,
+        connectTimeoutSeconds: Int64 = 30
+    ) async throws -> SSHSession {
+        try await connect(
+            settings: settings,
+            credential: credential,
+            proxy: .direct,
+            hostKey: hostKey,
+            answer: answer,
+            connectTimeoutSeconds: connectTimeoutSeconds
+        )
     }
 
     /// Connects directly or through a SOCKS5, SOCKS4, or HTTP CONNECT proxy. The proxy handler (when present) is installed before
     /// the NIOSSH handler, so the tunnel is ready before the SSH handshake.
-    public static func connect(settings: SSHConnectionSettings, credential: SSHCredential, proxy: ProxyConfiguration,
-                               hostKey: HostKeyPolicy = .acceptAny, answer: SSHLoginAnswerer? = nil,
-                               connectTimeoutSeconds: Int64 = 30) async throws -> SSHSession {
-        guard !settings.host.isEmpty, settings.port > 0, settings.port <= 65535, connectTimeoutSeconds > 0, connectTimeoutSeconds <= 3600 else { throw SSHError.invalidSettings("\(settings.host):\(settings.port)") }
+    public static func connect(
+        settings: SSHConnectionSettings,
+        credential: SSHCredential,
+        proxy: ProxyConfiguration,
+        hostKey: HostKeyPolicy = .acceptAny,
+        answer: SSHLoginAnswerer? = nil,
+        connectTimeoutSeconds: Int64 = 30
+    ) async throws -> SSHSession {
+        guard
+            !settings.host.isEmpty, settings.port > 0, settings.port <= 65535, connectTimeoutSeconds > 0,
+            connectTimeoutSeconds <= 3600
+        else { throw SSHError.invalidSettings("\(settings.host):\(settings.port)") }
 
         let useProxy = proxy.kind != .none
         let connectHost = useProxy ? proxy.host : settings.host
         let connectPort = useProxy ? proxy.port : settings.port
-        if useProxy { guard !proxy.host.isEmpty, proxy.port > 0, proxy.port <= 65535 else { throw SSHError.invalidSettings("proxy \(proxy.host):\(proxy.port)") } }
+        if useProxy {
+            guard
+                !proxy.host.isEmpty, proxy.port > 0,
+                proxy.port <= 65535
+            else { throw SSHError.invalidSettings("proxy \(proxy.host):\(proxy.port)") }
+        }
 
         let loop = MultiThreadedEventLoopGroup.singleton.next()
         let router = InboundChannelRouter()
         let authPromise = loop.makePromise(of: Void.self)
         let watcher = AuthWatcher(authPromise, timeoutSeconds: connectTimeoutSeconds, adopts: true)
-        let config = clientConfiguration(settings: settings, credential: credential, hostKey: hostKey, answer: answer, watcher: watcher)
+        let config = clientConfiguration(
+            settings: settings,
+            credential: credential,
+            hostKey: hostKey,
+            answer: answer,
+            watcher: watcher
+        )
 
         let bootstrap = ClientBootstrap(group: loop)
             .connectTimeout(.seconds(connectTimeoutSeconds))
             .channelOption(ChannelOptions.socket(IPPROTO_TCP, TCP_NODELAY), value: 1)
             .channelInitializer { channel in
                 var handlers = ProxyHandshake.handlers(for: proxy, host: settings.host, port: settings.port)
-                handlers.append(NIOSSHHandler(role: .client(config), allocator: channel.allocator,
-                                              inboundChildChannelInitializer: router.initializer))
+                handlers.append(NIOSSHHandler(
+                    role: .client(config),
+                    allocator: channel.allocator,
+                    inboundChildChannelInitializer: router.initializer
+                ))
                 handlers.append(watcher)
                 return channel.pipeline.addHandlers(handlers)
             }
@@ -419,8 +618,7 @@ public actor SSHSession {
                 watcher.adopt(channel)
                 return channel
             }.get()
-        }
-        catch {
+        } catch {
             let failure = SSHError.connectFailed(String(describing: error))
             loop.execute { watcher.failIfPending(failure) }
             throw failure
@@ -431,20 +629,45 @@ public actor SSHSession {
 
     /// Opens a second SSH handshake over an authenticated jump host. The returned
     /// session owns the jump, which the caller should close if this handshake fails.
-    public static func connect(settings: SSHConnectionSettings, credential: SSHCredential, via jump: SSHSession,
-                               hostKey: HostKeyPolicy, answer: SSHLoginAnswerer? = nil,
-                               connectTimeoutSeconds: Int64 = 30) async throws -> SSHSession {
-        guard connectTimeoutSeconds > 0, connectTimeoutSeconds <= 3600 else { throw SSHError.invalidSettings("Invalid SSH timeout.") }
+    public static func connect(
+        settings: SSHConnectionSettings,
+        credential: SSHCredential,
+        via jump: SSHSession,
+        hostKey: HostKeyPolicy,
+        answer: SSHLoginAnswerer? = nil,
+        connectTimeoutSeconds: Int64 = 30
+    ) async throws -> SSHSession {
+        guard
+            connectTimeoutSeconds > 0,
+            connectTimeoutSeconds <= 3600
+        else { throw SSHError.invalidSettings("Invalid SSH timeout.") }
         let loop = jump.channel.eventLoop
         let router = InboundChannelRouter()
         let auth = loop.makePromise(of: Void.self)
         let watcher = AuthWatcher(auth, timeoutSeconds: connectTimeoutSeconds)
-        let config = clientConfiguration(settings: settings, credential: credential, hostKey: hostKey, answer: answer, watcher: watcher)
+        let config = clientConfiguration(
+            settings: settings,
+            credential: credential,
+            hostKey: hostKey,
+            answer: answer,
+            watcher: watcher
+        )
         let channel: Channel
         do {
-            channel = try await jump.openTCPChannel(host: settings.host, port: settings.port, timeoutSeconds: connectTimeoutSeconds) { child in
-                child.pipeline.addHandlers([SSHByteStream(), NIOSSHHandler(role: .client(config), allocator: child.allocator,
-                                                                           inboundChildChannelInitializer: router.initializer), watcher])
+            channel = try await jump.openTCPChannel(
+                host: settings.host,
+                port: settings.port,
+                timeoutSeconds: connectTimeoutSeconds
+            ) { child in
+                child.pipeline.addHandlers([
+                    SSHByteStream(),
+                    NIOSSHHandler(
+                        role: .client(config),
+                        allocator: child.allocator,
+                        inboundChildChannelInitializer: router.initializer
+                    ),
+                    watcher,
+                ])
             }
         } catch {
             loop.execute { watcher.failIfPending(error) }
@@ -468,9 +691,16 @@ public actor SSHSession {
         }
     }
 
-    private static func clientConfiguration(settings: SSHConnectionSettings, credential: SSHCredential,
-                                            hostKey: HostKeyPolicy, answer: SSHLoginAnswerer?, watcher: AuthWatcher) -> SSHClientConfiguration {
-        let serverAuth: NIOSSHClientServerAuthenticationDelegate = { switch hostKey { case .acceptAny: return AcceptAllHostKeys(); case .trusted(let k): return TrustedHostKeys(k); case .confirm(let action): return ConfirmHostKey(action) } }()
+    private static func clientConfiguration(
+        settings: SSHConnectionSettings,
+        credential: SSHCredential,
+        hostKey: HostKeyPolicy,
+        answer: SSHLoginAnswerer?,
+        watcher: AuthWatcher
+    ) -> SSHClientConfiguration {
+        let serverAuth: NIOSSHClientServerAuthenticationDelegate = { switch hostKey { case .acceptAny: return AcceptAllHostKeys()
+        case .trusted(let k): return TrustedHostKeys(k)
+        case .confirm(let action): return ConfirmHostKey(action) } }()
         let userAuth = PasswordAuthDelegate(username: settings.username, credential: credential, answer: answer)
         userAuth.watcher = watcher
         var config = SSHClientConfiguration(userAuthDelegate: userAuth, serverAuthDelegate: serverAuth)
@@ -486,22 +716,38 @@ public actor SSHSession {
     }
 
     /// Runs one command and returns its stdout as a UTF-8 string.
-    public func runCommand(_ command: String, maxResponseBytes: Int = 1 << 20, timeoutSeconds: Int64 = 30, includeStandardError: Bool = false) async throws -> String {
+    public func runCommand(
+        _ command: String,
+        maxResponseBytes: Int = 1 << 20,
+        timeoutSeconds: Int64 = 30,
+        includeStandardError: Bool = false
+    ) async throws -> String {
         guard !closed else { throw SSHError.notConnected }
-        guard maxResponseBytes > 0, timeoutSeconds > 0, timeoutSeconds <= 3600 else { throw SSHError.invalidSettings("invalid command limit/timeout") }
+        guard
+            maxResponseBytes > 0, timeoutSeconds > 0,
+            timeoutSeconds <= 3600
+        else { throw SSHError.invalidSettings("invalid command limit/timeout") }
         do {
             let handler = try await channel.pipeline.handler(type: NIOSSHHandler.self).get()
             let result = channel.eventLoop.makePromise(of: String.self)
             let child = channel.eventLoop.makePromise(of: Channel.self)
-            let exec = CollectingExecHandler(command: command, maxBytes: maxResponseBytes, includeStandardError: includeStandardError, promise: result)
+            let exec = CollectingExecHandler(
+                command: command,
+                maxBytes: maxResponseBytes,
+                includeStandardError: includeStandardError,
+                promise: result
+            )
             // Bound both channel creation and command completion. A rejected channel must resolve
             // the result promise even when the child handler was never installed.
             let parent = channel
             var opened: Channel?
             let timeout = channel.eventLoop.scheduleTask(in: .seconds(timeoutSeconds)) {
                 exec.failTimeout()
-                if let opened { opened.close(promise: nil) }
-                else { parent.close(promise: nil) }
+                if let opened {
+                    opened.close(promise: nil)
+                } else {
+                    parent.close(promise: nil)
+                }
             }
             defer { timeout.cancel() }
             child.futureResult.whenComplete { outcome in
@@ -532,14 +778,18 @@ public actor SSHSession {
 
     /// Opens a new session child channel and adds the given handlers to it (used by the file-transfer
     /// module to start the SFTP subsystem). Returns the child channel once its initializer has run.
-    public func openChildChannel(timeoutSeconds: Int64 = 30, _ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) async throws -> Channel {
+    public func openChildChannel(
+        timeoutSeconds: Int64 = 30,
+        _ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>
+    ) async throws -> Channel {
         guard !closed else { throw SSHError.notConnected }
         let handler = try await channel.pipeline.handler(type: NIOSSHHandler.self).get()
         guard timeoutSeconds > 0, timeoutSeconds <= 3600 else { throw SSHError.invalidSettings("invalid channel timeout") }
         let promise = channel.eventLoop.makePromise(of: Channel.self)
         let parent = channel
         let timeout = channel.eventLoop.scheduleTask(in: .seconds(timeoutSeconds)) {
-            promise.fail(SSHError.commandFailed("channel open timed out")); parent.close(promise: nil)
+            promise.fail(SSHError.commandFailed("channel open timed out"))
+            parent.close(promise: nil)
         }
         defer { timeout.cancel() }
         try await channel.eventLoop.submit {
@@ -558,7 +808,9 @@ public actor SSHSession {
             let timeout = channel.eventLoop.scheduleTask(in: .seconds(2)) { parent.close(promise: nil) }
             let loop = channel.eventLoop
             _ = try? await loop.flatSubmit {
-                do { return try handler.sendDisconnect(description: "Closed by Gloamux") } catch { return loop.makeFailedFuture(error) }
+                do { return try handler.sendDisconnect(description: "Closed by Gloamux") } catch {
+                    return loop.makeFailedFuture(error)
+                }
             }.get()
             timeout.cancel()
         }
@@ -577,9 +829,14 @@ public enum SshFeature: GloamuxFeature {
 
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
         if request.payload.isEmpty {
-            return FeatureResponse(payload: #"{"ready":true,"library":"SwiftNIO SSH (NIOSSH)","auth":["password","publicKey"],"proxy":["none","socks5"],"note":"live connect not exercised in self-test"}"#)
+            return FeatureResponse(
+                payload: #"{"ready":true,"library":"SwiftNIO SSH (NIOSSH)","auth":["password","publicKey"],"proxy":["none","socks5"],"note":"live connect not exercised in self-test"}"#
+            )
         }
-        guard let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any], let op = obj["op"] as? String, op == "settings" else {
+        guard
+            let obj = try JSONSerialization.jsonObject(with: Data(request.payload.utf8)) as? [String: Any],
+            let op = obj["op"] as? String, op == "settings"
+        else {
             throw FeatureError.failed(id, "expected JSON {op:\"settings\", ...}")
         }
         let settings: SSHConnectionSettings
@@ -588,10 +845,17 @@ public enum SshFeature: GloamuxFeature {
                 settings = try SSHConnectionSettings(profile: try SessionProfile(contentsOf: URL(fileURLWithPath: path)))
             } else {
                 guard let host = obj["host"] as? String else { throw SSHError.invalidSettings("missing host") }
-                settings = SSHConnectionSettings(host: host, port: (obj["port"] as? Int) ?? 22, username: (obj["user"] as? String) ?? "")
+                settings = SSHConnectionSettings(
+                    host: host,
+                    port: (obj["port"] as? Int) ?? 22,
+                    username: (obj["user"] as? String) ?? ""
+                )
             }
         } catch let e as SSHError { throw FeatureError.failed(id, "\(e)") }
         let out: [String: Any] = ["host": settings.host, "port": settings.port, "user": settings.username]
-        return FeatureResponse(payload: String(decoding: try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]), as: UTF8.self))
+        return FeatureResponse(payload: String(
+            decoding: try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]),
+            as: UTF8.self
+        ))
     }
 }

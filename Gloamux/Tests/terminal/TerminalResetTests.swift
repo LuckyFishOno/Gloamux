@@ -1,5 +1,5 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 final class TerminalResetTests: XCTestCase {
     func testResetAfterGrowingUsesCurrentGridSize() {
@@ -10,8 +10,22 @@ final class TerminalResetTests: XCTestCase {
         checkReset("\u{1B}c", initial: (6, 14), resized: (2, 5))
     }
 
-    func testSoftResetAfterResizeUsesCurrentGridSize() {
-        checkReset("\u{1B}[!p", initial: (2, 5), resized: (6, 14))
+    /// A soft reset (DECSTR) resets modes but, as on a VT220 and in xterm, keeps the text on the screen.
+    func testSoftResetAfterResizeUsesCurrentGridSizeAndKeepsTheText() {
+        var options = TerminalOptions()
+        options.rows = 2
+        options.cols = 5
+        let screen = TerminalScreen(options: options)
+        screen.feed("old\r\nmore")
+        screen.resize(rows: 6, cols: 14)
+        screen.feed("\u{1B}[!p")
+        XCTAssertEqual(screen.rows, 6)
+        XCTAssertEqual(screen.cols, 14)
+        let text = (0..<screen.rows).map { screen.lineText($0) }
+        XCTAssertTrue(text.contains("old") && text.contains("more"), "\(text)")
+        XCTAssertEqual(screen.row(absolute: screen.absoluteLine(ofRow: 5))?.count, 14)
+        screen.feed("\u{1B}[6;14HX")
+        XCTAssertEqual(screen.cell(row: 5, col: 13).character, "X")
     }
 
     func testResetFromAlternateScreenAfterResize() {
@@ -20,7 +34,7 @@ final class TerminalResetTests: XCTestCase {
 
     func testHeightOnlyResizeAndReset() {
         checkReset("\u{1B}c", initial: (2, 10), resized: (8, 10))
-        checkReset("\u{1B}[!p", initial: (8, 10), resized: (2, 10))
+        checkReset("\u{1B}c", initial: (8, 10), resized: (2, 10))
     }
 
     func testRepeatedResizeResetAndScreenSwitches() {
@@ -41,13 +55,22 @@ final class TerminalResetTests: XCTestCase {
         }
     }
 
-    private func checkReset(_ sequence: String, initial: (Int, Int), resized: (Int, Int), alternate: Bool = false,
-                            file: StaticString = #filePath, line: UInt = #line) {
+    private func checkReset(
+        _ sequence: String,
+        initial: (Int, Int),
+        resized: (Int, Int),
+        alternate: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         var options = TerminalOptions()
-        options.rows = initial.0; options.cols = initial.1
+        options.rows = initial.0
+        options.cols = initial.1
         let screen = TerminalScreen(options: options)
         screen.feed("old\r\noutput\r\nmore")
-        if alternate { screen.feed("\u{1B}[?1049h") }
+        if alternate {
+            screen.feed("\u{1B}[?1049h")
+        }
         screen.resize(rows: resized.0, cols: resized.1)
         let history = screen.scrollback
         screen.feed(sequence)

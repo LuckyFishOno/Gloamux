@@ -1,9 +1,10 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// Toolbar help tags: shown after the pointer rests, kept through redraws, and put away when the pointer leaves.
-@MainActor final class HelpTagTests: XCTestCase {
+@MainActor
+final class HelpTagTests: XCTestCase {
     private func wait(_ seconds: TimeInterval) {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
@@ -16,9 +17,16 @@ import AppKit
     }
 
     func testATagAppearsAfterTheDelayFollowsItsTextAndHidesWhenThePointerLeaves() {
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 200, y: 200, width: 300, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
-        addTeardownBlock { HelpTagPanel.shared.hide(); window.close() }
+        addTeardownBlock { HelpTagPanel.shared.hide()
+            window.close()
+        }
         let copy = tag("Copy", in: window)
         HelpTagPanel.shared.hide()
         wait(0.6)
@@ -48,9 +56,16 @@ import AppKit
     }
 
     func testLeavingBeforeTheDelayShowsNothing() {
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 200, y: 200, width: 300, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
-        addTeardownBlock { HelpTagPanel.shared.hide(); window.close() }
+        addTeardownBlock { HelpTagPanel.shared.hide()
+            window.close()
+        }
         HelpTagPanel.shared.hide()
         wait(0.6)
         let lock = tag("Lock workspace", in: window)

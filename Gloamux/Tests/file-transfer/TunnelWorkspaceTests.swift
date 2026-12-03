@@ -1,19 +1,23 @@
+@testable import App
 import Foundation
 import NIOCore
 import NIOPosix
 import NIOSSH
 import XCTest
-@testable import App
 
-@MainActor final class TunnelWorkspaceTests: XCTestCase {
+@MainActor
+final class TunnelWorkspaceTests: XCTestCase {
     func testSavedForwardingRulesRoundTripAndRestartWithConnection() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let root = self.scratch()
             let original = try WorkspaceModel(storage: root)
             let rule = ForwardingRule(kind: .dynamic, listenPort: 0)
             let local = ForwardingRule(kind: .local, listenPort: 0, host: "127.0.0.1", port: port)
-            let id = try original.sessionTree.add(name: "Forwarding", parent: nil,
-                connection: SavedConnection(host: "127.0.0.1", port: port, username: "tester"))
+            let id = try original.sessionTree.add(
+                name: "Forwarding",
+                parent: nil,
+                connection: SavedConnection(host: "127.0.0.1", port: port, username: "tester")
+            )
             let draft = try XCTUnwrap(original.selected)
             draft.savedSessionID = id
             try original.changeForwardingRules(draft) { $0 = [rule, local] }
@@ -21,8 +25,11 @@ import XCTest
             let model = try WorkspaceModel(storage: root)
             let item = try XCTUnwrap(model.sessionTree.node(id))
             XCTAssertEqual(item.connection?.forwardingRules, [rule, local])
-            await model.vault.rememberForSession(id: "tester@[127.0.0.1]:\(port)", password: "secret",
-                                                 generation: await model.vault.sessionGeneration)
+            await model.vault.rememberForSession(
+                id: "tester@[127.0.0.1]:\(port)",
+                password: "secret",
+                generation: await model.vault.sessionGeneration
+            )
             let tab = try XCTUnwrap(model.openSaved(item))
             await self.approve(model, tab, endpoint: "[127.0.0.1]:\(port)")
             await tab.savedConnectionTask?.value
@@ -51,8 +58,11 @@ import XCTest
         let targetName = "target.gloamux.invalid"
         let serviceName = "service.gloamux.invalid"
         let targetAuth = ScopedPassword(user: "target", secret: "target-fixture")
-        try await OpenSSHFixture.withServer(interactive: true, auth: targetAuth,
-                                            route: .init(host: serviceName, port: servicePort)) { targetPort, directory in
+        try await OpenSSHFixture.withServer(
+            interactive: true,
+            auth: targetAuth,
+            route: .init(host: serviceName, port: servicePort)
+        ) { targetPort, directory in
             let marker = directory.appendingPathComponent("from-target.txt")
             try Data("target fixture".utf8).write(to: marker)
             let jumpAuth = ScopedPassword(user: "jump", secret: "jump-fixture")
@@ -60,10 +70,15 @@ import XCTest
                 let root = self.scratch()
                 let model = try WorkspaceModel(storage: root)
                 let jump = try model.sessionTree.add(name: "Jump", parent: nil, connection: .init(
-                    host: "127.0.0.1", port: jumpPort, username: "jump"
+                    host: "127.0.0.1",
+                    port: jumpPort,
+                    username: "jump"
                 ))
                 let target = try model.sessionTree.add(name: "Target", parent: nil, connection: .init(
-                    host: targetName, port: targetPort, username: "target", jumpSessionID: jump
+                    host: targetName,
+                    port: targetPort,
+                    username: "target",
+                    jumpSessionID: jump
                 ))
                 let reloaded = try WorkspaceModel(storage: root)
                 let item = try XCTUnwrap(reloaded.sessionTree.node(target))
@@ -79,8 +94,11 @@ import XCTest
                 XCTAssertTrue(tab.terminalReady, tab.error ?? "")
                 XCTAssertEqual(tab.password, "")
                 XCTAssertTrue(tab.jumpSecrets.isEmpty)
-                XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
-                    .contains("-fixture"), false)
+                XCTAssertEqual(
+                    try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
+                        .contains("-fixture"),
+                    false
+                )
                 await reloaded.refreshFiles(tab)
                 XCTAssertEqual(tab.entries.map(\.name), ["from-target.txt"])
 
@@ -104,19 +122,39 @@ import XCTest
         let targetAuth = ScopedPassword(user: "target", secret: "target-fixture")
         try await OpenSSHFixture.withServer(interactive: true, auth: targetAuth) { targetPort, _ in
             let middleAuth = ScopedPassword(user: "middle", secret: "middle-fixture")
-            try await OpenSSHFixture.withServer(auth: middleAuth, route: .init(host: "target.gloamux.invalid", port: targetPort)) { middlePort, _ in
+            try await OpenSSHFixture.withServer(auth: middleAuth, route: .init(
+                host: "target.gloamux.invalid",
+                port: targetPort
+            )) { middlePort, _ in
                 let firstAuth = ScopedPassword(user: "first", secret: "first-fixture")
-                try await OpenSSHFixture.withServer(auth: firstAuth, route: .init(host: "middle.gloamux.invalid", port: middlePort)) { firstPort, _ in
+                try await OpenSSHFixture.withServer(
+                    auth: firstAuth,
+                    route: .init(host: "middle.gloamux.invalid", port: middlePort)
+                ) { firstPort, _ in
                     let model = try WorkspaceModel(storage: self.scratch())
                     let first = try model.sessionTree.add(name: "First", parent: nil, connection: .init(
-                        host: "127.0.0.1", port: firstPort, username: "first"))
+                        host: "127.0.0.1",
+                        port: firstPort,
+                        username: "first"
+                    ))
                     let middle = try model.sessionTree.add(name: "Middle", parent: nil, connection: .init(
-                        host: "middle.gloamux.invalid", port: middlePort, username: "middle", jumpSessionID: first))
+                        host: "middle.gloamux.invalid",
+                        port: middlePort,
+                        username: "middle",
+                        jumpSessionID: first
+                    ))
                     let target = try model.sessionTree.add(name: "Target", parent: nil, connection: .init(
-                        host: "target.gloamux.invalid", port: targetPort, username: "target", jumpSessionID: middle))
+                        host: "target.gloamux.invalid",
+                        port: targetPort,
+                        username: "target",
+                        jumpSessionID: middle
+                    ))
                     // The first hop's password comes from this session's memory; the typed jump secret is the last hop's.
-                    await model.vault.rememberForSession(id: "first@[127.0.0.1]:\(firstPort)", password: "first-fixture",
-                                                         generation: await model.vault.sessionGeneration)
+                    await model.vault.rememberForSession(
+                        id: "first@[127.0.0.1]:\(firstPort)",
+                        password: "first-fixture",
+                        generation: await model.vault.sessionGeneration
+                    )
                     let tab = try XCTUnwrap(model.openSaved(XCTUnwrap(model.sessionTree.node(target))))
                     tab.password = "target-fixture"
                     tab.jumpSecrets[middle] = "middle-fixture"
@@ -137,16 +175,28 @@ import XCTest
         try await OpenSSHFixture.withServer(interactive: true, auth: targetAuth) { targetPort, targetFolder in
             try Data("on the destination".utf8).write(to: targetFolder.appendingPathComponent("on-target.txt"))
             let middleAuth = ScopedPassword(user: "middle", secret: "middle-fixture")
-            try await OpenSSHFixture.withServer(auth: middleAuth, route: .init(host: "target.gloamux.invalid", port: targetPort)) { middlePort, _ in
+            try await OpenSSHFixture.withServer(auth: middleAuth, route: .init(
+                host: "target.gloamux.invalid",
+                port: targetPort
+            )) { middlePort, _ in
                 let firstAuth = ScopedPassword(user: "first", secret: "first-fixture")
-                try await OpenSSHFixture.withServer(auth: firstAuth, route: .init(host: "middle.gloamux.invalid", port: middlePort)) { firstPort, _ in
+                try await OpenSSHFixture.withServer(
+                    auth: firstAuth,
+                    route: .init(host: "middle.gloamux.invalid", port: middlePort)
+                ) { firstPort, _ in
                     let root = self.scratch()
                     let model = try WorkspaceModel(storage: root)
                     // Neither hop names the other: the order comes only from the destination's list.
                     let first = try model.sessionTree.add(name: "First", parent: nil, connection: .init(
-                        host: "127.0.0.1", port: firstPort, username: "first"))
+                        host: "127.0.0.1",
+                        port: firstPort,
+                        username: "first"
+                    ))
                     let middle = try model.sessionTree.add(name: "Middle", parent: nil, connection: .init(
-                        host: "middle.gloamux.invalid", port: middlePort, username: "middle"))
+                        host: "middle.gloamux.invalid",
+                        port: middlePort,
+                        username: "middle"
+                    ))
                     var settings = SavedConnection(host: "target.gloamux.invalid", port: targetPort, username: "target")
                     settings.setJumpPath([first, middle])
                     let target = try model.sessionTree.add(name: "Target", parent: nil, connection: settings)
@@ -163,13 +213,22 @@ import XCTest
                     XCTAssertTrue(tab.connected, tab.error ?? "")
                     XCTAssertTrue(tab.terminalReady, tab.error ?? "")
                     XCTAssertTrue(tab.jumpSecrets.isEmpty)
-                    XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
-                        .contains("-fixture"), false)
+                    XCTAssertEqual(
+                        try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
+                            .contains("-fixture"),
+                        false
+                    )
 
                     // The header shows the route, and each server names where the connection reached it from.
                     XCTAssertEqual(tab.route.map(\.name), ["First", "Middle", "Target"])
-                    XCTAssertEqual(tab.route.map(\.endpoint), ["[127.0.0.1]:\(firstPort)", "[middle.gloamux.invalid]:\(middlePort)",
-                                                              "[target.gloamux.invalid]:\(targetPort)"])
+                    XCTAssertEqual(
+                        tab.route.map(\.endpoint),
+                        [
+                            "[127.0.0.1]:\(firstPort)",
+                            "[middle.gloamux.invalid]:\(middlePort)",
+                            "[target.gloamux.invalid]:\(targetPort)",
+                        ]
+                    )
                     XCTAssertTrue(tab.route.allSatisfy { $0.fingerprint?.hasPrefix("SHA256:") == true })
                     await reloaded.checkRoute(tab)
                     XCTAssertEqual(tab.route.compactMap { $0.seen?.from }, ["127.0.0.1", "127.0.0.1", "127.0.0.1"])
@@ -192,7 +251,10 @@ import XCTest
             let model = try WorkspaceModel(storage: root)
             await model.configureVault(password: "fixture-master", create: true)
             let tab = try XCTUnwrap(model.selected)
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let login = Task { await model.connect(tab) }
             await self.approve(model, tab, endpoint: "[127.0.0.1]:\(port)")
             await login.value
@@ -203,7 +265,9 @@ import XCTest
             let reopened = try WorkspaceModel(storage: root)
             await reopened.configureVault(password: "fixture-master", create: false)
             let again = try XCTUnwrap(reopened.selected)
-            again.host = "127.0.0.1"; again.port = String(port); again.username = "tester"
+            again.host = "127.0.0.1"
+            again.port = String(port)
+            again.username = "tester"
             await reopened.connect(again)
             XCTAssertTrue(again.connected, again.error ?? "")
             XCTAssertNil(again.hostKeyPrompt)
@@ -216,7 +280,10 @@ import XCTest
         try await OpenSSHFixture.withServer(interactive: true, onTransport: { transport.record($0) }) { port, _ in
             let model = try WorkspaceModel(storage: self.scratch())
             let tab = try XCTUnwrap(model.selected)
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let login = Task { await model.connect(tab) }
             await self.approve(model, tab, endpoint: "[127.0.0.1]:\(port)")
             await login.value
@@ -226,7 +293,9 @@ import XCTest
 
             try await transport.closeCurrent()
             for _ in 0..<300 {
-                if tab.transportLost { break }
+                if tab.transportLost {
+                    break
+                }
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
             XCTAssertTrue(tab.transportLost)
@@ -258,7 +327,9 @@ import XCTest
                 workspace.answerHostKey(tab, approve: prompt.endpoint == endpoint)
                 return
             }
-            if tab.status == "Connection failed" { break }
+            if tab.status == "Connection failed" {
+                break
+            }
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTFail("Missing approval for \(endpoint). \(tab.error ?? "")")
@@ -271,7 +342,10 @@ private struct ScopedPassword: NIOSSHServerUserAuthenticationDelegate {
     let secret: String
     let supportedAuthenticationMethods: NIOSSHAvailableUserAuthenticationMethods = .password
 
-    func requestReceived(request: NIOSSHUserAuthenticationRequest, responsePromise: EventLoopPromise<NIOSSHUserAuthenticationOutcome>) {
+    func requestReceived(
+        request: NIOSSHUserAuthenticationRequest,
+        responsePromise: EventLoopPromise<NIOSSHUserAuthenticationOutcome>
+    ) {
         if case .password(let password) = request.request, request.username == user, password.password == secret {
             responsePromise.succeed(.success)
         } else {
@@ -283,7 +357,10 @@ private struct ScopedPassword: NIOSSHServerUserAuthenticationDelegate {
 private final class FixtureTransport: @unchecked Sendable {
     private let lock = NSLock()
     private var current: Channel?
-    func record(_ channel: Channel) { lock.withLock { current = channel } }
+    func record(_ channel: Channel) {
+        lock.withLock { current = channel }
+    }
+
     func closeCurrent() async throws {
         let channel = try XCTUnwrap(lock.withLock { current })
         try await channel.close().get()
@@ -318,7 +395,9 @@ private func roundTripBytes(_ bytes: [UInt8], port: Int) async throws -> [UInt8]
         .channelInitializer { $0.pipeline.addHandler(reader) }
         .connect(host: "127.0.0.1", port: port).get()
     let deadline = loop.scheduleTask(in: .seconds(5)) { channel.close(promise: nil) }
-    defer { deadline.cancel(); channel.close(promise: nil) }
+    defer { deadline.cancel()
+        channel.close(promise: nil)
+    }
     try await channel.writeAndFlush(ByteBuffer(bytes: bytes)).get()
     try await channel.close(mode: .output).get()
     return try await result.futureResult.get()
@@ -334,6 +413,7 @@ private final class ReadBack: ChannelInboundHandler, @unchecked Sendable {
         self.expectedCount = expectedCount
         self.result = result
     }
+
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         received.append(contentsOf: unwrapInboundIn(data).readableBytesView)
         if received.count >= expectedCount, !completed {
@@ -341,8 +421,12 @@ private final class ReadBack: ChannelInboundHandler, @unchecked Sendable {
             result.succeed(received)
         }
     }
+
     func channelInactive(context: ChannelHandlerContext) {
-        if !completed { completed = true; result.fail(ChannelError.eof) }
+        if !completed {
+            completed = true
+            result.fail(ChannelError.eof)
+        }
         context.fireChannelInactive()
     }
 }

@@ -2,19 +2,28 @@ import Foundation
 
 public struct FeatureRequest: Sendable, Equatable {
     public let payload: String
-    public init(payload: String) { self.payload = payload }
+    public init(payload: String) {
+        self.payload = payload
+    }
 }
 
 public struct FeatureResponse: Sendable, Equatable {
     public let payload: String
-    public init(payload: String) { self.payload = payload }
+    public init(payload: String) {
+        self.payload = payload
+    }
 }
 
 public struct FeatureOutputs: Sendable {
     private let values: [String: FeatureResponse]
-    public init(_ values: [String: FeatureResponse] = [:]) { self.values = values }
+    public init(_ values: [String: FeatureResponse] = [:]) {
+        self.values = values
+    }
+
     /// Output of a direct dependency, read as dependencies[feature: "id"]; nil when it did not run.
-    public subscript(feature feature: String) -> FeatureResponse? { values[feature] }
+    public subscript(feature feature: String) -> FeatureResponse? {
+        values[feature]
+    }
 }
 
 public enum FeatureError: Error, Equatable {
@@ -36,10 +45,20 @@ public struct RegisteredFeature: Sendable {
     public let expectedContractSha256: String
     public let declaredContractSha256: String
     public let run: @Sendable (FeatureRequest, FeatureOutputs) throws -> FeatureResponse
-    public init(id: String, phase: Int, dependsOn: [String], expectedContractSha256: String, declaredContractSha256: String,
-                run: @escaping @Sendable (FeatureRequest, FeatureOutputs) throws -> FeatureResponse) {
-        self.id = id; self.phase = phase; self.dependsOn = dependsOn
-        self.expectedContractSha256 = expectedContractSha256; self.declaredContractSha256 = declaredContractSha256; self.run = run
+    public init(
+        id: String,
+        phase: Int,
+        dependsOn: [String],
+        expectedContractSha256: String,
+        declaredContractSha256: String,
+        run: @escaping @Sendable (FeatureRequest, FeatureOutputs) throws -> FeatureResponse
+    ) {
+        self.id = id
+        self.phase = phase
+        self.dependsOn = dependsOn
+        self.expectedContractSha256 = expectedContractSha256
+        self.declaredContractSha256 = declaredContractSha256
+        self.run = run
     }
 }
 
@@ -57,12 +76,22 @@ public enum FeatureRunner {
         var results: [FeatureResult] = []
         for feature in features {
             if feature.declaredContractSha256 != feature.expectedContractSha256 {
-                results.append(FeatureResult(id: feature.id, status: "contract-mismatch", detail: "module declares \(feature.declaredContractSha256), plan expects \(feature.expectedContractSha256)", output: nil))
+                results.append(FeatureResult(
+                    id: feature.id,
+                    status: "contract-mismatch",
+                    detail: "module declares \(feature.declaredContractSha256), plan expects \(feature.expectedContractSha256)",
+                    output: nil
+                ))
                 continue
             }
             let missing = feature.dependsOn.filter { outputs[$0] == nil }
             if !missing.isEmpty {
-                results.append(FeatureResult(id: feature.id, status: "blocked-by-dependency", detail: missing.joined(separator: ","), output: nil))
+                results.append(FeatureResult(
+                    id: feature.id,
+                    status: "blocked-by-dependency",
+                    detail: missing.joined(separator: ","),
+                    output: nil
+                ))
                 continue
             }
             var inputs: [String: FeatureResponse] = [:]
@@ -87,21 +116,29 @@ public enum FeatureRunner {
         var needed: Set<String> = []
         var pending = [target]
         while let next = pending.popLast() {
-            if needed.insert(next).inserted, let feature = byId[next] { pending.append(contentsOf: feature.dependsOn) }
+            if needed.insert(next).inserted, let feature = byId[next] {
+                pending.append(contentsOf: feature.dependsOn)
+            }
         }
         return features.filter { needed.contains($0.id) }
     }
 
     public static func json(_ value: Any) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]),
-              let text = String(data: data, encoding: .utf8) else { return "{}" }
+        guard
+            let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]),
+            let text = String(data: data, encoding: .utf8)
+        else { return "{}" }
         return text
     }
 
     public static func describe(_ result: FeatureResult) -> [String: Any] {
         var entry: [String: Any] = ["id": result.id, "status": result.status]
-        if let detail = result.detail { entry["detail"] = detail }
-        if let output = result.output { entry["outputCharacters"] = output.payload.count }
+        if let detail = result.detail {
+            entry["detail"] = detail
+        }
+        if let output = result.output {
+            entry["outputCharacters"] = output.payload.count
+        }
         return entry
     }
 }

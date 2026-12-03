@@ -1,5 +1,5 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// The browser panel: the addresses it accepts, its pages, downloads, zoom, and `gloamux web`.
 @MainActor
@@ -17,7 +17,9 @@ final class WebPageTests: XCTestCase {
     }
 
     func testTypedAddressesGetTheSchemeABrowserWouldUse() {
-        func address(_ text: String) -> String? { WebAddress.url(from: text)?.absoluteString }
+        func address(_ text: String) -> String? {
+            WebAddress.url(from: text)?.absoluteString
+        }
         // Devices on the local network usually answer over http first.
         XCTAssertEqual(address("192.0.2.10"), "http://192.0.2.10")
         XCTAssertEqual(address(" 192.0.2.10:8443/admin "), "http://192.0.2.10:8443/admin")
@@ -27,12 +29,24 @@ final class WebPageTests: XCTestCase {
         XCTAssertEqual(address("nas.example.com/login"), "https://nas.example.com/login")
         XCTAssertEqual(address("HTTPS://Example.com"), "HTTPS://Example.com")
         XCTAssertEqual(address("http://198.51.100.7:8080/"), "http://198.51.100.7:8080/")
-        for bad in ["", "   ", "ftp://files.example", "file:///etc/passwd", "http://admin:secret@192.0.2.10",
-                    "http://admin@192.0.2.10", "a b.example", "http://", "javascript:alert(1)", "http://192.0.2.10:70000",
-                    "https://" + String(repeating: "a", count: 2100) + ".example"] {
+        for bad in [
+            "",
+            "   ",
+            "ftp://files.example",
+            "file:///etc/passwd",
+            "http://admin:secret@192.0.2.10",
+            "http://admin@192.0.2.10",
+            "a b.example",
+            "http://",
+            "javascript:alert(1)",
+            "http://192.0.2.10:70000",
+            "https://" + String(repeating: "a", count: 2100) + ".example",
+        ] {
             XCTAssertNil(WebAddress.url(from: bad), bad)
         }
-        func destination(_ text: String) -> String? { WebAddress.destination(from: text)?.absoluteString }
+        func destination(_ text: String) -> String? {
+            WebAddress.destination(from: text)?.absoluteString
+        }
         // The address field searches Google for anything that is not an address, as Safari does.
         XCTAssertEqual(destination("192.0.2.10:8443/admin"), "http://192.0.2.10:8443/admin")
         XCTAssertEqual(destination("localhost"), "http://localhost")
@@ -43,8 +57,15 @@ final class WebPageTests: XCTestCase {
         XCTAssertEqual(destination("ssh keygen ed25519"), "https://www.google.com/search?q=ssh%20keygen%20ed25519")
         XCTAssertEqual(destination("c++ & rust?"), "https://www.google.com/search?q=c%2B%2B%20%26%20rust%3F")
         XCTAssertEqual(destination("防火牆 設定"), "https://www.google.com/search?q=%E9%98%B2%E7%81%AB%E7%89%86%20%E8%A8%AD%E5%AE%9A")
-        for refused in ["", "  ", "ftp://files.example", "file:///etc/passwd", "javascript:alert(1)", "http://admin:secret@192.0.2.10",
-                        "a\u{7}b"] {
+        for refused in [
+            "",
+            "  ",
+            "ftp://files.example",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "http://admin:secret@192.0.2.10",
+            "a\u{7}b",
+        ] {
             XCTAssertNil(WebAddress.destination(from: refused), refused)
         }
         XCTAssertEqual(WebAddress.display(URL(string: "https://nas.example.com/")!), "nas.example.com")
@@ -57,11 +78,23 @@ final class WebPageTests: XCTestCase {
         let folder = URL(fileURLWithPath: "/Downloads-test")
         var taken: Set<String> = ["/Downloads-test/backup.tar.gz", "/Downloads-test/backup.tar 2.gz", "/Downloads-test/Download"]
         let exists: (URL) -> Bool = { taken.contains($0.path) }
-        XCTAssertEqual(WebPageSession.downloadDestination("report.pdf", in: folder, exists: exists).path, "/Downloads-test/report.pdf")
-        XCTAssertEqual(WebPageSession.downloadDestination("backup.tar.gz", in: folder, exists: exists).lastPathComponent, "backup.tar 3.gz")
-        XCTAssertEqual(WebPageSession.downloadDestination("../../etc/passwd", in: folder, exists: exists).path, "/Downloads-test/passwd")
+        XCTAssertEqual(
+            WebPageSession.downloadDestination("report.pdf", in: folder, exists: exists).path,
+            "/Downloads-test/report.pdf"
+        )
+        XCTAssertEqual(
+            WebPageSession.downloadDestination("backup.tar.gz", in: folder, exists: exists).lastPathComponent,
+            "backup.tar 3.gz"
+        )
+        XCTAssertEqual(
+            WebPageSession.downloadDestination("../../etc/passwd", in: folder, exists: exists).path,
+            "/Downloads-test/passwd"
+        )
         XCTAssertEqual(WebPageSession.downloadDestination(".profile", in: folder, exists: exists).lastPathComponent, "profile")
-        XCTAssertEqual(WebPageSession.downloadDestination("a:b\u{7}.txt", in: folder, exists: exists).lastPathComponent, "a-b.txt")
+        XCTAssertEqual(
+            WebPageSession.downloadDestination("a:b\u{7}.txt", in: folder, exists: exists).lastPathComponent,
+            "a-b.txt"
+        )
         XCTAssertEqual(WebPageSession.downloadDestination("", in: folder, exists: exists).lastPathComponent, "Download 2")
         taken.removeAll()
         let long = WebPageSession.downloadDestination(String(repeating: "x", count: 400) + ".bin", in: folder, exists: exists)
@@ -102,7 +135,8 @@ final class WebPageTests: XCTestCase {
         browser.close(third.id)
         XCTAssertEqual(browser.selected?.id, second.id, "the page beside a closed one is shown")
         XCTAssertNil(third.webView)
-        browser.close(second.id); browser.close(first.id)
+        browser.close(second.id)
+        browser.close(first.id)
         XCTAssertTrue(browser.pages.isEmpty)
         XCTAssertNil(browser.selection)
         let kept = browser.newPage(URL(string: "http://192.0.2.71/"))
@@ -123,7 +157,10 @@ final class WebPageTests: XCTestCase {
         page.refuseCertificate()
         XCTAssertNil(page.error, "nothing to refuse")
         let certificates = WebCertificates()
-        for index in 0..<(WebCertificates.limit + 5) { certificates.trust(String(repeating: "a", count: 64), for: "192.0.2.\(index):443") }
+        for index in 0..<(WebCertificates.limit + 5) { certificates.trust(
+            String(repeating: "a", count: 64),
+            for: "192.0.2.\(index):443"
+        ) }
         XCTAssertEqual(certificates.fingerprints.count, WebCertificates.limit)
         certificates.forget()
         XCTAssertTrue(certificates.fingerprints.isEmpty)
@@ -138,12 +175,16 @@ final class WebPageTests: XCTestCase {
         let model = try workspace()
         XCTAssertNil(ContainerSession.Tool(rawValue: "web"))
         XCTAssertNil(NewConnectionType(rawValue: "web"))
-        do { try await run(["sessions", "add-other", "Firewall", "web", "https://192.0.2.1"], model); XCTFail("web is not a session kind") } catch {}
+        do { try await run(["sessions", "add-other", "Firewall", "web", "https://192.0.2.1"], model)
+            XCTFail("web is not a session kind")
+        } catch { }
     }
 
     func testTheWebCommandControlsThePanelAndItsPages() async throws {
         let model = try workspace()
-        do { try await run(["web", "show"], model, live: false); XCTFail("needs the running app") } catch {}
+        do { try await run(["web", "show"], model, live: false)
+            XCTFail("needs the running app")
+        } catch { }
         let shown = try await run(["web", "show", "192.0.2.60"], model) as? [String: Any]
         XCTAssertEqual(shown?["shown"] as? Bool, true)
         XCTAssertEqual(model.browserPanelRequest, true)
@@ -173,10 +214,24 @@ final class WebPageTests: XCTestCase {
         let cleared = try await run(["web", "clear-data"], model) as? [String: Any]
         XCTAssertEqual(cleared?["cleared"] as? Bool, true)
 
-        for bad in [["web", "zoom", first, "20"], ["web", "go", first, "ftp://x"], ["web", "status", UUID().uuidString],
-                    ["web", "status", "panel"], ["web", "back", first], ["web", "trust", first, String(repeating: "0", count: 64)],
-                    ["web", "open", "file:///etc/hosts"], ["web", "clear-data", "panel"]] {
-            do { try await run(bad, model); XCTFail("\(bad) was accepted") } catch {}
+        for bad in [
+            ["web", "zoom", first, "20"],
+            ["web", "go", first, "ftp://x"],
+            ["web", "status", UUID().uuidString],
+            ["web", "status", "panel"],
+            ["web", "back", first],
+            [
+                "web",
+                "trust",
+                first,
+                String(repeating: "0", count: 64),
+            ],
+            ["web", "open", "file:///etc/hosts"],
+            ["web", "clear-data", "panel"],
+        ] {
+            do { try await run(bad, model)
+                XCTFail("\(bad) was accepted")
+            } catch { }
         }
         let searched = try await run(["web", "go", first, "rack temperature"], model) as? [String: Any]
         XCTAssertEqual(searched?["url"] as? String, "https://www.google.com/search?q=rack%20temperature")

@@ -1,5 +1,5 @@
-import XCTest
 @testable import Ssh
+import XCTest
 
 /// Keys Gloamux generates read back in Gloamux and in OpenSSH, and sign in to a loopback server.
 final class KeyGenerationTests: XCTestCase {
@@ -16,7 +16,10 @@ final class KeyGenerationTests: XCTestCase {
             XCTAssertTrue(key.privateKey.hasPrefix("-----BEGIN OPENSSH PRIVATE KEY-----\n"))
             XCTAssertTrue(key.publicKeyLine.hasPrefix("ssh-ed25519 ") && key.publicKeyLine.hasSuffix(" me@test"))
             let parsed = try SSHPrivateKeyFile.parse(key.privateKey, passphrase: passphrase)
-            XCTAssertEqual(parsed.publicKeyLine.split(separator: " ").prefix(2), key.publicKeyLine.split(separator: " ").prefix(2))
+            XCTAssertEqual(
+                parsed.publicKeyLine.split(separator: " ").prefix(2),
+                key.publicKeyLine.split(separator: " ").prefix(2)
+            )
             if !passphrase.isEmpty {
                 XCTAssertThrowsError(try SSHPrivateKeyFile.parse(key.privateKey, passphrase: "wrong"))
             }
@@ -42,8 +45,11 @@ final class KeyGenerationTests: XCTestCase {
         let keygen = Process()
         keygen.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
         keygen.arguments = ["-y", "-P", "pass phrase", "-f", url.path]
-        let pipe = Pipe(); keygen.standardOutput = pipe; keygen.standardError = Pipe()
-        try keygen.run(); keygen.waitUntilExit()
+        let pipe = Pipe()
+        keygen.standardOutput = pipe
+        keygen.standardError = Pipe()
+        try keygen.run()
+        keygen.waitUntilExit()
         let derived = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         XCTAssertEqual(keygen.terminationStatus, 0)
         XCTAssertEqual(derived.split(separator: " ").prefix(2), key.publicKeyLine.split(separator: " ").prefix(2))
@@ -51,9 +57,11 @@ final class KeyGenerationTests: XCTestCase {
         let server = try LocalSSHD()
         defer { server.stop() }
         try server.authorize(publicKey: key.publicKeyLine)
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                                   credential: SSHCredential.privateKeyFile(at: url, passphrase: "pass phrase"),
-                                                   connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: SSHCredential.privateKeyFile(at: url, passphrase: "pass phrase"),
+            connectTimeoutSeconds: 15
+        )
         let output = try await session.runCommand("echo generated")
         try await session.close()
         XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), "generated")

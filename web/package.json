@@ -1,0 +1,14 @@
+{
+  "name": "gloamux-website-tools",
+  "private": true,
+  "scripts": {
+    "lint": "eslint public/site.js public/motion.js scripts/head.js && prettier --check public/site.js public/motion.js scripts/head.js eslint.config.mjs",
+    "format": "eslint --fix public/site.js public/motion.js scripts/head.js && prettier --write public/site.js public/motion.js scripts/head.js eslint.config.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.1"
+  }
+}

@@ -1,15 +1,21 @@
 import AppKit
 import SwiftUI
 
-@MainActor final class SavedSessionWindow: NSWindowController, NSWindowDelegate {
+@MainActor
+final class SavedSessionWindow: NSWindowController, NSWindowDelegate {
     let tab: SessionTab
     private weak var model: WorkspaceModel?
     /// Set when the session moves back to the tab bar, so closing this window leaves it connected.
     var keepsSession = false
     init(model: WorkspaceModel, tab: SessionTab) {
-        self.model = model; self.tab = tab
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        self.model = model
+        self.tab = tab
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 760),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
         window.title = (tab.environment.map { "[\($0.shortTitle)] " } ?? "") + tab.title
         window.minSize = NSSize(width: 880, height: 580)
         window.isReleasedWhenClosed = false
@@ -27,7 +33,11 @@ import SwiftUI
         window.addTitlebarAccessoryViewController(accessory)
         window.center()
     }
-    required init?(coder: NSCoder) { fatalError("Saved session windows require a workspace.") }
+
+    required init?(coder: NSCoder) {
+        fatalError("Saved session windows require a workspace.")
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let model, !keepsSession else { return }
         // Cancel before yielding so an unstarted auto-connect cannot reopen this session.

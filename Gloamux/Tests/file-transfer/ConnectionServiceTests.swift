@@ -1,11 +1,12 @@
-import XCTest
-import Darwin
 @testable import App
+import Darwin
 @testable import FileTransfer
+import XCTest
 
 /// The connection service that windows and commands share: a command signs in with the same settings and checks as
 /// a tab, but owns no tab and keeps nothing; a tab's attempt ends quietly when the tab moves on.
-@MainActor final class ConnectionServiceTests: XCTestCase {
+@MainActor
+final class ConnectionServiceTests: XCTestCase {
     private func workspace() throws -> WorkspaceModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-connections-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
@@ -21,7 +22,11 @@ import Darwin
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
         let bound = withUnsafeMutablePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, length) == 0 && Darwin.getsockname(fd, $0, &length) == 0 }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, length) == 0 && Darwin.getsockname(
+                fd,
+                $0,
+                &length
+            ) == 0 }
         }
         guard bound else { throw XCTSkip("No free loopback port") }
         return Int(UInt16(bigEndian: address.sin_port))
@@ -32,15 +37,22 @@ import Darwin
     }
 
     private func commandError(_ work: () async throws -> Void) async -> String? {
-        do { try await work(); return nil }
-        catch WorkspaceError.invalid(let reason) { return reason }
+        do { try await work()
+            return nil
+        } catch WorkspaceError.invalid(let reason) { return reason }
         catch { return "\(error)" }
     }
 
     func testACommandConnectsWithTheSameSettingsAsATab() throws {
         let model = try workspace()
         let jump = UUID()
-        var socket = SavedConnection(host: "web.example", port: 2222, username: "ops", usesAgent: true, agentSocket: "/tmp/agent.sock")
+        var socket = SavedConnection(
+            host: "web.example",
+            port: 2222,
+            username: "ops",
+            usesAgent: true,
+            agentSocket: "/tmp/agent.sock"
+        )
         socket.forwardsAgent = true
         let variants: [SavedConnection] = [
             SavedConnection(host: "web.example", username: "ops"),
@@ -65,17 +77,30 @@ import Darwin
 
             // An unknown host key is refused with its fingerprint, as the command prints it.
             let refused = await self.commandError {
-                try await model.withFileConnection(item, protocol: nil, secret: "secret", allowPlainFTP: false,
-                                                   access: FileCommandAccess()) { _ in }
+                try await model.withFileConnection(
+                    item,
+                    protocol: nil,
+                    secret: "secret",
+                    allowPlainFTP: false,
+                    access: FileCommandAccess()
+                ) { _ in }
             }
-            let fingerprint = try XCTUnwrap(refused?.range(of: #"SHA256:[A-Za-z0-9+/]+"#, options: .regularExpression)
-                .map { String(refused![$0]) }, refused ?? "")
+            let fingerprint = try XCTUnwrap(
+                refused?.range(of: #"SHA256:[A-Za-z0-9+/]+"#, options: .regularExpression)
+                    .map { String(refused![$0]) },
+                refused ?? ""
+            )
             XCTAssertTrue(refused?.contains("Unrecognized SSH host key") == true, refused ?? "")
 
             let access = FileCommandAccess(hostKeys: [fingerprint])
             var used: (any RemoteFileSystem)?
-            let listed = try await model.withFileConnection(item, protocol: nil, secret: "secret", allowPlainFTP: false,
-                                                            access: access) { fs in
+            let listed = try await model.withFileConnection(
+                item,
+                protocol: nil,
+                secret: "secret",
+                allowPlainFTP: false,
+                access: access
+            ) { fs in
                 used = fs
                 XCTAssertEqual(model.tabs.map(\.id), tabs, "No tab is made for a command")
                 return try await fs.readDirectory(".").path
@@ -84,18 +109,27 @@ import Darwin
             XCTAssertEqual(used?.isOpen, false, "The file channel is closed afterward")
             XCTAssertEqual(model.tabs.map(\.id), tabs)
             XCTAssertFalse(model.tabs.contains { $0.connected && !$0.isLocal })
-            XCTAssertNil(model.knownHosts.trustedKey(for: KnownHosts.endpoint(host: "127.0.0.1", port: port)),
-                         "A key allowed for one command is not trusted afterward")
+            XCTAssertNil(
+                model.knownHosts.trustedKey(for: KnownHosts.endpoint(host: "127.0.0.1", port: port)),
+                "A key allowed for one command is not trusted afterward"
+            )
             let saved = try? await model.vault.password(id: "tester@" + KnownHosts.endpoint(host: "127.0.0.1", port: port))
             XCTAssertNil(saved, "The typed password is not kept")
 
             // A failing operation still closes the connection.
-            struct Failed: Error {}
+            struct Failed: Error { }
             do {
-                _ = try await model.withFileConnection(item, protocol: "sftp", secret: "secret", allowPlainFTP: false,
-                                                       access: access) { fs -> Int in used = fs; throw Failed() }
+                _ = try await model.withFileConnection(
+                    item,
+                    protocol: "sftp",
+                    secret: "secret",
+                    allowPlainFTP: false,
+                    access: access
+                ) { fs -> Int in used = fs
+                    throw Failed()
+                }
                 XCTFail("The operation's error was lost")
-            } catch is Failed {}
+            } catch is Failed { }
             XCTAssertEqual(used?.protocolName, "SFTP", "--protocol chooses the file channel")
             XCTAssertEqual(used?.isOpen, false)
         }
@@ -116,8 +150,13 @@ import Darwin
             let window = try XCTUnwrap(tab.error)
             XCTAssertFalse(tab.connected)
             let command = await commandError {
-                try await model.withFileConnection(item, protocol: nil, secret: "typed", allowPlainFTP: false,
-                                                   access: FileCommandAccess()) { _ in }
+                try await model.withFileConnection(
+                    item,
+                    protocol: nil,
+                    secret: "typed",
+                    allowPlainFTP: false,
+                    access: FileCommandAccess()
+                ) { _ in }
             }
             XCTAssertEqual(command, window)
             XCTAssertTrue(window.hasPrefix(named ? "Jump host: first.example – " : "Jump host: "), window)
@@ -128,22 +167,38 @@ import Darwin
     func testACommandAsksTheOwnerForASessionThatAsksEveryTime() async throws {
         let model = try workspace()
         let port = try closedPort()
-        let item = try add(model, "Asks", SavedConnection(host: "127.0.0.1", port: port, username: "ops",
-                                                           confirmsEachConnection: true))
+        let item = try add(model, "Asks", SavedConnection(
+            host: "127.0.0.1",
+            port: port,
+            username: "ops",
+            confirmsEachConnection: true
+        ))
         var asked: [String] = []
-        model.confirmOwner = { reason in asked.append(reason); throw CancellationError() }
+        model.confirmOwner = { reason in asked.append(reason)
+            throw CancellationError()
+        }
         // Nothing is saved for a new session, so the first connection goes on without asking and finds no password.
         let first = await commandError {
-            try await model.withFileConnection(item, protocol: nil, secret: nil, allowPlainFTP: false,
-                                               access: FileCommandAccess()) { _ in }
+            try await model.withFileConnection(
+                item,
+                protocol: nil,
+                secret: nil,
+                allowPlainFTP: false,
+                access: FileCommandAccess()
+            ) { _ in }
         }
         XCTAssertEqual(asked, [])
         XCTAssertEqual(first, "No password is saved for this account. Enter a connection password.")
 
         try await model.vault.save(id: "ops@" + KnownHosts.endpoint(host: "127.0.0.1", port: port), password: "remembered")
         let refused = await commandError {
-            try await model.withFileConnection(item, protocol: nil, secret: nil, allowPlainFTP: false,
-                                               access: FileCommandAccess()) { _ in }
+            try await model.withFileConnection(
+                item,
+                protocol: nil,
+                secret: nil,
+                allowPlainFTP: false,
+                access: FileCommandAccess()
+            ) { _ in }
         }
         XCTAssertEqual(refused, "This session asks for Touch ID or the Mac password before it connects.")
         XCTAssertEqual(asked.count, 1)
@@ -152,8 +207,13 @@ import Darwin
         // With the owner's approval the command goes on to connect (and here finds no password).
         model.confirmOwner = { reason in asked.append(reason) }
         let next = await commandError {
-            try await model.withFileConnection(item, protocol: nil, secret: nil, allowPlainFTP: false,
-                                               access: FileCommandAccess()) { _ in }
+            try await model.withFileConnection(
+                item,
+                protocol: nil,
+                secret: nil,
+                allowPlainFTP: false,
+                access: FileCommandAccess()
+            ) { _ in }
         }
         XCTAssertEqual(asked.count, 2)
         XCTAssertNotEqual(next, refused)

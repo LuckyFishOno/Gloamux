@@ -1,10 +1,11 @@
-import XCTest
-import SwiftUI
-import AppKit
 @testable import App
+import AppKit
+import SwiftUI
+import XCTest
 
 /// The app's own text size: separate from a session's font, changed with ⌘+ and ⌘− outside a session.
-@MainActor final class AppTextSizeTests: XCTestCase {
+@MainActor
+final class AppTextSizeTests: XCTestCase {
     private let defaults = UserDefaults.standard
 
     override func setUp() {
@@ -12,7 +13,11 @@ import AppKit
         for key in [AppTextSize.key, TerminalPreferences.fontSizeKey] {
             let saved = defaults.object(forKey: key)
             addTeardownBlock { [defaults] in
-                if let saved { defaults.set(saved, forKey: key) } else { defaults.removeObject(forKey: key) }
+                if let saved {
+                    defaults.set(saved, forKey: key)
+                } else {
+                    defaults.removeObject(forKey: key)
+                }
             }
             defaults.removeObject(forKey: key)
         }
@@ -45,7 +50,12 @@ import AppKit
     }
 
     func testCommandPlusChangesTheFocusedSessionsFontAndTheAppsTextElsewhere() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         addTeardownBlock { window.close() }
         let terminal = TerminalTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
@@ -54,13 +64,32 @@ import AppKit
         window.contentView?.addSubview(field)
 
         func click(_ point: NSPoint) {
-            let event = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
-                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            let event = NSEvent.mouseEvent(
+                with: .leftMouseDown,
+                location: point,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            )!
             AppTextSize.Activity.note(event)
         }
         func type(_ modifiers: NSEvent.ModifierFlags = []) {
-            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
-                                         context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)!
+            let event = NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: modifiers,
+                timestamp: 0,
+                windowNumber: window.windowNumber,
+                context: nil,
+                characters: "a",
+                charactersIgnoringModifiers: "a",
+                isARepeat: false,
+                keyCode: 0
+            )!
             AppTextSize.Activity.note(event)
         }
 
@@ -98,7 +127,9 @@ import AppKit
 
     func testAWindowsTextFollowsTheSetting() {
         func width() -> CGFloat {
-            let view = NSHostingView(rootView: VStack { Text("Gloamux sessions"); Text("caption").appFont(.caption) }.fixedSize().appTextSize())
+            let view = NSHostingView(rootView: VStack { Text("Gloamux sessions")
+                Text("caption").appFont(.caption)
+            }.fixedSize().appTextSize())
             return view.fittingSize.width
         }
         let standard = width()

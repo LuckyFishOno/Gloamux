@@ -12,7 +12,11 @@ pub struct Image {
 
 impl Image {
     pub fn new(width: usize, height: usize) -> Self {
-        Image { width, height, pixels: vec![0; width * height * 4] }
+        Image {
+            width,
+            height,
+            pixels: vec![0; width * height * 4],
+        }
     }
 
     pub fn fits(&self, x: usize, y: usize, w: usize, h: usize) -> bool {
@@ -20,8 +24,19 @@ impl Image {
     }
 
     /// CopyRect: the server says which part of the current image to copy. The areas may overlap.
-    pub fn copy(&mut self, from_x: usize, from_y: usize, x: usize, y: usize, w: usize, h: usize) -> Result<()> {
-        ensure!(self.fits(from_x, from_y, w, h) && self.fits(x, y, w, h), "Invalid VNC rectangle.");
+    pub fn copy(
+        &mut self,
+        from_x: usize,
+        from_y: usize,
+        x: usize,
+        y: usize,
+        w: usize,
+        h: usize,
+    ) -> Result<()> {
+        ensure!(
+            self.fits(from_x, from_y, w, h) && self.fits(x, y, w, h),
+            "Invalid VNC rectangle."
+        );
         let mut rows = Vec::with_capacity(w * h * 4);
         for row in from_y..from_y + h {
             let start = (row * self.width + from_x) * 4;
@@ -29,7 +44,8 @@ impl Image {
         }
         for (index, row) in (y..y + h).enumerate() {
             let start = (row * self.width + x) * 4;
-            self.pixels[start..start + w * 4].copy_from_slice(&rows[index * w * 4..(index + 1) * w * 4]);
+            self.pixels[start..start + w * 4]
+                .copy_from_slice(&rows[index * w * 4..(index + 1) * w * 4]);
         }
         Ok(())
     }
@@ -48,7 +64,9 @@ pub struct Zrle {
 
 impl Default for Zrle {
     fn default() -> Self {
-        Zrle { stream: Decompress::new(true) }
+        Zrle {
+            stream: Decompress::new(true),
+        }
     }
 }
 
@@ -77,11 +95,22 @@ impl Zrle {
             }
             ensure!(status != Status::StreamEnd, "Invalid VNC compressed image.");
             // Without progress and with room left, zlib needs input the rectangle does not have.
-            ensure!(used > 0 || out.len() > before_out || out.len() == out.capacity(), "Invalid VNC compressed image.");
+            ensure!(
+                used > 0 || out.len() > before_out || out.len() == out.capacity(),
+                "Invalid VNC compressed image."
+            );
         }
     }
 
-    pub fn decode(&mut self, data: &[u8], image: &mut Image, x: usize, y: usize, w: usize, h: usize) -> Result<()> {
+    pub fn decode(
+        &mut self,
+        data: &[u8],
+        image: &mut Image,
+        x: usize,
+        y: usize,
+        w: usize,
+        h: usize,
+    ) -> Result<()> {
         ensure!(image.fits(x, y, w, h), "Invalid VNC rectangle.");
         let bytes = self.inflate(data, w, h)?;
         decode_tiles(&bytes, image, x, y, w, h)
@@ -95,7 +124,10 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn byte(&mut self) -> Result<u8> {
-        let value = *self.bytes.get(self.at).ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
+        let value = *self
+            .bytes
+            .get(self.at)
+            .ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
         self.at += 1;
         Ok(value)
     }
@@ -116,7 +148,14 @@ impl Reader<'_> {
     }
 }
 
-pub fn decode_tiles(bytes: &[u8], image: &mut Image, x: usize, y: usize, w: usize, h: usize) -> Result<()> {
+pub fn decode_tiles(
+    bytes: &[u8],
+    image: &mut Image,
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+) -> Result<()> {
     let mut reader = Reader { bytes, at: 0 };
     for tile_y in (y..y + h).step_by(64) {
         let th = 64.min(y + h - tile_y);
@@ -140,8 +179,14 @@ pub fn decode_tiles(bytes: &[u8], image: &mut Image, x: usize, y: usize, w: usiz
                     }
                 }
                 2..=16 => {
-                    let palette = (0..kind).map(|_| reader.colour()).collect::<Result<Vec<_>>>()?;
-                    let bits = match kind { 2 => 1, 3..=4 => 2, _ => 4 };
+                    let palette = (0..kind)
+                        .map(|_| reader.colour())
+                        .collect::<Result<Vec<_>>>()?;
+                    let bits = match kind {
+                        2 => 1,
+                        3..=4 => 2,
+                        _ => 4,
+                    };
                     for row in 0..th {
                         let (mut byte, mut left) = (0u8, 0);
                         for column in 0..tw {
@@ -151,7 +196,9 @@ pub fn decode_tiles(bytes: &[u8], image: &mut Image, x: usize, y: usize, w: usiz
                             }
                             left -= bits;
                             let index = usize::from((byte >> left) & ((1 << bits) - 1));
-                            let colour = *palette.get(index).ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
+                            let colour = *palette
+                                .get(index)
+                                .ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
                             image.put(tile_x + column, tile_y + row, colour);
                         }
                     }
@@ -170,12 +217,16 @@ pub fn decode_tiles(bytes: &[u8], image: &mut Image, x: usize, y: usize, w: usiz
                     }
                 }
                 130..=255 => {
-                    let palette = (0..kind - 128).map(|_| reader.colour()).collect::<Result<Vec<_>>>()?;
+                    let palette = (0..kind - 128)
+                        .map(|_| reader.colour())
+                        .collect::<Result<Vec<_>>>()?;
                     let mut index = 0;
                     while index < tw * th {
                         let entry = reader.byte()?;
                         let run = if entry & 0x80 != 0 { reader.run()? } else { 1 };
-                        let colour = *palette.get(usize::from(entry & 0x7F)).ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
+                        let colour = *palette
+                            .get(usize::from(entry & 0x7F))
+                            .ok_or_else(|| anyhow::anyhow!("Invalid VNC compressed image."))?;
                         ensure!(index + run <= tw * th, "Invalid VNC compressed image.");
                         for offset in index..index + run {
                             let (px, py) = at(offset);
@@ -199,7 +250,9 @@ mod tests {
 
     fn deflate(stream: &mut Compress, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(data.len() + 64);
-        stream.compress_vec(data, &mut out, FlushCompress::Sync).unwrap();
+        stream
+            .compress_vec(data, &mut out, FlushCompress::Sync)
+            .unwrap();
         out
     }
 
@@ -214,7 +267,14 @@ mod tests {
         decode_tiles(&tiles, &mut decoded, 0, 0, 70, 3).unwrap();
         assert_eq!(&decoded.pixels[0..4], &[10, 20, 30, 255]);
         let pixel = |image: &Image, x: usize, y: usize| image.pixels[(y * 70 + x) * 4];
-        assert_eq!((pixel(&decoded, 64, 0), pixel(&decoded, 65, 0), pixel(&decoded, 66, 0)), (2, 1, 2));
+        assert_eq!(
+            (
+                pixel(&decoded, 64, 0),
+                pixel(&decoded, 65, 0),
+                pixel(&decoded, 66, 0)
+            ),
+            (2, 1, 2)
+        );
         assert_eq!((pixel(&decoded, 64, 1), pixel(&decoded, 65, 1)), (1, 2));
         assert_eq!(pixel(&decoded, 69, 2), 2);
 
@@ -225,7 +285,10 @@ mod tests {
         assert_eq!(small.pixels[12 + 2], 9);
         // Palette RLE: index 1 for one pixel, then index 0 repeated seven times.
         decode_tiles(&[130, 5, 5, 5, 7, 7, 7, 1, 0x80, 6], &mut small, 0, 0, 4, 2).unwrap();
-        assert_eq!((small.pixels[0], small.pixels[4], small.pixels[28]), (7, 5, 5));
+        assert_eq!(
+            (small.pixels[0], small.pixels[4], small.pixels[28]),
+            (7, 5, 5)
+        );
         // Raw.
         decode_tiles(&[0, 1, 2, 3, 4, 5, 6], &mut image, 0, 0, 2, 1).unwrap();
         assert_eq!(&image.pixels[4..8], &[4, 5, 6, 255]);
@@ -235,11 +298,26 @@ mod tests {
     #[test]
     fn refuses_bad_data() {
         let mut image = Image::new(4, 4);
-        assert!(decode_tiles(&[1, 0, 0], &mut image, 0, 0, 4, 4).is_err(), "truncated colour");
-        assert!(decode_tiles(&[1, 0, 0, 0, 9], &mut image, 0, 0, 4, 4).is_err(), "trailing bytes");
-        assert!(decode_tiles(&[50], &mut image, 0, 0, 4, 4).is_err(), "unused subencoding");
-        assert!(decode_tiles(&[128, 1, 1, 1, 255, 255], &mut image, 0, 0, 4, 4).is_err(), "run past the tile");
-        assert!(decode_tiles(&[130, 1, 1, 1, 2, 2, 2, 5], &mut image, 0, 0, 4, 4).is_err(), "index past the palette");
+        assert!(
+            decode_tiles(&[1, 0, 0], &mut image, 0, 0, 4, 4).is_err(),
+            "truncated colour"
+        );
+        assert!(
+            decode_tiles(&[1, 0, 0, 0, 9], &mut image, 0, 0, 4, 4).is_err(),
+            "trailing bytes"
+        );
+        assert!(
+            decode_tiles(&[50], &mut image, 0, 0, 4, 4).is_err(),
+            "unused subencoding"
+        );
+        assert!(
+            decode_tiles(&[128, 1, 1, 1, 255, 255], &mut image, 0, 0, 4, 4).is_err(),
+            "run past the tile"
+        );
+        assert!(
+            decode_tiles(&[130, 1, 1, 1, 2, 2, 2, 5], &mut image, 0, 0, 4, 4).is_err(),
+            "index past the palette"
+        );
         assert!(image.copy(2, 2, 0, 0, 3, 3).is_err(), "copy from outside");
     }
 
@@ -248,8 +326,24 @@ mod tests {
         let mut compressor = Compress::new(Compression::default(), true);
         let mut zrle = Zrle::default();
         let mut image = Image::new(8, 8);
-        zrle.decode(&deflate(&mut compressor, &[1, 1, 2, 3]), &mut image, 0, 0, 8, 8).unwrap();
-        zrle.decode(&deflate(&mut compressor, &[1, 4, 5, 6]), &mut image, 4, 4, 4, 4).unwrap();
+        zrle.decode(
+            &deflate(&mut compressor, &[1, 1, 2, 3]),
+            &mut image,
+            0,
+            0,
+            8,
+            8,
+        )
+        .unwrap();
+        zrle.decode(
+            &deflate(&mut compressor, &[1, 4, 5, 6]),
+            &mut image,
+            4,
+            4,
+            4,
+            4,
+        )
+        .unwrap();
         assert_eq!(&image.pixels[0..4], &[1, 2, 3, 255]);
         assert_eq!(&image.pixels[(7 * 8 + 7) * 4..], &[4, 5, 6, 255]);
         assert!(zrle.decode(&[1, 2, 3], &mut image, 0, 0, 8, 8).is_err());
@@ -258,7 +352,9 @@ mod tests {
     #[test]
     fn copy_handles_overlap() {
         let mut image = Image::new(4, 1);
-        for x in 0..4 { image.put(x, 0, [x as u8, 0, 0]); }
+        for x in 0..4 {
+            image.put(x, 0, [x as u8, 0, 0]);
+        }
         image.copy(0, 0, 1, 0, 3, 1).unwrap();
         let reds: Vec<u8> = (0..4).map(|x| image.pixels[x * 4]).collect();
         assert_eq!(reds, vec![0, 0, 1, 2]);

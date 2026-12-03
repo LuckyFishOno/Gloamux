@@ -1,8 +1,9 @@
-import XCTest
-import GloamuxNetwork
 @testable import App
+import GloamuxNetwork
+import XCTest
 
-@MainActor final class OpenSSHConfigImportTests: XCTestCase {
+@MainActor
+final class OpenSSHConfigImportTests: XCTestCase {
     private func home() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ssh-config-\(UUID())")
         try FileManager.default.createDirectory(at: dir.appendingPathComponent(".ssh/conf.d"), withIntermediateDirectories: true)
@@ -44,14 +45,27 @@ import GloamuxNetwork
             User fallback
             Port 2022
         """.write(to: ssh.appendingPathComponent("config"), atomically: true, encoding: .utf8)
-        try "Host included\n  HostName 10.0.0.9\n".write(to: ssh.appendingPathComponent("conf.d/extra.conf"),
-                                                        atomically: true, encoding: .utf8)
+        try "Host included\n  HostName 10.0.0.9\n".write(
+            to: ssh.appendingPathComponent("conf.d/extra.conf"),
+            atomically: true,
+            encoding: .utf8
+        )
 
-        let draft = try OpenSSHConfigImport.scan(ssh.appendingPathComponent("config"),
-                                                 options: .init(home: home, localUser: "me", agentAvailable: false))
+        let draft = try OpenSSHConfigImport.scan(
+            ssh.appendingPathComponent("config"),
+            options: .init(home: home, localUser: "me", agentAvailable: false)
+        )
         let byName = Dictionary(uniqueKeysWithValues: draft.entries.map { ($0.name, $0) })
-        XCTAssertEqual(draft.entries.map(\.name), ["included", "web", "db", "bastion", "edge", "loop-a", "loop-b",
-                                                   "gate.example.com:2222"])
+        XCTAssertEqual(draft.entries.map(\.name), [
+            "included",
+            "web",
+            "db",
+            "bastion",
+            "edge",
+            "loop-a",
+            "loop-b",
+            "gate.example.com:2222",
+        ])
 
         let included = try XCTUnwrap(byName["included"]?.connection)
         XCTAssertEqual([included.host, included.username], ["10.0.0.9", "fallback"])
@@ -113,8 +127,11 @@ import GloamuxNetwork
         Match host ignored
             Include conf.d/ignored.conf
         """.write(to: config, atomically: true, encoding: .utf8)
-        try "Host must-not-import\n".write(to: home.appendingPathComponent(".ssh/conf.d/ignored.conf"),
-                                             atomically: true, encoding: .utf8)
+        try "Host must-not-import\n".write(
+            to: home.appendingPathComponent(".ssh/conf.d/ignored.conf"),
+            atomically: true,
+            encoding: .utf8
+        )
         let draft = try OpenSSHConfigImport.scan(config, options: .init(home: home, localUser: "me", agentAvailable: false))
         XCTAssertFalse(draft.entries.contains { $0.name == "must-not-import" })
         let tree = try SessionTreeStore(url: home.appendingPathComponent("sessions.json"))
@@ -144,29 +161,49 @@ import GloamuxNetwork
         Host off
             IdentityAgent none
         """.write(to: ssh.appendingPathComponent("config"), atomically: true, encoding: .utf8)
-        let withAgent = try OpenSSHConfigImport.scan(ssh.appendingPathComponent("config"),
-                                                     options: .init(home: home, localUser: "me", agentAvailable: true))
-        let byName = Dictionary(uniqueKeysWithValues: withAgent.entries.compactMap { entry in entry.connection.map { (entry.name, $0) } })
+        let withAgent = try OpenSSHConfigImport.scan(
+            ssh.appendingPathComponent("config"),
+            options: .init(home: home, localUser: "me", agentAvailable: true)
+        )
+        let byName = Dictionary(uniqueKeysWithValues: withAgent.entries.compactMap { entry in entry.connection.map { (
+            entry.name,
+            $0
+        ) } })
         XCTAssertEqual(byName["plain"]?.usesAgent, true)
         XCTAssertNil(byName["plain"]?.identityPath)
         XCTAssertNil(byName["pinned"]?.usesAgent)
-        XCTAssertEqual(byName["locked"]?.identityPath, ssh.appendingPathComponent("id_rsa").path, "IdentitiesOnly skips the agent")
+        XCTAssertEqual(
+            byName["locked"]?.identityPath,
+            ssh.appendingPathComponent("id_rsa").path,
+            "IdentitiesOnly skips the agent"
+        )
         XCTAssertEqual(byName["vault"]?.agentSocket, home.path + "/Library/Group Containers/agent.sock")
         XCTAssertNil(byName["off"]?.usesAgent)
 
-        let withoutAgent = try OpenSSHConfigImport.scan(ssh.appendingPathComponent("config"),
-                                                        options: .init(home: home, localUser: "me", agentAvailable: false))
-        XCTAssertEqual(withoutAgent.entries.first { $0.name == "plain" }?.connection?.identityPath,
-                       ssh.appendingPathComponent("id_rsa").path, "falls back to a default key file")
+        let withoutAgent = try OpenSSHConfigImport.scan(
+            ssh.appendingPathComponent("config"),
+            options: .init(home: home, localUser: "me", agentAvailable: false)
+        )
+        XCTAssertEqual(
+            withoutAgent.entries.first { $0.name == "plain" }?.connection?.identityPath,
+            ssh.appendingPathComponent("id_rsa").path,
+            "falls back to a default key file"
+        )
     }
 
     func testNetcatProxyCommandsBecomeProxies() throws {
-        XCTAssertEqual(OpenSSHConfigImport.netcatProxy(["nc", "-X", "connect", "-x", "proxy.test:8080", "%h", "%p"]),
-                       ProxyConfiguration(kind: .http, host: "proxy.test", port: 8080))
-        XCTAssertEqual(OpenSSHConfigImport.netcatProxy(["/usr/bin/nc", "-X", "4", "-x", "10.0.0.1", "%h", "%p"]),
-                       ProxyConfiguration(kind: .socks4, host: "10.0.0.1", port: 1080))
-        XCTAssertEqual(OpenSSHConfigImport.netcatProxy(["nc", "-x", "127.0.0.1:9050", "%h", "%p"]),
-                       ProxyConfiguration(kind: .socks5, host: "127.0.0.1", port: 9050))
+        XCTAssertEqual(
+            OpenSSHConfigImport.netcatProxy(["nc", "-X", "connect", "-x", "proxy.test:8080", "%h", "%p"]),
+            ProxyConfiguration(kind: .http, host: "proxy.test", port: 8080)
+        )
+        XCTAssertEqual(
+            OpenSSHConfigImport.netcatProxy(["/usr/bin/nc", "-X", "4", "-x", "10.0.0.1", "%h", "%p"]),
+            ProxyConfiguration(kind: .socks4, host: "10.0.0.1", port: 1080)
+        )
+        XCTAssertEqual(
+            OpenSSHConfigImport.netcatProxy(["nc", "-x", "127.0.0.1:9050", "%h", "%p"]),
+            ProxyConfiguration(kind: .socks5, host: "127.0.0.1", port: 9050)
+        )
         XCTAssertNil(OpenSSHConfigImport.netcatProxy(["ssh", "-W", "%h:%p", "bastion"]))
         XCTAssertNil(OpenSSHConfigImport.netcatProxy(["nc", "-X", "connect", "-x", "p:1", "-P", "user", "%h", "%p"]))
 
@@ -174,7 +211,10 @@ import GloamuxNetwork
         let config = home.appendingPathComponent(".ssh/config")
         try "Host corp\n  HostName corp.test\n  ProxyCommand nc -X connect -x proxy.test:8080 %h %p\n"
             .write(to: config, atomically: true, encoding: .utf8)
-        let entry = try XCTUnwrap(OpenSSHConfigImport.scan(config, options: .init(home: home, localUser: "me", agentAvailable: false)).entries.first)
+        let entry = try XCTUnwrap(OpenSSHConfigImport.scan(
+            config,
+            options: .init(home: home, localUser: "me", agentAvailable: false)
+        ).entries.first)
         XCTAssertEqual(entry.connection?.proxy, ProxyConfiguration(kind: .http, host: "proxy.test", port: 8080))
         XCTAssertEqual(entry.notes, [])
     }
@@ -191,7 +231,8 @@ import GloamuxNetwork
     }
 }
 
-@MainActor final class JumpChainTests: XCTestCase {
+@MainActor
+final class JumpChainTests: XCTestCase {
     func testChainsAreAllowedButLoopsAndOverlongChainsAreRejected() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("jump-chain-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -200,14 +241,21 @@ import GloamuxNetwork
         var previous: UUID?
         var ids: [UUID] = []
         for index in 0...SessionTreeStore.maximumJumpHops {
-            let id = try tree.add(name: "hop\(index)", parent: nil,
-                                  connection: .init(host: "h\(index).test", username: "u", jumpSessionID: previous))
-            ids.append(id); previous = id
+            let id = try tree.add(
+                name: "hop\(index)",
+                parent: nil,
+                connection: .init(host: "h\(index).test", username: "u", jumpSessionID: previous)
+            )
+            ids.append(id)
+            previous = id
         }
         let last = try XCTUnwrap(tree.node(ids.last)?.connection)
         XCTAssertEqual(tree.jumpChain(for: last, excluding: ids.last)?.count, SessionTreeStore.maximumJumpHops)
-        XCTAssertThrowsError(try tree.add(name: "too-far", parent: nil,
-                                          connection: .init(host: "x.test", username: "u", jumpSessionID: ids.last)))
+        XCTAssertThrowsError(try tree.add(
+            name: "too-far",
+            parent: nil,
+            connection: .init(host: "x.test", username: "u", jumpSessionID: ids.last)
+        ))
         XCTAssertFalse(tree.jumpCandidates(excluding: nil).contains { $0.id == ids.last })
         XCTAssertFalse(tree.jumpCandidates(excluding: ids[0]).contains { $0.id == ids[1] }, "would loop back")
 
@@ -265,7 +313,12 @@ final class RouteStopTests: XCTestCase {
         }
         let c = RouteStop(name: "C", endpoint: "[c]:22", fingerprint: nil, seen: .init(sshConnection: "10.0.0.20 1 10.0.0.30 22"))
         let d = RouteStop(name: "D", endpoint: "[d]:22", fingerprint: nil, seen: .init(sshConnection: "10.0.0.30 2 10.0.0.40 22"))
-        let direct = RouteStop(name: "D", endpoint: "[d]:22", fingerprint: nil, seen: .init(sshConnection: "10.0.0.20 2 10.0.0.40 22"))
+        let direct = RouteStop(
+            name: "D",
+            endpoint: "[d]:22",
+            fingerprint: nil,
+            seen: .init(sshConnection: "10.0.0.20 2 10.0.0.40 22")
+        )
         XCTAssertTrue(d.cameFrom(c))
         XCTAssertFalse(direct.cameFrom(c), "Reached from B, not from C")
     }

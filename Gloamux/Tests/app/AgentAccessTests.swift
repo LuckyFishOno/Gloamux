@@ -1,12 +1,16 @@
+@testable import App
 import AppKit
+import Ssh
 import Terminal
 import XCTest
-@testable import App
 
 /// AI agents through `gloamux mcp`: nothing without opt-in, only allowed sessions, commands only after review in
 /// Gloamux and only in the live terminal they were proposed for, a history of every request, and revocation.
-@MainActor final class AgentAccessTests: XCTestCase {
-    override func setUp() async throws { _ = NSApplication.shared }
+@MainActor
+final class AgentAccessTests: XCTestCase {
+    override func setUp() async throws {
+        _ = NSApplication.shared
+    }
 
     private func workspace() throws -> WorkspaceModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-agents-\(UUID())")
@@ -15,17 +19,31 @@ import XCTest
         return try WorkspaceModel(storage: root)
     }
 
-    private func call(_ tool: String, _ model: WorkspaceModel) async throws -> Any { try await call(tool, [:], model) }
+    private func call(_ tool: String, _ model: WorkspaceModel) async throws -> Any {
+        try await call(tool, [:], model)
+    }
 
-    private func call(_ tool: String, _ input: [String: Any], _ model: WorkspaceModel, client: String = "Test agent") async throws -> Any {
+    private func call(
+        _ tool: String,
+        _ input: [String: Any],
+        _ model: WorkspaceModel,
+        client: String = "Test agent"
+    ) async throws -> Any {
         let json = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
         let data = try await WorkspaceCommand.run(["agent", tool, json, client], model: model, live: true)
         return try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
     }
 
+    private func info(_ tool: String, _ input: [String: Any], _ model: WorkspaceModel) async throws -> [String: Any] {
+        let reply = try await call(tool, input, model)
+        return try XCTUnwrap(reply as? [String: Any])
+    }
+
     private func wait(for text: String, in tab: SessionTab) async throws {
         for _ in 0..<150 {
-            if tab.transcript.contains(text) { return }
+            if tab.transcript.contains(text) {
+                return
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTFail("Expected \(text) in terminal output:\n\(tab.transcript)")
@@ -34,8 +52,14 @@ import XCTest
     func testNothingIsSharedUntilTheUserOptsInAndAllowsASession() async throws {
         let model = try workspace()
         try model.sessionTree.add(name: "Build", parent: nil, connection: SavedConnection(host: "build.test", username: "alice"))
-        let hidden = try model.sessionTree.add(name: "Payroll", parent: nil, connection: SavedConnection(host: "pay.test", username: "bob"))
-        do { _ = try await call("list_sessions", model); XCTFail("access is off by default") } catch {}
+        let hidden = try model.sessionTree.add(
+            name: "Payroll",
+            parent: nil,
+            connection: SavedConnection(host: "pay.test", username: "bob")
+        )
+        do { _ = try await call("list_sessions", model)
+            XCTFail("access is off by default")
+        } catch { }
         XCTAssertTrue(model.agents.history.last?.outcome.hasPrefix("refused") == true, "refusals are recorded")
 
         model.agents.setEnabled(true)
@@ -47,8 +71,12 @@ import XCTest
         let listed = try XCTUnwrap(listing as? [[String: Any]])
         XCTAssertEqual(listed.map { $0["name"] as? String }, ["Build"])
         XCTAssertEqual(listed.first?["destination"] as? String, "alice@build.test:22")
-        do { _ = try await call("open_session", ["session": hidden.uuidString], model); XCTFail("a session not allowed stays closed") } catch {}
-        do { _ = try await call("propose_command", ["session": "Build", "command": "uptime"], model); XCTFail("needs a live terminal") } catch {}
+        do { _ = try await call("open_session", ["session": hidden.uuidString], model)
+            XCTFail("a session not allowed stays closed")
+        } catch { }
+        do { _ = try await call("propose_command", ["session": "Build", "command": "uptime"], model)
+            XCTFail("needs a live terminal")
+        } catch { }
 
         // Access is per workspace folder and survives reopening it.
         let reopened = try WorkspaceModel(storage: model.storage)
@@ -60,20 +88,30 @@ import XCTest
 
     func testProposedCommandRunsOnlyAfterReviewInItsOwnTerminal() async throws {
         let model = try workspace()
-        let id = try model.sessionTree.add(name: "Shell", parent: nil, connection: SavedConnection(host: "shell.test", username: "carol"))
+        let id = try model.sessionTree.add(
+            name: "Shell",
+            parent: nil,
+            connection: SavedConnection(host: "shell.test", username: "carol")
+        )
         model.agents.setEnabled(true)
         model.agents.allow(id, name: "Shell")
         let tab = model.addLocalTab()
         tab.savedSessionID = id
         XCTAssertTrue(tab.terminalReady)
 
-        let reply = try await call("propose_command", ["session": "Shell", "command": "echo AGENT_$((40+2))", "reason": "check"], model)
+        let reply = try await call(
+            "propose_command",
+            ["session": "Shell", "command": "echo AGENT_$((40+2))", "reason": "check"],
+            model
+        )
         let proposed = try XCTUnwrap(reply as? [String: Any])
         let proposal = try XCTUnwrap(proposed["proposal"] as? String)
         XCTAssertEqual(model.agents.waiting(in: tab.id)?.command, "echo AGENT_$((40+2))")
         try await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertFalse(tab.transcript.contains("AGENT_42"), "nothing runs before the user answers")
-        do { _ = try await call("get_proposal", ["proposal": proposal], model, client: "Other agent"); XCTFail("another client") } catch {}
+        do { _ = try await call("get_proposal", ["proposal": proposal], model, client: "Other agent")
+            XCTFail("another client")
+        } catch { }
 
         model.answerAgentProposal(tab, run: true)
         try await wait(for: "AGENT_42", in: tab)
@@ -102,12 +140,153 @@ import XCTest
         await model.closeAll()
     }
 
+    func testOnlyPlainReadOnlyCommandsCanRunWithoutReview() {
+        for command in [
+            "uptime",
+            "ls -la /var/log",
+            "df -h",
+            "ps aux",
+            "cat /etc/os-release",
+            "tail -n 50 'app log.txt'",
+            "grep -n 'error|warn' app.log",
+            "date +%F",
+            "hostname -f",
+            "systemctl status nginx --no-pager",
+            "w",
+        ] {
+            XCTAssertTrue(AgentCommandPolicy.readsOnly(command), command)
+        }
+        for command in [
+            "rm -rf /tmp/x",
+            "ls; rm x",
+            "ls | sh",
+            "cat a > b",
+            "cat $HOME/.env",
+            "ls `id`",
+            "ls $(id)",
+            "echo hi",
+            "ls *",
+            "curl example.com",
+            "date -s 2020-01-01",
+            "date 0101",
+            "hostname evil",
+            "systemctl restart nginx",
+            "systemctl -H other status",
+            "/bin/ls",
+            "ls\nid",
+            "cat 'unclosed",
+            "grep \"$USER\" f",
+            "",
+            "FOO=1 ls",
+            "sudo ls",
+        ] {
+            XCTAssertFalse(AgentCommandPolicy.readsOnly(command), command)
+        }
+        XCTAssertEqual(AgentCommandPolicy.words("grep 'a b' \"c d\" e"), ["grep", "a b", "c d", "e"])
+        XCTAssertEqual(AgentCommandPolicy.words("ls ''"), ["ls", ""])
+    }
+
+    func testRunCommandReturnsOutputAfterReviewOrAtOnceForReadOnlyCommands() async throws {
+        let model = try workspace()
+        let id = try model.sessionTree.add(
+            name: "Web",
+            parent: nil,
+            connection: SavedConnection(host: "web.test", username: "erin")
+        )
+        model.agents.setEnabled(true)
+        model.agents.allow(id, name: "Web")
+        let tab = model.addLocalTab()
+        tab.savedSessionID = id
+        var ran: [String] = []
+        let runner = WorkspaceModel.agentRunner, reviewWait = WorkspaceCommand.agentReviewWait
+        WorkspaceModel.agentRunner = AgentRunner(available: { _ in true }) { _, command, _ in
+            ran.append(command)
+            return SSHCommandOutput(status: 3, output: Data("out AKIAABCDEFGHIJKLMNOP\n".utf8), errors: Data("err\n".utf8))
+        }
+        WorkspaceCommand.agentReviewWait = 0.3
+        defer {
+            WorkspaceModel.agentRunner = runner
+            WorkspaceCommand.agentReviewWait = reviewWait
+        }
+
+        // Nothing runs before review; the agent hears it waits, and gets the output once the user runs it.
+        let waiting = try await info("run_command", ["session": "Web", "command": "uptime"], model)
+        XCTAssertEqual(waiting["status"] as? String, "waiting")
+        XCTAssertEqual(ran, [])
+        XCTAssertEqual(model.agents.waiting(in: tab.id)?.kind, .run)
+        model.answerAgentProposal(tab, run: true)
+        var done: [String: Any] = [:]
+        for _ in 0..<50 {
+            done = try await info("get_proposal", ["proposal": waiting["proposal"] as Any], model)
+            if done["status"] as? String == "finished" {
+                break
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(done["status"] as? String, "finished")
+        XCTAssertEqual(done["exit_status"] as? Int, 3)
+        XCTAssertEqual(done["output"] as? String, "out [REDACTED]\n", "secrets are removed from output")
+        XCTAssertEqual(done["errors"] as? String, "err\n")
+        XCTAssertEqual(done["reviewed"] as? Bool, true)
+        XCTAssertEqual(ran, ["uptime"])
+
+        // With read-only commands allowed, a plain one runs at once; anything else still waits.
+        model.agents.setReadOnlyRuns(id, name: "Web", true)
+        let quick = try await info("run_command", ["session": "Web", "command": "df -h"], model)
+        XCTAssertEqual(quick["status"] as? String, "finished")
+        XCTAssertEqual(quick["reviewed"] as? Bool, false)
+        XCTAssertEqual(ran.last, "df -h")
+        let piped = try await info("run_command", ["session": "Web", "command": "df -h | sh"], model)
+        XCTAssertEqual(piped["status"] as? String, "waiting")
+        model.answerAgentProposal(tab, run: false)
+        XCTAssertEqual(model.agents.proposals.last?.status, .declined)
+        XCTAssertEqual(ran.count, 2)
+
+        // A read-only terminal takes only those; production always asks.
+        tab.readOnly = true
+        do { _ = try await call("run_command", ["session": "Web", "command": "touch x"], model)
+            XCTFail("read-only terminal")
+        } catch { }
+        tab.readOnly = false
+        try model.sessionTree.setEnvironment(id, .production)
+        let production = try await info("run_command", ["session": "Web", "command": "uptime"], model)
+        XCTAssertEqual(production["status"] as? String, "waiting")
+        // A proposal for a connection that has since restarted cannot run.
+        tab.terminalID = UUID()
+        model.answerAgentProposal(tab, run: true)
+        XCTAssertEqual(model.agents.proposals.last?.status, .expired)
+        XCTAssertEqual(ran.count, 2)
+        do { _ = try await call("run_command", ["session": "Web", "command": "uptime", "timeout_seconds": 0], model)
+            XCTFail("bad timeout")
+        } catch { }
+
+        // The setting lasts, the command line can only turn it off, and removing the session clears it.
+        XCTAssertTrue(try WorkspaceModel(storage: model.storage).agents.runsReadOnly(id))
+        let data = try await WorkspaceCommand.run(["agents", "status"], model: model, live: true)
+        let status = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual((status["sessions"] as? [[String: Any]])?.first?["read-only-runs"] as? Bool, true)
+        _ = try await WorkspaceCommand.run(["agents", "review", "Web"], model: model, live: true)
+        XCTAssertFalse(model.agents.runsReadOnly(id))
+        model.agents.setReadOnlyRuns(id, name: "Web", true)
+        model.agents.revoke(id, name: "Web")
+        model.agents.allow(id, name: "Web")
+        XCTAssertFalse(model.agents.runsReadOnly(id))
+
+        // Only connections that can run a command beside the terminal take run_command.
+        WorkspaceModel.agentRunner = AgentRunner(available: { _ in false }) { _, _, _ in throw WorkspaceError.disconnected }
+        do { _ = try await call("run_command", ["session": "Web", "command": "uptime"], model)
+            XCTFail("needs SSH")
+        } catch { }
+        await model.closeAll()
+    }
+
     func testAgentsReadOnlyWhatTheUserShares() async throws {
         let model = try workspace()
         model.agents.setEnabled(true)
         let empty = try await call("read_shared_output", model) as? [String: Any]
         XCTAssertEqual((empty?["excerpts"] as? [Any])?.count, 0)
-        let tab = model.addTab(); tab.title = "web-1"
+        let tab = model.addTab()
+        tab.title = "web-1"
         model.terminalReceived(tab, bytes: Array("SECRET_SCREEN".utf8))
         model.shareWithAgents(tab, selection: "only this part")
         let reading = try await call("read_shared_output", model)
@@ -183,7 +362,11 @@ import XCTest
         let executable = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("gloamux")
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: executable.path), "gloamux is not built")
         let model = try workspace()
-        let id = try model.sessionTree.add(name: "Lab", parent: nil, connection: SavedConnection(host: "lab.test", username: "dana"))
+        let id = try model.sessionTree.add(
+            name: "Lab",
+            parent: nil,
+            connection: SavedConnection(host: "lab.test", username: "dana")
+        )
 
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = executable
@@ -201,16 +384,32 @@ import XCTest
             return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(XCTUnwrap(line).utf8)) as? [String: Any])
         }
 
-        let hello = try await send(["jsonrpc": "2.0", "id": 1, "method": "initialize",
-                                    "params": ["protocolVersion": "2025-06-18", "capabilities": [:], "clientInfo": ["name": "Fixture", "version": "1"]]])
+        let hello = try await send([
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": [
+                "protocolVersion": "2025-06-18",
+                "capabilities": [:],
+                "clientInfo": ["name": "Fixture", "version": "1"],
+            ],
+        ])
         XCTAssertEqual((hello["result"] as? [String: Any])?["protocolVersion"] as? String, "2025-06-18")
         _ = try await send(["jsonrpc": "2.0", "method": "notifications/initialized"])
         let tools = try await send(["jsonrpc": "2.0", "id": 2, "method": "tools/list"])
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["list_sessions", "open_session", "read_shared_output", "propose_command", "get_proposal"])
+        XCTAssertEqual(
+            names,
+            ["list_sessions", "open_session", "read_shared_output", "propose_command", "run_command", "get_proposal"]
+        )
 
         // Gloamux is not serving yet: a clear error, and the lock is left for the app.
-        let closed = try await send(["jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": ["name": "list_sessions", "arguments": [:]]])
+        let closed = try await send([
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": ["name": "list_sessions", "arguments": [:]],
+        ])
         XCTAssertEqual((closed["result"] as? [String: Any])?["isError"] as? Bool, true)
 
         let channel = try WorkspaceCommandChannel(workspace: model.storage)
@@ -219,13 +418,23 @@ import XCTest
         defer { channel.stop() }
         model.agents.setEnabled(true)
         model.agents.allow(id, name: "Lab")
-        let listed = try await send(["jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": ["name": "list_sessions", "arguments": [:]]])
+        let listed = try await send([
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": ["name": "list_sessions", "arguments": [:]],
+        ])
         let result = try XCTUnwrap(listed["result"] as? [String: Any])
         XCTAssertEqual(result["isError"] as? Bool, false)
         let text = try XCTUnwrap((result["content"] as? [[String: Any]])?.first?["text"] as? String)
         XCTAssertTrue(text.contains("dana@lab.test:22"), text)
         XCTAssertEqual(model.agents.history.last?.client, "Fixture")
-        let unknown = try await send(["jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": ["name": "rm_rf", "arguments": [:]]])
+        let unknown = try await send([
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": ["name": "rm_rf", "arguments": [:]],
+        ])
         XCTAssertNotNil(unknown["error"])
     }
 }

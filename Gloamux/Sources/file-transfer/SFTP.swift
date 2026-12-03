@@ -8,7 +8,12 @@ import NIOSSH
 import Ssh
 
 enum SFTPPacketType: UInt8 {
-    case initialize = 1, version = 2, open = 3, close = 4, read = 5, write = 6
+    case initialize = 1
+    case version = 2
+    case open = 3
+    case close = 4
+    case read = 5
+    case write = 6
     case fstat = 8, setstat = 9, opendir = 11, readdir = 12, remove = 13, mkdir = 14, rmdir = 15
     case realpath = 16, stat = 17, rename = 18
     case status = 101, handle = 102, data = 103, name = 104, attrs = 105
@@ -74,7 +79,10 @@ final class SFTPHandler: ChannelDuplexHandler {
     private static let maxFrameBytes = 1 << 20
     private var context: ChannelHandlerContext?
 
-    init(readyPromise: EventLoopPromise<Void>, timeoutSeconds: Int64 = 30) { self.readyPromise = readyPromise; self.timeoutSeconds = timeoutSeconds }
+    init(readyPromise: EventLoopPromise<Void>, timeoutSeconds: Int64 = 30) {
+        self.readyPromise = readyPromise
+        self.timeoutSeconds = timeoutSeconds
+    }
 
     func handlerAdded(context: ChannelHandlerContext) {
         self.context = context
@@ -83,24 +91,37 @@ final class SFTPHandler: ChannelDuplexHandler {
             context.close(promise: nil)
         }
     }
+
     func handlerRemoved(context: ChannelHandlerContext) {
-        failAll(SFTPWireError.closed); self.context = nil
+        failAll(SFTPWireError.closed)
+        self.context = nil
     }
+
     private func failAll(_ error: Error) {
         readinessTimeout?.cancel()
-        if !readySettled { readySettled = true; readyPromise.fail(error) }
+        if !readySettled {
+            readySettled = true
+            readyPromise.fail(error)
+        }
         let promises = pending.values
         pending.removeAll()
-        for timer in deadlines.values { timer.cancel() }; deadlines.removeAll()
+        for timer in deadlines.values { timer.cancel() }
+        deadlines.removeAll()
         for promise in promises { promise.fail(error) }
     }
+
     func errorCaught(context: ChannelHandlerContext, error: Error) {
-        failAll(error); context.close(promise: nil)
+        failAll(error)
+        context.close(promise: nil)
     }
+
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if event is ChannelFailureEvent {
-            failAll(SFTPWireError.protocolError("SFTP subsystem refused")); context.close(promise: nil)
-        } else { context.fireUserInboundEventTriggered(event) }
+            failAll(SFTPWireError.protocolError("SFTP subsystem refused"))
+            context.close(promise: nil)
+        } else {
+            context.fireUserInboundEventTriggered(event)
+        }
     }
 
     func channelActive(context: ChannelHandlerContext) {
@@ -126,7 +147,9 @@ final class SFTPHandler: ChannelDuplexHandler {
         inbound.writeBuffer(&bytes)
         while let length = inbound.getInteger(at: inbound.readerIndex, as: UInt32.self) {
             guard length > 0, length <= Self.maxFrameBytes else {
-                failAll(SFTPWireError.protocolError("invalid SFTP frame length")); context.close(promise: nil); return
+                failAll(SFTPWireError.protocolError("invalid SFTP frame length"))
+                context.close(promise: nil)
+                return
             }
             guard let frame = takeFrame() else { break }
             handle(frame: frame)
@@ -138,9 +161,11 @@ final class SFTPHandler: ChannelDuplexHandler {
     func request(type: SFTPPacketType, _ build: (inout ByteBuffer) -> Void) -> EventLoopFuture<SFTPReply> {
         guard let context else { return readyPromise.futureResult.eventLoop.makeFailedFuture(SFTPWireError.notReady) }
         if type == .extended, !supportsPOSIXRename {
-            return context.eventLoop.makeFailedFuture(TransferError.remoteError("This SFTP server does not support atomic replacement."))
+            return context.eventLoop
+                .makeFailedFuture(TransferError.remoteError("This SFTP server does not support atomic replacement."))
         }
-        guard pending.count < 128 else { return context.eventLoop.makeFailedFuture(SFTPWireError.protocolError("too many pending requests")) }
+        guard pending.count < 128
+        else { return context.eventLoop.makeFailedFuture(SFTPWireError.protocolError("too many pending requests")) }
         var id = nextId &+ 1
         while id == 0 || pending[id] != nil { id = id &+ 1 }
         nextId = id
@@ -187,9 +212,14 @@ final class SFTPHandler: ChannelDuplexHandler {
                 while frame.readableBytes > 0 {
                     let name = String(buffer: try Self.requiredString(&frame))
                     let version = String(buffer: try Self.requiredString(&frame))
-                    if name == "posix-rename@openssh.com", version == "1" { supportsPOSIXRename = true }
+                    if name == "posix-rename@openssh.com", version == "1" {
+                        supportsPOSIXRename = true
+                    }
                 }
-                readySettled = true; readinessTimeout?.cancel(); readyPromise.succeed(()); return
+                readySettled = true
+                readinessTimeout?.cancel()
+                readyPromise.succeed(())
+                return
             }
             guard readySettled, let id = frame.readInteger(as: UInt32.self), let promise = pending.removeValue(forKey: id) else {
                 throw SFTPWireError.protocolError("unsolicited SFTP response")
@@ -199,7 +229,8 @@ final class SFTPHandler: ChannelDuplexHandler {
                 let reply: SFTPReply
                 switch type {
                 case .status:
-                    guard let code = frame.readInteger(as: UInt32.self) else { throw SFTPWireError.protocolError("missing status code") }
+                    guard let code = frame.readInteger(as: UInt32.self)
+                    else { throw SFTPWireError.protocolError("missing status code") }
                     let message = String(buffer: try Self.requiredString(&frame))
                     _ = try Self.requiredString(&frame) // language tag
                     reply = .status(code: code, message: message)
@@ -209,13 +240,21 @@ final class SFTPHandler: ChannelDuplexHandler {
                     guard data.readableBytes > 0 else { throw SFTPWireError.protocolError("empty read without EOF") }
                     reply = .data(data)
                 case .name:
-                    guard let count = frame.readInteger(as: UInt32.self), count <= 8192 else { throw SFTPWireError.protocolError("invalid name count") }
+                    guard
+                        let count = frame.readInteger(as: UInt32.self),
+                        count <= 8192
+                    else { throw SFTPWireError.protocolError("invalid name count") }
                     var names: [SFTPName] = []
                     for _ in 0..<count {
                         let name = String(buffer: try Self.requiredString(&frame))
                         _ = try Self.requiredString(&frame) // longname
                         let attrs = try Self.readAttributes(&frame)
-                        names.append(SFTPName(filename: name, size: attrs.size, permissions: attrs.permissions, modified: attrs.modified))
+                        names.append(SFTPName(
+                            filename: name,
+                            size: attrs.size,
+                            permissions: attrs.permissions,
+                            modified: attrs.modified
+                        ))
                     }
                     reply = .name(names)
                 case .attrs: reply = .attrs(try Self.readAttributes(&frame))
@@ -223,9 +262,12 @@ final class SFTPHandler: ChannelDuplexHandler {
                 }
                 guard frame.readableBytes == 0 else { throw SFTPWireError.protocolError("trailing response bytes") }
                 promise.succeed(reply)
-            } catch { promise.fail(error); throw error }
+            } catch { promise.fail(error)
+                throw error
+            }
         } catch {
-            failAll(error); context?.close(promise: nil)
+            failAll(error)
+            context?.close(promise: nil)
         }
     }
 
@@ -233,19 +275,32 @@ final class SFTPHandler: ChannelDuplexHandler {
         guard let len = buf.readInteger(as: UInt32.self) else { return nil }
         return buf.readSlice(length: Int(len))
     }
+
     private static func requiredString(_ buf: inout ByteBuffer) throws -> ByteBuffer {
         guard let value = readString(&buf) else { throw SFTPWireError.protocolError("truncated SFTP string") }
         return value
     }
+
     static func readAttributes(_ buf: inout ByteBuffer) throws -> SFTPAttributes {
-        guard let flags = buf.readInteger(as: UInt32.self), flags & ~UInt32(0x8000000f) == 0 else { throw SFTPWireError.protocolError("invalid attribute flags") }
+        guard
+            let flags = buf.readInteger(as: UInt32.self),
+            flags & ~UInt32(0x8000000f) == 0
+        else { throw SFTPWireError.protocolError("invalid attribute flags") }
         func integer<T: FixedWidthInteger>(_ type: T.Type) throws -> T {
-            guard let value = buf.readInteger(as: type) else { throw SFTPWireError.protocolError("truncated attributes") }; return value
+            guard let value = buf.readInteger(as: type) else { throw SFTPWireError.protocolError("truncated attributes") }
+            return value
         }
         var size: UInt64?, permissions: UInt32?, modified: Date?
-        if flags & 1 != 0 { size = try integer(UInt64.self) }
-        if flags & 2 != 0 { _ = try integer(UInt32.self); _ = try integer(UInt32.self) }
-        if flags & 4 != 0 { permissions = try integer(UInt32.self) }
+        if flags & 1 != 0 {
+            size = try integer(UInt64.self)
+        }
+        if flags & 2 != 0 {
+            _ = try integer(UInt32.self)
+            _ = try integer(UInt32.self)
+        }
+        if flags & 4 != 0 {
+            permissions = try integer(UInt32.self)
+        }
         if flags & 8 != 0 {
             _ = try integer(UInt32.self)
             modified = Date(timeIntervalSince1970: TimeInterval(try integer(UInt32.self)))
@@ -253,7 +308,9 @@ final class SFTPHandler: ChannelDuplexHandler {
         if flags & 0x80000000 != 0 {
             let count = try integer(UInt32.self)
             guard count <= 8192 else { throw SFTPWireError.protocolError("too many attribute extensions") }
-            for _ in 0..<count { _ = try requiredString(&buf); _ = try requiredString(&buf) }
+            for _ in 0..<count { _ = try requiredString(&buf)
+                _ = try requiredString(&buf)
+            }
         }
         return SFTPAttributes(size: size, permissions: permissions, modified: modified)
     }
@@ -264,7 +321,10 @@ public actor SFTPSession {
     private let channel: Channel
     private let handler: SFTPHandler
 
-    private init(channel: Channel, handler: SFTPHandler) { self.channel = channel; self.handler = handler }
+    private init(channel: Channel, handler: SFTPHandler) {
+        self.channel = channel
+        self.handler = handler
+    }
 
     public static func start(_ ssh: SSHSession, timeoutSeconds: Int64 = 30) async throws -> SFTPSession {
         guard timeoutSeconds > 0, timeoutSeconds <= 3600 else { throw SFTPWireError.protocolError("invalid SFTP timeout") }
@@ -277,44 +337,73 @@ public actor SFTPSession {
         }
         guard let handler = captured else { throw SFTPWireError.protocolError("no handler") }
         do { try await handler.readyPromise.futureResult.get() }
-        catch { try? await channel.close().get(); throw error }
+        catch { try? await channel.close().get()
+            throw error
+        }
         return SFTPSession(channel: channel, handler: handler)
     }
 
     private func send(_ type: SFTPPacketType, _ build: @escaping @Sendable (inout ByteBuffer) -> Void) async throws -> SFTPReply {
         let handler = self.handler
-        let future: EventLoopFuture<SFTPReply> = try await channel.eventLoop.submit { handler.request(type: type) { build(&$0) } }.get()
+        let future: EventLoopFuture<SFTPReply> = try await channel.eventLoop.submit { handler.request(type: type) { build(&$0) } }
+            .get()
         return try await future.get()
     }
 
     private static func writeString(_ buf: inout ByteBuffer, _ s: String) {
-        buf.writeInteger(UInt32(s.utf8.count)); buf.writeString(s)
+        buf.writeInteger(UInt32(s.utf8.count))
+        buf.writeString(s)
     }
 
     private func expectStatus(_ reply: SFTPReply) throws {
         guard case .status(let code, let msg) = reply else { throw SFTPWireError.protocolError("expected status response") }
-        if code != 0 { throw SFTPWireError.status(code: code, message: msg) }
+        if code != 0 {
+            throw SFTPWireError.status(code: code, message: msg)
+        }
     }
 
     public func realPath(_ path: String) async throws -> String {
         let reply = try await send(.realpath, { Self.writeString(&$0, path) })
-        if case .name(let names) = reply, let first = names.first { return first.filename }
-        try expectStatus(reply); throw SFTPWireError.protocolError("expected realpath names")
+        if case .name(let names) = reply, let first = names.first {
+            return first.filename
+        }
+        try expectStatus(reply)
+        throw SFTPWireError.protocolError("expected realpath names")
     }
-    public func stat(_ path: String) async throws -> UInt64? { try await attributes(path).size }
+
+    public func stat(_ path: String) async throws -> UInt64? {
+        try await attributes(path).size
+    }
+
     /// Attributes of `path`, following symbolic links.
     public func attributes(_ path: String) async throws -> SFTPAttributes {
         let reply = try await send(.stat, { Self.writeString(&$0, path) })
-        if case .attrs(let attributes) = reply { return attributes }
-        try expectStatus(reply); throw SFTPWireError.protocolError("expected stat attributes")
+        if case .attrs(let attributes) = reply {
+            return attributes
+        }
+        try expectStatus(reply)
+        throw SFTPWireError.protocolError("expected stat attributes")
     }
+
     func open(_ path: String, flags: SFTPOpenFlags) async throws -> ByteBuffer {
-        let reply = try await send(.open) { b in Self.writeString(&b, path); b.writeInteger(flags.rawValue); b.writeInteger(UInt32(0)) }
-        if case .handle(let h) = reply { return h }
-        try expectStatus(reply); throw SFTPWireError.protocolError("open")
+        let reply = try await send(.open) { b in Self.writeString(&b, path)
+            b.writeInteger(flags.rawValue)
+            b.writeInteger(UInt32(0))
+        }
+        if case .handle(let h) = reply {
+            return h
+        }
+        try expectStatus(reply)
+        throw SFTPWireError.protocolError("open")
     }
+
     func read(_ handle: ByteBuffer, offset: UInt64, length: UInt32) async throws -> ByteBuffer? {
-        let reply = try await send(.read) { b in var h = handle; b.writeInteger(UInt32(h.readableBytes)); b.writeImmutableBuffer(h); b.writeInteger(offset); b.writeInteger(length) }
+        let reply = try await send(.read) { b in var h = handle
+            b.writeInteger(UInt32(h.readableBytes))
+            b.writeImmutableBuffer(h)
+            b.writeInteger(offset)
+            b.writeInteger(length)
+        }
         switch reply {
         case .data(let d): return d
         case .status(let code, _) where code == 1: return nil // EOF
@@ -322,19 +411,39 @@ public actor SFTPSession {
         default: throw SFTPWireError.protocolError("read")
         }
     }
+
     func write(_ handle: ByteBuffer, offset: UInt64, data: ByteBuffer) async throws {
-        try expectStatus(try await send(.write) { b in var h = handle; b.writeInteger(UInt32(h.readableBytes)); b.writeImmutableBuffer(h); b.writeInteger(offset); var d = data; b.writeInteger(UInt32(d.readableBytes)); b.writeBuffer(&d) })
+        try expectStatus(try await send(.write) { b in var h = handle
+            b.writeInteger(UInt32(h.readableBytes))
+            b.writeImmutableBuffer(h)
+            b.writeInteger(offset)
+            var d = data
+            b.writeInteger(UInt32(d.readableBytes))
+            b.writeBuffer(&d)
+        })
     }
+
     func close(_ handle: ByteBuffer) async throws {
-        try expectStatus(try await send(.close) { b in var h = handle; b.writeInteger(UInt32(h.readableBytes)); b.writeImmutableBuffer(h) })
+        try expectStatus(try await send(.close) { b in var h = handle
+            b.writeInteger(UInt32(h.readableBytes))
+            b.writeImmutableBuffer(h)
+        })
     }
+
     func openDir(_ path: String) async throws -> ByteBuffer {
         let reply = try await send(.opendir) { Self.writeString(&$0, path) }
-        if case .handle(let h) = reply { return h }
-        try expectStatus(reply); throw SFTPWireError.protocolError("opendir")
+        if case .handle(let h) = reply {
+            return h
+        }
+        try expectStatus(reply)
+        throw SFTPWireError.protocolError("opendir")
     }
+
     func readDir(_ handle: ByteBuffer) async throws -> [SFTPName]? {
-        let reply = try await send(.readdir) { b in var h = handle; b.writeInteger(UInt32(h.readableBytes)); b.writeImmutableBuffer(h) }
+        let reply = try await send(.readdir) { b in var h = handle
+            b.writeInteger(UInt32(h.readableBytes))
+            b.writeImmutableBuffer(h)
+        }
         switch reply {
         case .name(let names):
             guard !names.isEmpty else { throw SFTPWireError.protocolError("empty directory page without EOF") }
@@ -344,18 +453,27 @@ public actor SFTPSession {
         default: throw SFTPWireError.protocolError("readdir")
         }
     }
+
     public func mkdir(_ path: String) async throws {
-        try expectStatus(try await send(.mkdir) { b in Self.writeString(&b, path); b.writeInteger(UInt32(0)) })
+        try expectStatus(try await send(.mkdir) { b in Self.writeString(&b, path)
+            b.writeInteger(UInt32(0))
+        })
     }
+
     public func remove(_ path: String) async throws {
         try expectStatus(try await send(.remove) { Self.writeString(&$0, path) })
     }
+
     public func rmdir(_ path: String) async throws {
         try expectStatus(try await send(.rmdir) { Self.writeString(&$0, path) })
     }
+
     public func rename(_ old: String, _ new: String) async throws {
-        try expectStatus(try await send(.rename) { b in Self.writeString(&b, old); Self.writeString(&b, new) })
+        try expectStatus(try await send(.rename) { b in Self.writeString(&b, old)
+            Self.writeString(&b, new)
+        })
     }
+
     func replace(_ old: String, _ new: String) async throws {
         try expectStatus(try await send(.extended) { b in
             Self.writeString(&b, "posix-rename@openssh.com")
@@ -363,10 +481,20 @@ public actor SFTPSession {
             Self.writeString(&b, new)
         })
     }
+
     /// Sets the permission bits of `path` with SETSTAT.
     public func setPermissions(_ path: String, mode: UInt32) async throws {
-        try expectStatus(try await send(.setstat) { b in Self.writeString(&b, path); b.writeInteger(UInt32(4)); b.writeInteger(mode & 0o7777) })
+        try expectStatus(try await send(.setstat) { b in Self.writeString(&b, path)
+            b.writeInteger(UInt32(4))
+            b.writeInteger(mode & 0o7777)
+        })
     }
-    public nonisolated var isOpen: Bool { channel.isActive }
-    public func close() async throws { try? await channel.close().get() }
+
+    public nonisolated var isOpen: Bool {
+        channel.isActive
+    }
+
+    public func close() async throws {
+        try? await channel.close().get()
+    }
 }

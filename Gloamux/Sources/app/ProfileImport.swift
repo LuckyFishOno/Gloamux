@@ -15,7 +15,9 @@ struct ProfileImport: Sendable {
         var jump: [String]? = nil
         /// Entries dialed before `jump`, first one first, when the session lists several jump hosts.
         var earlierJumps: [[String]]? = nil
-        var path: String { components.joined(separator: " / ") }
+        var path: String {
+            components.joined(separator: " / ")
+        }
     }
 
     struct Skipped: Sendable {
@@ -45,9 +47,19 @@ struct ProfileImport: Sendable {
         if single {
             let name = root.deletingPathExtension().lastPathComponent
             do {
-                return Self(name: name, folders: [], entries: [try entry(root, components: [root.lastPathComponent], localUser: localUser)], skipped: [])
+                return Self(
+                    name: name,
+                    folders: [],
+                    entries: [try entry(root, components: [root.lastPathComponent], localUser: localUser)],
+                    skipped: []
+                )
             } catch let error as WorkspaceError {
-                return Self(name: name, folders: [], entries: [], skipped: [Skipped(path: root.lastPathComponent, reason: error.localizedDescription)])
+                return Self(
+                    name: name,
+                    folders: [],
+                    entries: [],
+                    skipped: [Skipped(path: root.lastPathComponent, reason: error.localizedDescription)]
+                )
             }
         }
         var folders: [[String]] = []
@@ -59,10 +71,13 @@ struct ProfileImport: Sendable {
             try Task.checkCancellation()
             guard path.count < 63 else { throw WorkspaceError.invalid("The import contains too many nested folders.") }
             let children = try FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
+                at: directory,
+                includingPropertiesForKeys: Array(keys),
+                options: .skipsHiddenFiles
             ).sorted { $0.lastPathComponent < $1.lastPathComponent }
             inspected += children.count
-            guard inspected <= 5000 else { throw WorkspaceError.invalid("Select a smaller folder. The import limit is 5,000 items.") }
+            guard inspected <= 5000
+            else { throw WorkspaceError.invalid("Select a smaller folder. The import limit is 5,000 items.") }
 
             for child in children {
                 try Task.checkCancellation()
@@ -82,7 +97,10 @@ struct ProfileImport: Sendable {
                     } catch let error as WorkspaceError {
                         skipped.append(Skipped(path: components.joined(separator: " / "), reason: error.localizedDescription))
                     } catch {
-                        skipped.append(Skipped(path: components.joined(separator: " / "), reason: "The SSH/SFTP profile could not be read."))
+                        skipped.append(Skipped(
+                            path: components.joined(separator: " / "),
+                            reason: "The SSH/SFTP profile could not be read."
+                        ))
                     }
                 }
             }
@@ -111,7 +129,8 @@ struct ProfileImport: Sendable {
         try unzip.run()
         unzip.waitUntilExit()
         // 11 means some of the folders are not in this backup.
-        guard [0, 11].contains(unzip.terminationStatus) else { throw WorkspaceError.invalid("The Xshell backup could not be read.") }
+        guard [0, 11].contains(unzip.terminationStatus)
+        else { throw WorkspaceError.invalid("The Xshell backup could not be read.") }
         var folders: [[String]] = [], entries: [Entry] = [], skipped: [Skipped] = []
         for root in roots {
             let url = temporary.appendingPathComponent(root, isDirectory: true)
@@ -122,7 +141,8 @@ struct ProfileImport: Sendable {
             entries += part.entries
             skipped += part.skipped
         }
-        guard !entries.isEmpty || !skipped.isEmpty else { throw WorkspaceError.invalid("No Xshell sessions were found in this backup.") }
+        guard !entries.isEmpty || !skipped.isEmpty
+        else { throw WorkspaceError.invalid("No Xshell sessions were found in this backup.") }
         return Self(name: archive.deletingPathExtension().lastPathComponent, folders: folders, entries: entries, skipped: skipped)
     }
 
@@ -136,22 +156,29 @@ struct ProfileImport: Sendable {
             throw WorkspaceError.invalid("Only SSH and SFTP profiles can be imported.")
         }
         let settings = try SSHConnectionSettings(profile: profile)
-        if let rawPort = profile.sections.lazy.compactMap({ $0.value("Port") }).first,
-           Int(rawPort).map({ (1...65535).contains($0) }) != true {
+        if
+            let rawPort = profile.sections.lazy.compactMap({ $0.value("Port") }).first,
+            Int(rawPort).map({ (1...65535).contains($0) }) != true
+        {
             throw WorkspaceError.invalid("Enter a valid port.")
         }
         guard profile.connection.proxy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw WorkspaceError.invalid("This profile uses a proxy. Add the host with its proxy settings in Gloamux.")
         }
         var notes = profile.connection.authMethod.isEmpty || profile.connection.authMethod.lowercased() == "password"
-            ? [] : ["Review the authentication settings before connecting."]
+            ? []
+            : ["Review the authentication settings before connecting."]
         var username = settings.username
         if username.trimmingCharacters(in: .whitespaces).isEmpty {
             username = localUser
             notes.append("Xshell asks for the user name when this session connects. Check the user name.")
         }
-        let connection = SavedConnection(host: settings.host, port: settings.port, username: username,
-                                         opensFiles: profile.resolvedProtocol == .sftp)
+        let connection = SavedConnection(
+            host: settings.host,
+            port: settings.port,
+            username: username,
+            opensFiles: profile.resolvedProtocol == .sftp
+        )
         try connection.validate()
         return Entry(components: components, name: profile.name, connection: connection, notes: notes)
     }

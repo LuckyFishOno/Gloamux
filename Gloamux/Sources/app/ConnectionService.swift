@@ -4,7 +4,8 @@ import Ssh
 
 /// Who answers one connection attempt's questions, and what the attempt may keep. A tab answers in its window and
 /// keeps what worked; a command answers from its own options and keeps nothing.
-@MainActor protocol SignInHandler: AnyObject, Sendable {
+@MainActor
+protocol SignInHandler: AnyObject, Sendable {
     /// False once the attempt was replaced or abandoned, for example by a disconnect.
     var isCurrent: Bool { get }
     /// Whether a password or passphrase that worked is kept for the session, and a refused saved one forgotten.
@@ -28,7 +29,8 @@ struct JumpHostFailure: Error {
 /// Opens SSH and FTP connections from the data every window shares: the session catalog, known hosts, and the
 /// vault. It keeps no window, tab, or connection state; each attempt brings a `SignInHandler`, and its caller owns
 /// what it returns and closes it.
-@MainActor struct ConnectionService {
+@MainActor
+struct ConnectionService {
     let sessionTree: SessionTreeStore
     let vault: CredentialVault
     /// Touch ID or the Mac password, for a session marked to ask on every connection.
@@ -40,12 +42,18 @@ struct JumpHostFailure: Error {
 
     /// The SSH settings a saved session connects with: the same values a tab filled from it connects with.
     static func sshTarget(_ settings: SavedConnection) -> SavedConnection {
-        var target = SavedConnection(host: settings.host.trimmingCharacters(in: .whitespacesAndNewlines), port: settings.port,
-                                     username: settings.username, proxyHost: settings.proxyHost,
-                                     proxyPort: settings.proxyHost == nil ? nil : settings.proxyPort ?? 1080,
-                                     identityPath: settings.identityPath,
-                                     usesAgent: settings.usesAgent == true, agentSocket: settings.agentSocket,
-                                     proxyKind: settings.proxyKind ?? .socks5, confirmsEachConnection: settings.asksEachConnection)
+        var target = SavedConnection(
+            host: settings.host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: settings.port,
+            username: settings.username,
+            proxyHost: settings.proxyHost,
+            proxyPort: settings.proxyHost == nil ? nil : settings.proxyPort ?? 1080,
+            identityPath: settings.identityPath,
+            usesAgent: settings.usesAgent == true,
+            agentSocket: settings.agentSocket,
+            proxyKind: settings.proxyKind ?? .socks5,
+            confirmsEachConnection: settings.asksEachConnection
+        )
         target.setJumpPath(settings.jumpPath)
         target.signIn = settings.signIn
         target.sshAlgorithms = settings.sshAlgorithms
@@ -82,9 +90,17 @@ struct JumpHostFailure: Error {
     /// opens, so the owner of the attempt can close it if the attempt is abandoned. An attempt that stops being
     /// current throws `CancellationError`; a failure at a jump host throws `JumpHostFailure`. `jumpSecrets` are passwords
     /// or key passphrases typed for the hops, in the same order as `hops`; an empty or missing one uses what is saved.
-    func openSSH(_ target: SavedConnection, hops: [SavedConnection], secret: String, jumpSecrets: [String] = [],
-                 handler: SignInHandler, jumped: (SSHSession) -> Void = { _ in }) async throws -> SSHSession {
-        func typed(_ index: Int) -> String { index < jumpSecrets.count ? jumpSecrets[index] : "" }
+    func openSSH(
+        _ target: SavedConnection,
+        hops: [SavedConnection],
+        secret: String,
+        jumpSecrets: [String] = [],
+        handler: SignInHandler,
+        jumped: (SSHSession) -> Void = { _ in }
+    ) async throws -> SSHSession {
+        func typed(_ index: Int) -> String {
+            index < jumpSecrets.count ? jumpSecrets[index] : ""
+        }
         // An unlocked password vault already confirmed the owner for this launch, so it does not ask per connection.
         // While it is locked, a session marked to ask on every connection asks: Touch ID or the Mac password.
         let vaultUnlocked = await vault.state == "Unlocked"
@@ -133,13 +149,17 @@ struct JumpHostFailure: Error {
                 } catch {
                     throw JumpHostFailure(host: hop.host, ofMany: hops.count > 1, underlying: error)
                 }
-                guard handler.isCurrent else { try? await server.close(); throw CancellationError() }
+                guard handler.isCurrent else { try? await server.close()
+                    throw CancellationError()
+                }
                 jump = server
                 jumped(server)
                 handler.status("Connecting…")
             }
             let ssh = try await establish(target, secret: secret, handler: handler, via: jump)
-            guard handler.isCurrent else { try? await ssh.close(); throw CancellationError() }
+            guard handler.isCurrent else { try? await ssh.close()
+                throw CancellationError()
+            }
             return ssh
         } catch {
             // Closing a session also closes the jump hosts it was reached through.
@@ -153,17 +173,27 @@ struct JumpHostFailure: Error {
     /// first connection, which has nothing saved yet, does not ask; neither does one with the password typed now.
     private func usesSavedSecret(_ connection: SavedConnection, typed: String) async -> Bool {
         guard typed.isEmpty else { return false }
-        if connection.usesKeys { return true }
+        if connection.usesKeys {
+            return true
+        }
         let id = "\(connection.username)@\(KnownHosts.endpoint(host: connection.host, port: connection.port))"
         return await vault.hasRemembered(id: id)
     }
 
-    private func establish(_ configuration: SavedConnection, secret: String, handler: SignInHandler,
-                           via jump: SSHSession?) async throws -> SSHSession {
+    private func establish(
+        _ configuration: SavedConnection,
+        secret: String,
+        handler: SignInHandler,
+        via jump: SSHSession?
+    ) async throws -> SSHSession {
         let endpoint = KnownHosts.endpoint(host: configuration.host, port: configuration.port)
         let id = "\(configuration.username)@\(endpoint)"
-        let settings = SSHConnectionSettings(host: configuration.host, port: configuration.port, username: configuration.username,
-                                             algorithms: configuration.sshAlgorithms ?? .modern)
+        let settings = SSHConnectionSettings(
+            host: configuration.host,
+            port: configuration.port,
+            username: configuration.username,
+            algorithms: configuration.sshAlgorithms ?? .modern
+        )
         let credentialGeneration = await vault.sessionGeneration
         let credential: SSHCredential
         let password: String?
@@ -172,7 +202,9 @@ struct JumpHostFailure: Error {
             var agent: SSHAgentClient?
             if configuration.usesAgent == true {
                 agent = configuration.agentSocket.map { SSHAgentClient(socketPath: $0) } ?? SSHAgentClient.environment()
-                if agent == nil && configuration.identityPath == nil { throw SSHAgentError.unavailable }
+                if agent == nil && configuration.identityPath == nil {
+                    throw SSHAgentError.unavailable
+                }
             }
             let file = configuration.identityPath.map { URL(fileURLWithPath: $0) }
             // A passphrase typed once is kept in the vault under the key's path.
@@ -206,10 +238,21 @@ struct JumpHostFailure: Error {
         do {
             let ssh: SSHSession
             if let jump {
-                ssh = try await SSHSession.connect(settings: settings, credential: credential, via: jump, hostKey: policy, answer: answer)
+                ssh = try await SSHSession.connect(
+                    settings: settings,
+                    credential: credential,
+                    via: jump,
+                    hostKey: policy,
+                    answer: answer
+                )
             } else {
-                ssh = try await SSHSession.connect(settings: settings, credential: credential, proxy: configuration.proxy, hostKey: policy,
-                                                   answer: answer)
+                ssh = try await SSHSession.connect(
+                    settings: settings,
+                    credential: credential,
+                    proxy: configuration.proxy,
+                    hostKey: policy,
+                    answer: answer
+                )
             }
             if handler.savesCredentials {
                 if handler.isCurrent, let password {
@@ -223,8 +266,12 @@ struct JumpHostFailure: Error {
             return ssh
         } catch SSHError.authenticationFailed {
             // Answers the user typed were refused, not the saved password or key, so nothing is forgotten.
-            if asked.value { throw WorkspaceError.invalid("Sign-in failed. Check your answers and try again.") }
-            if configuration.signIn != nil { throw SignInRefused() }
+            if asked.value {
+                throw WorkspaceError.invalid("Sign-in failed. Check your answers and try again.")
+            }
+            if configuration.signIn != nil {
+                throw SignInRefused()
+            }
             guard let password else {
                 throw WorkspaceError.invalid("SSH authentication failed. Check the username and private key.")
             }
@@ -254,7 +301,9 @@ struct JumpHostFailure: Error {
     /// The file channel over a signed-in SSH session: SCP when chosen, otherwise SFTP, falling back to SCP on servers
     /// without an SFTP subsystem unless SFTP was chosen.
     static func openFiles(_ ssh: SSHSession, choice: FileProtocolChoice?) async throws -> any RemoteFileSystem {
-        if choice == .scp { return try await SCPTransfer.open(ssh) }
+        if choice == .scp {
+            return try await SCPTransfer.open(ssh)
+        }
         do { return try await SFTPTransfer.open(ssh) } catch {
             guard choice == nil, !(error is CancellationError) else { throw error }
             return try await SCPTransfer.open(ssh)
@@ -263,8 +312,16 @@ struct JumpHostFailure: Error {
 
     /// Signs in to an FTP or FTPS server. Passwords come from the vault like SSH passwords, under `ftp:user@host:port`;
     /// anonymous FTP has none.
-    func openFTP(host: String, port: Int, username: String, typedPassword: String, security: FTPSecurity,
-                 fingerprint: String?, asksEachConnection: Bool, handler: SignInHandler) async throws -> FTPTransfer {
+    func openFTP(
+        host: String,
+        port: Int,
+        username: String,
+        typedPassword: String,
+        security: FTPSecurity,
+        fingerprint: String?,
+        asksEachConnection: Bool,
+        handler: SignInHandler
+    ) async throws -> FTPTransfer {
         let account = Self.credentialID(username: username, host: host, port: port, ftp: true)
         let vaultUnlocked = await vault.state == "Unlocked"
         // Like SSH, only a remembered password is guarded: anonymous FTP and a first sign-in do not ask.
@@ -280,12 +337,22 @@ struct JumpHostFailure: Error {
         if password.isEmpty && !username.isEmpty && username != "anonymous" {
             password = try await vault.password(id: account)
         }
-        let settings = FTPSettings(host: host, port: port, username: username, password: password,
-                                   security: security, trustedFingerprint: fingerprint)
+        let settings = FTPSettings(
+            host: host,
+            port: port,
+            username: username,
+            password: password,
+            security: security,
+            trustedFingerprint: fingerprint
+        )
         let transfer = try await FTPTransfer.connect(settings)
-        guard handler.isCurrent else { try? await transfer.close(); throw CancellationError() }
+        guard handler.isCurrent else { try? await transfer.close()
+            throw CancellationError()
+        }
         if handler.savesCredentials {
-            if !password.isEmpty { await vault.rememberWorking(id: account, secret: password, generation: generation) }
+            if !password.isEmpty {
+                await vault.rememberWorking(id: account, secret: password, generation: generation)
+            }
             await vaultChanged()
         }
         return transfer
@@ -295,7 +362,9 @@ struct JumpHostFailure: Error {
 /// Set once the server's sign-in questions went to the user.
 /// The server refused a session key or user name before asking anything.
 struct SignInRefused: LocalizedError {
-    var errorDescription: String? { "The server refused this session key or user name. Check it and try again." }
+    var errorDescription: String? {
+        "The server refused this session key or user name. Check it and try again."
+    }
 }
 
 private final class LoginAsked: @unchecked Sendable {
@@ -304,23 +373,41 @@ private final class LoginAsked: @unchecked Sendable {
 
 /// A sign-in that answers in a tab: host keys and the server's questions are shown in its window, and a password or
 /// passphrase that worked is kept for the session.
-@MainActor final class TabSignIn: SignInHandler {
+@MainActor
+final class TabSignIn: SignInHandler {
     private weak var model: WorkspaceModel?
     private weak var tab: SessionTab?
     let epoch: UUID
 
     init(model: WorkspaceModel, tab: SessionTab, epoch: UUID) {
-        self.model = model; self.tab = tab; self.epoch = epoch
+        self.model = model
+        self.tab = tab
+        self.epoch = epoch
     }
 
-    var isCurrent: Bool { tab?.epoch == epoch }
-    var savesCredentials: Bool { true }
-    var reportedError: String? { tab?.error }
-    func status(_ text: String) { if isCurrent { tab?.status = text } }
+    var isCurrent: Bool {
+        tab?.epoch == epoch
+    }
+
+    var savesCredentials: Bool {
+        true
+    }
+
+    var reportedError: String? {
+        tab?.error
+    }
+
+    func status(_ text: String) {
+        if isCurrent {
+            tab?.status = text
+        }
+    }
+
     func confirmHostKey(endpoint: String, key: String) async throws {
         guard let model, let tab else { throw WorkspaceError.rejectedHostKey }
         try await model.confirmKey(tab, endpoint: endpoint, key: key, epoch: epoch)
     }
+
     func answer(endpoint: String, challenge: SSHLoginChallenge) async throws -> [String] {
         guard let model, let tab else { throw SSHError.signInCancelled }
         return try await model.askLogin(tab, endpoint: endpoint, challenge: challenge, epoch: epoch)
@@ -329,27 +416,47 @@ private final class LoginAsked: @unchecked Sendable {
 
 /// A sign-in for a command: a host key must already be trusted or verified with `--host-key`, the server's questions
 /// go to the command's answerer, and nothing is saved.
-@MainActor final class CommandSignIn: SignInHandler {
+@MainActor
+final class CommandSignIn: SignInHandler {
     private let access: FileCommandAccess
     private let knownHosts: KnownHosts
 
     init(access: FileCommandAccess, knownHosts: KnownHosts) {
-        self.access = access; self.knownHosts = knownHosts
+        self.access = access
+        self.knownHosts = knownHosts
     }
 
-    var isCurrent: Bool { true }
-    var savesCredentials: Bool { false }
-    var reportedError: String? { nil }
-    func status(_ text: String) {}
+    var isCurrent: Bool {
+        true
+    }
+
+    var savesCredentials: Bool {
+        false
+    }
+
+    var reportedError: String? {
+        nil
+    }
+
+    func status(_ text: String) { }
     func confirmHostKey(endpoint: String, key: String) async throws {
-        if try knownHosts.isTrusted(endpoint: endpoint, key: key) { return }
+        if try knownHosts.isTrusted(endpoint: endpoint, key: key) {
+            return
+        }
         let fingerprint = try KnownHosts.fingerprint(key)
-        if !access.hostKeys.contains(fingerprint), let confirm = access.confirmHostKey, knownHosts.trustedKey(for: endpoint) == nil,
-           try await confirm(endpoint, fingerprint) { return }
+        if
+            !access.hostKeys.contains(fingerprint), let confirm = access.confirmHostKey,
+            knownHosts.trustedKey(for: endpoint) == nil,
+            try await confirm(endpoint, fingerprint)
+        {
+            return
+        }
         guard access.hostKeys.contains(fingerprint) else {
-            throw WorkspaceError.invalid("Unrecognized SSH host key for \(endpoint): \(fingerprint). Verify it before using --host-key.")
+            throw WorkspaceError
+                .invalid("Unrecognized SSH host key for \(endpoint): \(fingerprint). Verify it before using --host-key.")
         }
     }
+
     func answer(endpoint: String, challenge: SSHLoginChallenge) async throws -> [String] {
         guard let answer = access.answer else {
             throw WorkspaceError.invalid("SSH requires interactive sign-in. Use --interactive from a terminal.")
@@ -361,11 +468,14 @@ private final class LoginAsked: @unchecked Sendable {
 extension WorkspaceModel {
     /// Opening connections from this workspace's shared data.
     var connections: ConnectionService {
-        ConnectionService(sessionTree: sessionTree, vault: vault,
-                          confirmOwner: { [weak self] reason in
-                              guard let self else { throw CancellationError() }
-                              try await self.confirmOwner(reason)
-                          },
-                          vaultChanged: { [weak self] in await self?.refreshVault() })
+        ConnectionService(
+            sessionTree: sessionTree,
+            vault: vault,
+            confirmOwner: { [weak self] reason in
+                guard let self else { throw CancellationError() }
+                try await self.confirmOwner(reason)
+            },
+            vaultChanged: { [weak self] in await self?.refreshVault() }
+        )
     }
 }

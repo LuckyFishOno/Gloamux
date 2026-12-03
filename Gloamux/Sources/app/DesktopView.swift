@@ -1,8 +1,8 @@
-import SwiftUI
 import AppKit
-import UniformTypeIdentifiers
 import FileTransfer
 import Ssh
+import SwiftUI
+import UniformTypeIdentifiers
 
 public struct DesktopView: View {
     @StateObject var model: WorkspaceModel
@@ -46,7 +46,9 @@ public struct DesktopView: View {
         .onChange(of: model.browserPanelRequest) { _, request in
             guard let request else { return }
             model.browserPanelRequest = nil
-            if request != (sidebar == .browser) { setSidebar(request ? .browser : .collapsed) }
+            if request != (sidebar == .browser) {
+                setSidebar(request ? .browser : .collapsed)
+            }
         }
         .onChange(of: sidebar) { _, panel in model.browserPanelShown = panel == .browser }
         .sheet(item: $importRequest) { request in
@@ -76,14 +78,18 @@ public struct DesktopView: View {
         .task {
             await model.refreshVault()
             // A locked vault is the first thing to open after launch: show its unlock field.
-            if model.vaultState == "Locked" { vaultExpanded = true }
+            if model.vaultState == "Locked" {
+                vaultExpanded = true
+            }
         }
         .onChange(of: model.filesRequest) { _, request in
             guard let request, let tab = model.tabs.first(where: { $0.id == request.tab }) else { return }
             switch model.layout {
             case .native: setFilesSidebar(true)
             case .terminal: model.openFileTransfer(for: tab)
-            case .transfer: withAnimation(.easeOut(duration: 0.18)) { railPanel = .files; showsTree = true }
+            case .transfer: withAnimation(.easeOut(duration: 0.18)) { railPanel = .files
+                    showsTree = true
+                }
             }
         }
     }
@@ -109,14 +115,20 @@ public struct DesktopView: View {
             SessionTreeView(store: model.sessionTree, model: model, importFrom: chooseImport)
             Divider().opacity(0.5)
             vaultSection
-            if model.savesWithoutUnlock { savedPasswordsSection }
+            if model.savesWithoutUnlock {
+                savedPasswordsSection
+            }
         }
         .sheet(isPresented: $showingSignIns) { SavedSignInsView(model: model) }
     }
 
     private var savedPasswordsButton: some View {
         Button {
-            Task { if await model.authorizeSavedSignIns() { showingSignIns = true } }
+            Task {
+                if await model.authorizeSavedSignIns() {
+                    showingSignIns = true
+                }
+            }
         } label: {
             Label(T("Saved passwords…"), systemImage: "key.viewfinder").lineLimit(1).truncationMode(.tail)
         }
@@ -129,14 +141,17 @@ public struct DesktopView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 savedPasswordsButton.buttonStyle(.plain).appFont(.system(size: 12))
-                InfoButton(T("Passwords that sign in are remembered on this Mac and connect again without asking, also after a restart."))
+                InfoButton(
+                    T("Passwords that sign in are remembered on this Mac and connect again without asking, also after a restart.")
+                )
             }
         }
     }
 
     private func submitMasterPassword() {
         guard !model.vaultBusy, !masterPassword.isEmpty else { return }
-        let password = masterPassword; masterPassword = ""
+        let password = masterPassword
+        masterPassword = ""
         Task { await model.configureVault(password: password, create: model.vaultState == "Not configured") }
     }
 
@@ -162,8 +177,12 @@ public struct DesktopView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if model.vaultState != "Unlocked" {
                     masterPasswordUnlock
-                } else { Button(T("Lock vault")) { Task { await model.lockVault() } } }
-                if !model.savesWithoutUnlock { savedPasswordsButton }
+                } else {
+                    Button(T("Lock vault")) { Task { await model.lockVault() } }
+                }
+                if !model.savesWithoutUnlock {
+                    savedPasswordsButton
+                }
             }
             // Fills the row so the buttons sit at its left edge, under the section title, rather than centered.
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -173,10 +192,11 @@ public struct DesktopView: View {
                 // The name keeps its width; a narrow sidebar shortens the state beside it instead.
                 Label(T("Password vault"), systemImage: "lock.shield").lineLimit(1).truncationMode(.tail).layoutPriority(1)
                 InfoButton(T(!model.savesWithoutUnlock
-                             ? "Unlock once after opening Gloamux. Passwords that sign in are saved here, and every connection fills them in without asking again until you lock the vault or quit."
-                             : model.vaultState == "Not configured"
-                             ? "Create a vault to keep passwords under a master password. While it is unlocked, connections stop asking for Touch ID one by one."
-                             : "Unlock once after opening Gloamux, and connections stop asking for Touch ID one by one. While it is locked, sessions set to ask on every connection ask; the others connect with the password remembered on this Mac."))
+                        ? "Unlock once after opening Gloamux. Passwords that sign in are saved here, and every connection fills them in without asking again until you lock the vault or quit."
+                        : model.vaultState == "Not configured"
+                            ? "Create a vault to keep passwords under a master password. While it is unlocked, connections stop asking for Touch ID one by one."
+                            :
+                            "Unlock once after opening Gloamux, and connections stop asking for Touch ID one by one. While it is locked, sessions set to ask on every connection ask; the others connect with the password remembered on this Mac."))
                 Spacer(minLength: 4)
                 ViewThatFits(in: .horizontal) {
                     Text(T(model.vaultState)).lineLimit(1).fixedSize()
@@ -208,17 +228,26 @@ public struct DesktopView: View {
     }
 
     /// In every layout, the browser, files, themes, and commands share one trailing width and resize handle.
-    func workspaceColumns<Leading: View, Center: View>(@ViewBuilder leading: () -> Leading,
-                                                         @ViewBuilder center: () -> Center) -> some View {
-        WorkspaceSidebarLayout(showsLeading: showsTree, showsTrailing: showsTrailingSidebar,
-                                      sidebarColor: model.theme.sidebar.color,
-                                      dividerColor: model.theme.border?.color ?? model.theme.foreground.color.opacity(0.16),
-                                      leadingContent: leading(), centerContent: center(), trailingContent: trailingSidebarContent,
-                                      centerMinimum: centerMinimum)
+    func workspaceColumns<Leading: View, Center: View>(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder center: () -> Center
+    ) -> some View {
+        WorkspaceSidebarLayout(
+            showsLeading: showsTree,
+            showsTrailing: showsTrailingSidebar,
+            sidebarColor: model.theme.sidebar.color,
+            dividerColor: model.theme.border?.color ?? model.theme.foreground.color.opacity(0.16),
+            leadingContent: leading(),
+            centerContent: center(),
+            trailingContent: trailingSidebarContent,
+            centerMinimum: centerMinimum
+        )
     }
 
     /// The center's least width in the current mode, with the session area's 5-point margins on both sides.
-    private var centerMinimum: Double { Self.centerMinimum(layout: model.layout, mode: model.workspaceMode) }
+    private var centerMinimum: Double {
+        Self.centerMinimum(layout: model.layout, mode: model.workspaceMode)
+    }
 
     static func centerMinimum(layout: WorkspaceLayout, mode: WorkspaceMode) -> Double {
         guard layout == .native else { return 340 }
@@ -231,7 +260,8 @@ public struct DesktopView: View {
 
     private var showsTrailingSidebar: Bool {
         switch sidebar {
-        case .themes, .browser: return true
+        case .themes,
+             .browser: return true
         case .commands: return model.selected != nil
         case .collapsed: return false
         case nil: return filesSidebarOpen
@@ -247,7 +277,8 @@ public struct DesktopView: View {
         canShowFilesSidebar && sidebar == nil && showsFilesSidebar
     }
 
-    @ViewBuilder private var trailingSidebarContent: some View {
+    @ViewBuilder
+    private var trailingSidebarContent: some View {
         switch sidebar {
         case .themes:
             themeSidebar
@@ -267,21 +298,49 @@ public struct DesktopView: View {
     /// The window's own palette commands: its side panels.
     private var paletteExtras: [PaletteCommand] {
         var extras = [
-            PaletteCommand(id: "view.tree", title: T(showsTree ? "Hide connection tree" : "Show connection tree"), symbol: "sidebar.left",
-                           section: T("View"), shortcut: "⌃⌘S") { withAnimation(.easeOut(duration: 0.18)) { showsTree.toggle() } },
-            PaletteCommand(id: "view.browser", title: T("Browser"), symbol: "globe", section: T("View")) { toggleSidebar(.browser) },
-            PaletteCommand(id: "view.commands", title: T("Quick commands"), symbol: "command", section: T("View")) { toggleSidebar(.commands) },
-            PaletteCommand(id: "view.themes", title: T("Color theme"), symbol: "paintpalette", section: T("View")) { toggleSidebar(.themes) },
-            PaletteCommand(id: "import.ssh", title: T("Import sessions") + ": " + T(FolderImportRequest.Source.openSSHConfig.menuTitle),
-                           symbol: "square.and.arrow.down", section: T("Session")) { chooseImport(.openSSHConfig) },
-            PaletteCommand(id: "settings.export", title: T("Export all settings"), symbol: "square.and.arrow.up",
-                           section: T("Settings")) { model.exportConfiguration() },
-            PaletteCommand(id: "settings.import", title: T("Import all settings"), symbol: "square.and.arrow.down.on.square",
-                           section: T("Settings")) { model.importConfiguration() },
+            PaletteCommand(
+                id: "view.tree",
+                title: T(showsTree ? "Hide connection tree" : "Show connection tree"),
+                symbol: "sidebar.left",
+                section: T("View"),
+                shortcut: "⌃⌘S"
+            ) { withAnimation(.easeOut(duration: 0.18)) { showsTree.toggle() }
+            },
+            PaletteCommand(id: "view.browser", title: T("Browser"), symbol: "globe", section: T("View")) {
+                toggleSidebar(.browser)
+            },
+            PaletteCommand(id: "view.commands", title: T("Quick commands"), symbol: "command", section: T("View")) {
+                toggleSidebar(.commands)
+            },
+            PaletteCommand(id: "view.themes", title: T("Color theme"), symbol: "paintpalette", section: T("View")) {
+                toggleSidebar(.themes)
+            },
+            PaletteCommand(
+                id: "import.ssh",
+                title: T("Import sessions") + ": " + T(FolderImportRequest.Source.openSSHConfig.menuTitle),
+                symbol: "square.and.arrow.down",
+                section: T("Session")
+            ) { chooseImport(.openSSHConfig) },
+            PaletteCommand(
+                id: "settings.export",
+                title: T("Export all settings"),
+                symbol: "square.and.arrow.up",
+                section: T("Settings")
+            ) { model.exportConfiguration() },
+            PaletteCommand(
+                id: "settings.import",
+                title: T("Import all settings"),
+                symbol: "square.and.arrow.down.on.square",
+                section: T("Settings")
+            ) { model.importConfiguration() },
         ]
         if canShowFilesSidebar {
-            extras.append(PaletteCommand(id: "view.files", title: T("Files"), symbol: "folder",
-                                         section: T("View")) {
+            extras.append(PaletteCommand(
+                id: "view.files",
+                title: T("Files"),
+                symbol: "folder",
+                section: T("View")
+            ) {
                 setFilesSidebar(!filesSidebarOpen)
             })
         }
@@ -289,13 +348,17 @@ public struct DesktopView: View {
     }
 
     /// Shown for a few seconds after a recording is saved.
-    @ViewBuilder private var recordingBanner: some View {
+    @ViewBuilder
+    private var recordingBanner: some View {
         if let url = model.recordingSaved {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 Text(T("Recording saved")).fontWeight(.medium)
-                Text(url.deletingPathExtension().lastPathComponent).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                Button(T("Show")) { model.recordingSaved = nil; model.showRecordings() }
+                Text(url.deletingPathExtension().lastPathComponent).foregroundStyle(.secondary).lineLimit(1)
+                    .truncationMode(.middle)
+                Button(T("Show")) { model.recordingSaved = nil
+                    model.showRecordings()
+                }
                 Button { model.recordingSaved = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
             }
             .appFont(.callout)
@@ -306,15 +369,22 @@ public struct DesktopView: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: url) {
                 try? await Task.sleep(for: .seconds(6))
-                if model.recordingSaved == url { withAnimation { model.recordingSaved = nil } }
+                if model.recordingSaved == url {
+                    withAnimation { model.recordingSaved = nil }
+                }
             }
         }
     }
 
-    @ViewBuilder var errorBanner: some View {
+    @ViewBuilder
+    var errorBanner: some View {
         if let error = model.error {
-            HStack { Image(systemName: "exclamationmark.triangle"); Text(T(error)); Spacer(); Button(T("Dismiss")) { model.error = nil } }
-                .foregroundStyle(.red).padding(10)
+            HStack { Image(systemName: "exclamationmark.triangle")
+                Text(T(error))
+                Spacer()
+                Button(T("Dismiss")) { model.error = nil }
+            }
+            .foregroundStyle(.red).padding(10)
         }
     }
 
@@ -348,15 +418,23 @@ public struct DesktopView: View {
                 let items = stripItems
                 let addWidth: CGFloat = 40
                 // Tabs share the bar evenly and shrink down to an icon instead of scrolling out of view.
-                let width = max(StripTab.minimumWidth, min(StripTab.maximumWidth, (proxy.size.width - addWidth) / CGFloat(max(items.count, 1))))
+                let width = max(
+                    StripTab.minimumWidth,
+                    min(StripTab.maximumWidth, (proxy.size.width - addWidth) / CGFloat(max(items.count, 1)))
+                )
                 HStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         stripTab(item, width: width, chrome: chrome, number: index + 1)
-                            .transition(.asymmetric(insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity),
-                                                    removal: .opacity))
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.6, anchor: .leading).combined(with: .opacity),
+                                removal: .opacity
+                            ))
                     }
                     Button { model.newTab() } label: {
-                        Image(systemName: "plus").appFont(.system(size: 12, weight: .medium)).frame(width: 28, height: min(28, chrome.height)).contentShape(Rectangle())
+                        Image(systemName: "plus").appFont(.system(size: 12, weight: .medium)).frame(
+                            width: 28,
+                            height: min(28, chrome.height)
+                        ).contentShape(Rectangle())
                     }
                     .buttonStyle(StripPlusStyle())
                     .help(newTabHelp)
@@ -395,17 +473,27 @@ public struct DesktopView: View {
         }
     }
 
-    @ViewBuilder private func stripTab(_ item: StripItem, width: CGFloat, chrome: TabChrome, number: Int) -> some View {
+    @ViewBuilder
+    private func stripTab(_ item: StripItem, width: CGFloat, chrome: TabChrome, number: Int) -> some View {
         switch item {
         case .tab(let tab):
             TabObserver(tab: tab) { tab in
-                StripTab(title: chrome.title(UIStrings.text(tab.title, language: model.language), number: number), chrome: chrome,
-                         symbol: tab.container?.tool.symbol ?? (tab.isLocal ? "terminal" : "network"),
-                         connected: tab.connected, width: width, selected: tab.id == model.selection, theme: model.theme,
-                         environment: tab.environment, attention: tab.attention, bell: tab.bellPending,
-                         activity: tab.outputPending, lost: tab.transportLost,
-                         select: { model.selectTab(tab.id) },
-                         close: { model.requestClose(tab) })
+                StripTab(
+                    title: chrome.title(UIStrings.text(tab.title, language: model.language), number: number),
+                    chrome: chrome,
+                    symbol: tab.container?.tool.symbol ?? (tab.isLocal ? "terminal" : "network"),
+                    connected: tab.connected,
+                    width: width,
+                    selected: tab.id == model.selection,
+                    theme: model.theme,
+                    environment: tab.environment,
+                    attention: tab.attention,
+                    bell: tab.bellPending,
+                    activity: tab.outputPending,
+                    lost: tab.transportLost,
+                    select: { model.selectTab(tab.id) },
+                    close: { model.requestClose(tab) }
+                )
             }
             .onDrag { PaneDrag.provider(for: tab.id) }
             .contextMenu {
@@ -424,25 +512,44 @@ public struct DesktopView: View {
             let members = layout.tabIDs.compactMap { id in model.tabs.first { $0.id == id } }
             // Like Termius, a split is a "Workspace"; further splits are numbered. The tooltip lists its panes.
             let workspaceNumber = (model.groups.firstIndex(of: layout) ?? 0) + 1
-            StripTab(title: chrome.title(T("Workspace") + (workspaceNumber > 1 ? " \(workspaceNumber)" : ""), number: number), chrome: chrome,
-                     detail: members.map { UIStrings.text($0.title, language: model.language) }.joined(separator: "\n"),
-                     symbol: "rectangle.split.2x1", connected: members.contains(where: \.connected), width: width,
-                     selected: layout.contains(model.selection), theme: model.theme,
-                     select: { if !layout.contains(model.selection), let first = layout.tabIDs.first { model.selectTab(first) } },
-                     close: { Task { for tab in members { await model.closeTab(tab) } } })
+            StripTab(
+                title: chrome.title(T("Workspace") + (workspaceNumber > 1 ? " \(workspaceNumber)" : ""), number: number),
+                chrome: chrome,
+                detail: members.map { UIStrings.text($0.title, language: model.language) }.joined(separator: "\n"),
+                symbol: "rectangle.split.2x1",
+                connected: members.contains(where: \.connected),
+                width: width,
+                selected: layout.contains(model.selection),
+                theme: model.theme,
+                select: {
+                    if !layout.contains(model.selection), let first = layout.tabIDs.first {
+                        model.selectTab(first)
+                    }
+                },
+                close: { Task { for tab in members { await model.closeTab(tab) } } }
+            )
         }
     }
 
     /// Everything `workspaceToolbar` reads, so it is rebuilt only when one of these changes.
     private var toolbarState: WorkspaceToolbarState {
-        WorkspaceToolbarState(showsTree: showsTree, selection: model.selected?.id, layout: model.layout, mode: model.workspaceMode,
-                              themeID: model.displayedThemeID, language: model.language, filesSidebarOpen: filesSidebarOpen,
-                              canShowFilesSidebar: canShowFilesSidebar, sidebar: sidebar)
+        WorkspaceToolbarState(
+            showsTree: showsTree,
+            selection: model.selected?.id,
+            layout: model.layout,
+            mode: model.workspaceMode,
+            themeID: model.displayedThemeID,
+            language: model.language,
+            filesSidebarOpen: filesSidebarOpen,
+            canShowFilesSidebar: canShowFilesSidebar,
+            sidebar: sidebar
+        )
     }
 
     /// Native window toolbar. The Default layout keeps its actions here; the Classic and Workbench layouts
     /// draw their own toolbars in the window, so only the sidebar button and the layout menu stay.
-    @ToolbarContentBuilder private var workspaceToolbar: some ToolbarContent {
+    @ToolbarContentBuilder
+    private var workspaceToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Button { withAnimation(.easeOut(duration: 0.18)) { showsTree.toggle() } } label: {
                 Label(T(showsTree ? "Hide connection tree" : "Show connection tree"), systemImage: "sidebar.left")
@@ -455,11 +562,15 @@ public struct DesktopView: View {
         if let tab = model.selected {
             ToolbarItem(placement: .navigation) {
                 TabObserver(tab: tab) { tab in
-                    if let environment = tab.environment { EnvironmentBadge(environment: environment) }
+                    if let environment = tab.environment {
+                        EnvironmentBadge(environment: environment)
+                    }
                 }
             }
         }
-        if model.layout == .native { ToolbarItem(placement: .principal) { workspaceModePicker } }
+        if model.layout == .native {
+            ToolbarItem(placement: .principal) { workspaceModePicker }
+        }
         // A flexible space pushes the session actions to the trailing edge, like Finder and Terminal.
         ToolbarItem(placement: .automatic) { Spacer() }
         if model.layout == .native {
@@ -531,7 +642,9 @@ public struct DesktopView: View {
         switch NewTabChoice(newTabChoice) {
         case .form: return T("New connection")
         case .saved(let id):
-            if let node = model.sessionTree.node(id), !node.isFolder { return String(format: T("Open %@"), node.name) }
+            if let node = model.sessionTree.node(id), !node.isFolder {
+                return String(format: T("Open %@"), node.name)
+            }
             return T("New local terminal")
         case .local: return T("New local terminal")
         }
@@ -543,20 +656,29 @@ public struct DesktopView: View {
         } label: {
             Label(T("New connection"), systemImage: "plus")
         } primaryAction: { model.newTab() }
-        .help(T("New connection"))
-        .accessibilityIdentifier("newConnectionMenu")
+            .help(T("New connection"))
+            .accessibilityIdentifier("newConnectionMenu")
     }
 
-    @ViewBuilder var newConnectionItems: some View {
+    @ViewBuilder
+    var newConnectionItems: some View {
         Button { model.newConnectionTab() } label: { Label(T("New connection"), systemImage: "network") }
             .keyboardShortcut("n", modifiers: [.command, .shift])
         Button { model.addLocalTab() } label: { Label(T("Local terminal"), systemImage: "terminal") }
             .keyboardShortcut("t", modifiers: .command)
-        Button { model.newConnectionTab(.rdp, remember: true) } label: { Label(T(ContainerSession.Tool.rdp.title), systemImage: ContainerSession.Tool.rdp.symbol) }
+        Button { model.newConnectionTab(.rdp, remember: true) } label: { Label(
+            T(ContainerSession.Tool.rdp.title),
+            systemImage: ContainerSession.Tool.rdp.symbol
+        ) }
         if model.layout != .terminal {
-            Button { model.newConnectionTab(.vnc, remember: true) } label: { Label(T(ContainerSession.Tool.vnc.title), systemImage: ContainerSession.Tool.vnc.symbol) }
+            Button { model.newConnectionTab(.vnc, remember: true) } label: { Label(
+                T(ContainerSession.Tool.vnc.title),
+                systemImage: ContainerSession.Tool.vnc.symbol
+            ) }
         }
-        Button { model.newConnectionTab(.other, remember: true) } label: { Label(T("Other connection"), systemImage: "shippingbox") }
+        Button { model.newConnectionTab(.other, remember: true) } label: {
+            Label(T("Other connection"), systemImage: "shippingbox")
+        }
         Button { model.openTool(.discovery) } label: { Label(T("Discover hosts…"), systemImage: "dot.radiowaves.left.and.right") }
         Divider()
         Menu(T("Import sessions")) {
@@ -575,7 +697,9 @@ public struct DesktopView: View {
                 }
             })) {
                 ForEach(WorkspaceLayout.allCases) { layout in
-                    Label { Text(layout.title); Text(layout.detail) } icon: { Image(systemName: layout.symbol) }.tag(layout)
+                    Label { Text(layout.title)
+                        Text(layout.detail)
+                    } icon: { Image(systemName: layout.symbol) }.tag(layout)
                 }
             }
             .pickerStyle(.inline)
@@ -591,7 +715,12 @@ public struct DesktopView: View {
     var sessionArea: some View {
         ZStack {
             if model.layout == .native && model.workspaceMode == .files {
-                FileTransferView(model: model, local: model.localBrowser, queue: model.transfers, target: model.mainTransferTarget)
+                FileTransferView(
+                    model: model,
+                    local: model.localBrowser,
+                    queue: model.transfers,
+                    target: model.mainTransferTarget
+                )
             } else if model.layout == .native && model.workspaceMode == .log {
                 ConnectionHistoryView(model: model, history: model.history)
                     .background(model.theme.background.color)
@@ -611,8 +740,11 @@ public struct DesktopView: View {
     }
 
     private func paneDropTarget(_ target: UUID) -> PaneDropTarget {
-        PaneDropTarget(target: target, accent: model.theme.accent.color,
-                       accepts: { [model] dragged in model.canSplit(dragged) && model.canSplit(target) }) { dragged, edge in
+        PaneDropTarget(
+            target: target,
+            accent: model.theme.accent.color,
+            accepts: { [model] dragged in model.canSplit(dragged) && model.canSplit(target) }
+        ) { dragged, edge in
             model.placeTab(dragged, at: edge, of: target)
         }
     }
@@ -627,8 +759,13 @@ public struct DesktopView: View {
             // Ratios are kept per pair of panes, so moving one divider leaves the others where they were.
             let key = "\(first.tabIDs[0])|\(second.tabIDs[0])"
             let ratio = Binding(get: { splitRatios[key] ?? 0.5 }, set: { splitRatios[key] = $0 })
-            return AnyView(PaneSplitView(axis: axis, ratio: ratio, first: paneTree(first), second: paneTree(second),
-                                         dividerColor: model.theme.accent.color))
+            return AnyView(PaneSplitView(
+                axis: axis,
+                ratio: ratio,
+                first: paneTree(first),
+                second: paneTree(second),
+                dividerColor: model.theme.accent.color
+            ))
         }
     }
 
@@ -638,24 +775,32 @@ public struct DesktopView: View {
         let classic = model.layout != .native
         // Classic and Workbench draw square, edge-to-edge panes; the Default layout floats rounded cards.
         let shape = RoundedRectangle(cornerRadius: classic ? 0 : 10, style: .continuous)
-        return SessionPane(model: model, tab: tab, compact: inSplit, dockedFiles: model.layout == .transfer,
-                           flat: classic, showsHeader: !classic || inSplit)
-            .id(tab.id)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(model.theme.background.color)
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(focused ? model.theme.accent.color.opacity(0.75) : model.theme.foreground.color.opacity(0.08),
-                                   lineWidth: focused ? 1.5 : 1)
-                    .allowsHitTesting(false)
+        return SessionPane(
+            model: model,
+            tab: tab,
+            compact: inSplit,
+            dockedFiles: model.layout == .transfer,
+            flat: classic,
+            showsHeader: !classic || inSplit
+        )
+        .id(tab.id)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(model.theme.background.color)
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(
+                focused ? model.theme.accent.color.opacity(0.75) : model.theme.foreground.color.opacity(0.08),
+                lineWidth: focused ? 1.5 : 1
+            )
+            .allowsHitTesting(false)
+        }
+        .overlay {
+            if model.broadcastInput && inSplit {
+                shape.strokeBorder(Color.orange.opacity(0.85), lineWidth: 2).allowsHitTesting(false)
             }
-            .overlay {
-                if model.broadcastInput && inSplit {
-                    shape.strokeBorder(Color.orange.opacity(0.85), lineWidth: 2).allowsHitTesting(false)
-                }
-            }
-            .simultaneousGesture(TapGesture().onEnded { model.selectTab(tab.id, focusTerminal: false) })
-            .modifier(paneDropTarget(tab.id))
+        }
+        .simultaneousGesture(TapGesture().onEnded { model.selectTab(tab.id, focusTerminal: false) })
+        .modifier(paneDropTarget(tab.id))
     }
 
     var workspaceDivider: some View {
@@ -721,24 +866,33 @@ public struct DesktopView: View {
             panel.showsHiddenFiles = true
             panel.directoryURL = standard.deletingLastPathComponent()
             panel.prompt = T("Review hosts")
-            if panel.runModal() == .OK { url = panel.url }
+            if panel.runModal() == .OK {
+                url = panel.url
+            }
         }
         if let url {
             importRequest = FolderImportRequest(url: url, parent: model.sessionTree.destination, source: .openSSHConfig)
         }
     }
-
 }
 
 enum WorkspaceSidebar {
     // A collapsed panel overrides the default file sidebar for the current window.
-    case commands, themes, browser, collapsed
+    case commands
+    case themes
+    case browser
+    case collapsed
 }
 
 struct FolderImportRequest: Identifiable {
     /// Where saved sessions come from, in menu order. Each is read into the same preview before anything is saved.
     enum Source: CaseIterable {
-        case gloamux, xshellFolder, mobaXterm, putty, openSSHConfig, csv
+        case gloamux
+        case xshellFolder
+        case mobaXterm
+        case putty
+        case openSSHConfig
+        case csv
 
         /// The import menu's item.
         var menuTitle: String {
@@ -764,12 +918,15 @@ struct FolderImportRequest: Identifiable {
             }
         }
 
-        var symbol: String { self == .xshellFolder ? "folder.badge.plus" : self == .csv ? "tablecells" : "doc.text" }
+        var symbol: String {
+            self == .xshellFolder ? "folder.badge.plus" : self == .csv ? "tablecells" : "doc.text"
+        }
 
         /// File name extensions offered in the open panel.
         var fileExtensions: [String] {
             switch self {
-            case .xshellFolder, .openSSHConfig: return []
+            case .xshellFolder,
+                 .openSSHConfig: return []
             case .mobaXterm: return ["mxtsessions", "ini"]
             case .putty: return ["reg"]
             case .csv: return ["csv", "txt", "tsv"]
@@ -788,6 +945,7 @@ struct FolderImportRequest: Identifiable {
             }
         }
     }
+
     let id = UUID()
     let url: URL
     let parent: UUID?
@@ -800,7 +958,8 @@ enum PaneDrag {
     /// The tab being dragged, so a pane does not offer to split around itself.
     @MainActor static var current: UUID?
 
-    @MainActor static func provider(for id: UUID) -> NSItemProvider {
+    @MainActor
+    static func provider(for id: UUID) -> NSItemProvider {
         current = id
         return NSItemProvider(object: (prefix + id.uuidString) as NSString)
     }
@@ -826,9 +985,16 @@ private struct PaneDropTarget: ViewModifier {
             .background(GeometryReader { proxy in
                 Color.clear.onAppear { size = proxy.size }.onChange(of: proxy.size) { _, new in size = new }
             })
-            .overlay { if let hover { PaneDropHighlight(edge: hover, accent: accent).transition(.opacity) } }
+            .overlay {
+                if let hover {
+                    PaneDropHighlight(edge: hover, accent: accent).transition(.opacity)
+                }
+            }
             .animation(.easeOut(duration: 0.12), value: hover)
-            .onDrop(of: [.plainText], delegate: PaneDropDelegate(target: target, size: size, hover: $hover, accepts: accepts, place: place))
+            .onDrop(
+                of: [.plainText],
+                delegate: PaneDropDelegate(target: target, size: size, hover: $hover, accepts: accepts, place: place)
+            )
     }
 }
 
@@ -839,7 +1005,9 @@ private struct PaneDropDelegate: DropDelegate {
     let accepts: (UUID?) -> Bool
     let place: (UUID, PaneDropEdge) -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText]) }
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.plainText])
+    }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         let dragged = MainActor.assumeIsolated { PaneDrag.current }
@@ -851,7 +1019,9 @@ private struct PaneDropDelegate: DropDelegate {
         return DropProposal(operation: .move)
     }
 
-    func dropExited(info: DropInfo) { hover = nil }
+    func dropExited(info: DropInfo) {
+        hover = nil
+    }
 
     func performDrop(info: DropInfo) -> Bool {
         let edge = PaneDropEdge.at(info.location, in: size)
@@ -859,7 +1029,9 @@ private struct PaneDropDelegate: DropDelegate {
         guard let provider = info.itemProviders(for: [.plainText]).first else { return false }
         _ = provider.loadObject(ofClass: NSString.self) { object, _ in
             guard let text = object as? String, let id = PaneDrag.tabID(from: text) else { return }
-            DispatchQueue.main.async { PaneDrag.current = nil; place(id, edge) }
+            DispatchQueue.main.async { PaneDrag.current = nil
+                place(id, edge)
+            }
         }
         return true
     }
@@ -912,7 +1084,10 @@ private struct StripPlusStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(hovering ? Color.primary : Color.secondary)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
     }
@@ -922,9 +1097,16 @@ private struct StripPlusStyle: ButtonStyle {
 /// status dot, and finally show only the icon. The close button lights up only under the pointer.
 /// How tabs are drawn: flat Mac tabs, Classic boxed tabs, or Workbench rounded, numbered tabs.
 enum TabChrome: Equatable {
-    case flat, boxed, rounded
-    var height: CGFloat { self == .flat ? 34 : 28 }
-    func title(_ title: String, number: Int) -> String { self == .rounded ? "\(number). \(title)" : title }
+    case flat
+    case boxed
+    case rounded
+    var height: CGFloat {
+        self == .flat ? 34 : 28
+    }
+
+    func title(_ title: String, number: Int) -> String {
+        self == .rounded ? "\(number). \(title)" : title
+    }
 }
 
 struct StripTab: View {
@@ -965,7 +1147,9 @@ struct StripTab: View {
             // The close button takes the icon's place under the pointer, so it costs no width.
             ZStack {
                 icon.opacity(hovering && !fixedClose ? 0 : 1)
-                if hovering && !fixedClose { closeButton.transition(.opacity) }
+                if hovering && !fixedClose {
+                    closeButton.transition(.opacity)
+                }
             }
             .frame(width: 16, height: 16)
             if showsTitle {
@@ -973,31 +1157,50 @@ struct StripTab: View {
                     .foregroundStyle(selected ? .primary : .secondary)
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
-                if let environment, width >= 130 { EnvironmentBadge(environment: environment, compact: true) }
+                if let environment, width >= 130 {
+                    EnvironmentBadge(environment: environment, compact: true)
+                }
                 if lost {
                     Image(systemName: "bolt.horizontal.circle.fill").appFont(.system(size: 10)).foregroundStyle(.red)
                         .help(T("Connection lost"))
                 } else if bell && !attention {
-                    Image(systemName: "bell.fill").appFont(.system(size: 9)).foregroundStyle(theme.accent.color).help(T("The bell rang"))
+                    Image(systemName: "bell.fill").appFont(.system(size: 9)).foregroundStyle(theme.accent.color)
+                        .help(T("The bell rang"))
                 } else if attention {
                     Circle().fill(theme.accent.color).frame(width: 7, height: 7).help(T("A command finished"))
                 } else if activity {
                     Circle().stroke(theme.accent.color, lineWidth: 1.5).frame(width: 7, height: 7).help(T("New output"))
                 } else if showsDot && showsConnection && chrome != .rounded {
-                    Circle().fill(connected ? Color.green.opacity(0.85) : Color.secondary.opacity(0.35)).frame(width: 6, height: 6)
+                    Circle().fill(connected ? Color.green.opacity(0.85) : Color.secondary.opacity(0.35)).frame(
+                        width: 6,
+                        height: 6
+                    )
                 }
-                if fixedClose { closeButton }
+                if fixedClose {
+                    closeButton
+                }
             }
         }
         .padding(.horizontal, wide ? 8 : 0)
-        .frame(width: chrome == .flat ? width : max(width - 2, 30), height: chrome.height, alignment: showsTitle ? .leading : .center)
+        .frame(
+            width: chrome == .flat ? width : max(width - 2, 30),
+            height: chrome.height,
+            alignment: showsTitle
+                ? .leading
+                : .center
+        )
         .background { tabBackground }
         .overlay(alignment: .top) {
-            if let environment { Rectangle().fill(environment.color).frame(height: selected ? 3 : 2) }
-            else if selected && chrome != .rounded { Rectangle().fill(theme.accent.color).frame(height: 2) }
+            if let environment {
+                Rectangle().fill(environment.color).frame(height: selected ? 3 : 2)
+            } else if selected && chrome != .rounded {
+                Rectangle().fill(theme.accent.color).frame(height: 2)
+            }
         }
         .overlay(alignment: .trailing) {
-            if !selected && chrome == .flat { Rectangle().fill(theme.foreground.color.opacity(0.1)).frame(width: 1, height: 16) }
+            if !selected && chrome == .flat {
+                Rectangle().fill(theme.foreground.color.opacity(0.1)).frame(width: 1, height: 16)
+            }
         }
         .frame(width: width, alignment: .leading)
         .contentShape(Rectangle())
@@ -1012,18 +1215,29 @@ struct StripTab: View {
         .accessibilityAction { select() }
     }
 
-    @ViewBuilder private var tabBackground: some View {
+    @ViewBuilder
+    private var tabBackground: some View {
         switch chrome {
         case .flat:
-            if selected { theme.background.color.shadow(color: .black.opacity(0.18), radius: 3, y: -1) }
-            else if hovering { Color.primary.opacity(0.05) }
-        case .boxed, .rounded:
+            if selected {
+                theme.background.color.shadow(color: .black.opacity(0.18), radius: 3, y: -1)
+            } else if hovering {
+                Color.primary.opacity(0.05)
+            }
+        case .boxed,
+             .rounded:
             let radius: CGFloat = chrome == .boxed ? 3 : 7
             let shape = UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous)
-            shape.fill(selected ? theme.background.color : hovering ? theme.header.color.opacity(0.9) : theme.header.color.opacity(0.55))
+            shape.fill(selected
+                ? theme.background.color
+                : hovering ? theme.header.color.opacity(0.9) : theme.header.color.opacity(0.55))
                 .overlay(shape.stroke(theme.foreground.color.opacity(selected ? 0.18 : 0.1), lineWidth: 1))
                 // The selected tab joins the pane below it.
-                .overlay(alignment: .bottom) { if selected { theme.background.color.frame(height: 1.5).padding(.horizontal, 1) } }
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        theme.background.color.frame(height: 1.5).padding(.horizontal, 1)
+                    }
+                }
         }
     }
 
@@ -1088,16 +1302,25 @@ private struct DesktopHeaderControls: View {
 
     var body: some View {
         Group { controls }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in fullScreen = true }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in fullScreen = false }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+                fullScreen = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+                fullScreen = false
+            }
     }
 
-    @ViewBuilder private var controls: some View {
-        if connection.phase == .connecting { ProgressView().controlSize(.mini).padding(.horizontal, 4) }
+    @ViewBuilder
+    private var controls: some View {
+        if connection.phase == .connecting {
+            ProgressView().controlSize(.mini).padding(.horizontal, 4)
+        }
         if connection.phase == .connected {
             // The desktop follows the view's size, so full screen gives it the whole display.
-            PaneIconButton(symbol: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                           help: fullScreen ? "Exit full screen" : "Full screen") { NSApp.keyWindow?.toggleFullScreen(nil) }
+            PaneIconButton(
+                symbol: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                help: fullScreen ? "Exit full screen" : "Full screen"
+            ) { NSApp.keyWindow?.toggleFullScreen(nil) }
                 .accessibilityIdentifier("desktopFullScreenButton")
         }
         if connection.phase != .idle {
@@ -1132,18 +1355,36 @@ struct SessionPane: View {
     /// The SSH form's width, which decides how its option rows wrap.
     @State private var sshFormWidth: CGFloat = 1000
     @Environment(\.appTextScale) private var textScale
-    init(model: WorkspaceModel, tab: SessionTab, compact: Bool = false, dockedFiles: Bool = false, flat: Bool = false, showsHeader: Bool = true,
-         transferButton: Bool = false) {
-        self.model = model; self.tab = tab; self.compact = compact
-        self.dockedFiles = dockedFiles; self.flat = flat; self.showsHeader = showsHeader; self.transferButton = transferButton
+    init(
+        model: WorkspaceModel,
+        tab: SessionTab,
+        compact: Bool = false,
+        dockedFiles: Bool = false,
+        flat: Bool = false,
+        showsHeader: Bool = true,
+        transferButton: Bool = false
+    ) {
+        self.model = model
+        self.tab = tab
+        self.compact = compact
+        self.dockedFiles = dockedFiles
+        self.flat = flat
+        self.showsHeader = showsHeader
+        self.transferButton = transferButton
     }
-    private var live: Bool { tab.connected || tab.isLocal }
+
+    private var live: Bool {
+        tab.connected || tab.isLocal
+    }
+
     var body: some View {
         let _ = ViewEvaluations.note("SessionPane")
         if let desktop = tab.desktop {
             // The same slim header as a terminal, so every kind of session reads alike.
             VStack(spacing: 0) {
-                if showsHeader || !live { header }
+                if showsHeader || !live {
+                    header
+                }
                 RemoteDesktopPane(model: model, tab: tab, connection: desktop)
             }
         } else {
@@ -1153,7 +1394,9 @@ struct SessionPane: View {
 
     private var terminalPane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showsHeader || !live || tab.busy { header }
+            if showsHeader || !live || tab.busy {
+                header
+            }
             VStack(alignment: .leading, spacing: 10) {
                 if live {
                     status
@@ -1172,7 +1415,9 @@ struct SessionPane: View {
                     .layoutPriority(1)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                if live || tab.transportLost { content }
+                if live || tab.transportLost {
+                    content
+                }
             }
             .padding(flat ? (live ? 0 : 10) : compact ? 6 : 10)
         }
@@ -1181,17 +1426,34 @@ struct SessionPane: View {
             // A tagged environment frames the pane in its color, so production stands out in a split.
             if let environment = tab.environment {
                 RoundedRectangle(cornerRadius: flat ? 0 : 10, style: .continuous)
-                    .strokeBorder(environment.color.opacity(environment == .production ? 0.85 : 0.6), lineWidth: environment == .production ? 2 : 1.5)
+                    .strokeBorder(
+                        environment.color.opacity(environment == .production ? 0.85 : 0.6),
+                        lineWidth: environment == .production
+                            ? 2
+                            : 1.5
+                    )
                     .allowsHitTesting(false)
             }
         }
-        .modifier(AgentReview(model: model, tab: tab, visible: model.split?.contains(tab.id) != true || model.selection == tab.id))
-        .alert(T("Run this command?"), isPresented: Binding(get: { tab.riskyCommand != nil }, set: { _ in }), presenting: tab.riskyCommand) { _ in
+        .modifier(AgentReview(
+            model: model,
+            tab: tab,
+            visible: model.split?.contains(tab.id) != true || model.selection == tab.id
+        ))
+        .overlay(alignment: .bottomTrailing) { AgentRunNote(agents: model.agents, tab: tab.id) }
+        .alert(
+            T("Run this command?"),
+            isPresented: Binding(get: { tab.riskyCommand != nil }, set: { _ in }),
+            presenting: tab.riskyCommand
+        ) { _ in
             Button(T("Cancel"), role: .cancel) { model.confirmRiskyCommand(tab, run: false) }
             Button(T("Run"), role: .destructive) { model.confirmRiskyCommand(tab, run: true) }
         } message: { prompt in
-            Text(String(format: T("This session is tagged %@, and the command matches a pattern in Settings > Safety.\n\n%@"),
-                        T(prompt.environment.title), prompt.command))
+            Text(String(
+                format: T("This session is tagged %@, and the command matches a pattern in Settings > Safety.\n\n%@"),
+                T(prompt.environment.title),
+                prompt.command
+            ))
         }
         .textFieldStyle(.roundedBorder)
         .loginChallengeSheet(model: model, tab: tab, visible: model.split?.contains(tab.id) != true || model.selection == tab.id)
@@ -1200,21 +1462,35 @@ struct SessionPane: View {
                 Label(T("Verify this server"), systemImage: "key.horizontal").appFont(.title2.bold())
                 Text(prompt.endpoint).appFont(.headline)
                 Text(T("Compare this fingerprint with the server administrator before trusting this connection."))
-                Text(prompt.fingerprint).appFont(.system(.body, design: .monospaced)).textSelection(.enabled).accessibilityIdentifier("hostFingerprint")
-                DialogActions(cancel: { model.answerHostKey(tab, approve: false) }, title: T("Trust and connect"), returnConfirms: false,
-                              identifier: "trustHostButton") { model.answerHostKey(tab, approve: true) }
+                Text(prompt.fingerprint).appFont(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    .accessibilityIdentifier("hostFingerprint")
+                DialogActions(
+                    cancel: { model.answerHostKey(tab, approve: false) },
+                    title: T("Trust and connect"),
+                    returnConfirms: false,
+                    identifier: "trustHostButton"
+                ) { model.answerHostKey(tab, approve: true) }
             }.padding(24).frame(width: 530)
         }
         .sheet(item: $reviewedHostKey) { change in
             VStack(alignment: .leading, spacing: 14) {
                 Label(T("Host key changed"), systemImage: "exclamationmark.shield").appFont(.title2.bold())
                 Text(change.endpoint).appFont(.headline).textSelection(.enabled)
-                Text(T("Confirm the new fingerprint from the server console or with your administrator before updating the saved key."))
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    T(
+                        "Confirm the new fingerprint from the server console or with your administrator before updating the saved key."
+                    )
+                )
+                .fixedSize(horizontal: false, vertical: true)
                 fingerprint(T("Saved fingerprint"), value: change.savedFingerprint)
                 fingerprint(T("New fingerprint"), value: change.receivedFingerprint)
-                DialogActions(cancel: { reviewedHostKey = nil }, title: T("Update key and reconnect"), warns: true, returnConfirms: false,
-                              identifier: "updateHostKeyButton") {
+                DialogActions(
+                    cancel: { reviewedHostKey = nil },
+                    title: T("Update key and reconnect"),
+                    warns: true,
+                    returnConfirms: false,
+                    identifier: "updateHostKeyButton"
+                ) {
                     reviewedHostKey = nil
                     Task { await model.updateHostKeyAndReconnect(tab, change: change) }
                 }
@@ -1234,9 +1510,20 @@ struct SessionPane: View {
                 namingConnection = false
             }
         }
-        .task { if CommandLine.arguments.contains("--capture-files") { tab.showsFiles = true } }
-        .task(id: tab.connected) { if tab.connected { await showSelectedPanel() } }
-        .onChange(of: tab.identityPath) { _, _ in tab.password = ""; tab.keyPassphrase = ""; tab.error = nil }
+        .task {
+            if CommandLine.arguments.contains("--capture-files") {
+                tab.showsFiles = true
+            }
+        }
+        .task(id: tab.connected) {
+            if tab.connected {
+                await showSelectedPanel()
+            }
+        }
+        .onChange(of: tab.identityPath) { _, _ in tab.password = ""
+            tab.keyPassphrase = ""
+            tab.error = nil
+        }
         .task(id: tab.identityPath) { keyNeedsPassphrase = await Self.needsPassphrase(tab.identityPath) }
         .task(id: jumpKeyPaths) {
             var encrypted: Set<String> = []
@@ -1247,13 +1534,18 @@ struct SessionPane: View {
         .onChange(of: tab.jumpPath) { _, path in
             // A secret typed for a hop that is no longer listed is dropped.
             tab.jumpSecrets = tab.jumpSecrets.filter { path.contains($0.key) }
-            if !path.isEmpty { tab.useProxy = false }
+            if !path.isEmpty {
+                tab.useProxy = false
+            }
         }
     }
 
     /// Connection progress and the last error, shown above the terminal or under the sign-in form.
-    @ViewBuilder private var status: some View {
-        if let progress = tab.progress { ProgressView(value: progress).tint(model.theme.accent.color) }
+    @ViewBuilder
+    private var status: some View {
+        if let progress = tab.progress {
+            ProgressView(value: progress).tint(model.theme.accent.color)
+        }
         if let error = tab.error {
             HStack(alignment: .top) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -1264,22 +1556,40 @@ struct SessionPane: View {
                         .foregroundStyle(model.theme.foreground.color)
                         .accessibilityIdentifier("reviewHostKeyButton")
                 }
-                Button { tab.error = nil; tab.hostKeyChange = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
-            }.appFont(.callout).foregroundStyle(.red).padding(8).background(.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                Button { tab.error = nil
+                    tab.hostKeyChange = nil
+                } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+            }.appFont(.callout).foregroundStyle(.red).padding(8).background(
+                .red.opacity(0.06),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
         }
     }
 
     /// Remote files live in the file sidebar, the SFTP rail, or the transfer window, so a pane always shows its terminal.
-    @ViewBuilder private var content: some View {
+    @ViewBuilder
+    private var content: some View {
         if tab.connected && !tab.terminalReady && !tab.terminalStarting && tab.ftpSecurity == nil {
             Button(T("Open terminal")) { Task { await model.startTerminal(tab) } }
         }
         TerminalDisplay(tab: tab, model: model)
-            .background { if terminalOpacity < 1 { TerminalBackdrop() } }
+            .background {
+                if terminalOpacity < 1 {
+                    TerminalBackdrop()
+                }
+            }
             .overlay(alignment: .topTrailing) { TerminalFindBar(model: model, tab: tab) }
             .overlay(alignment: .bottom) {
                 if let transfer = tab.zmodem {
-                    ZmodemBar(transfer: transfer, cancel: { model.cancelZmodem(tab) }, close: { if tab.zmodem === transfer { tab.zmodem = nil } })
+                    ZmodemBar(
+                        transfer: transfer,
+                        cancel: { model.cancelZmodem(tab) },
+                        close: {
+                            if tab.zmodem === transfer {
+                                tab.zmodem = nil
+                            }
+                        }
+                    )
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: flat ? 0 : 8)).accessibilityIdentifier("terminalOutput")
@@ -1296,53 +1606,85 @@ struct SessionPane: View {
         return HStack(spacing: 4) {
             HStack(spacing: 7) {
                 Circle().fill(tab.connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 6, height: 6)
-                Image(systemName: tab.container?.tool.symbol ?? (tab.isLocal ? "apple.logo" : "network")).appFont(.system(size: 11)).foregroundStyle(.secondary)
-                Text(tab.container != nil ? tab.host : tab.isLocal ? "127.0.0.1" : tab.host.isEmpty ? T("New connection") : tab.host)
+                Image(systemName: tab.container?.tool.symbol ?? (tab.isLocal ? "apple.logo" : "network"))
+                    .appFont(.system(size: 11)).foregroundStyle(.secondary)
+                Text(tab.container != nil
+                    ? tab.host
+                    : tab.isLocal ? "127.0.0.1" : tab.host.isEmpty ? T("New connection") : tab.host)
                     .appFont(.system(size: 12, weight: .semibold, design: .monospaced)).lineLimit(1)
                 Text(subtitle).appFont(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                 if let title = tab.programTitle {
                     Text(title).appFont(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         .help(title)
                 }
-                if tab.busy || tab.terminalStarting { ProgressView().controlSize(.mini) }
+                if tab.busy || tab.terminalStarting {
+                    ProgressView().controlSize(.mini)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onDrag { PaneDrag.provider(for: tab.id) }
             .help(T("Drag onto a pane to split it"))
-            if tab.connected && tab.route.count > 1 { RouteHeaderButton(model: model, tab: tab) }
+            if tab.connected && tab.route.count > 1 {
+                RouteHeaderButton(model: model, tab: tab)
+            }
 
-            if let environment = tab.environment { EnvironmentBadge(environment: environment) }
+            if let environment = tab.environment {
+                EnvironmentBadge(environment: environment)
+            }
             RecordingIndicator(model: model, tab: tab)
             LogIndicator(model: model, tab: tab, logs: model.logs)
             if tab.readOnly {
-                PaneIconButton(symbol: "lock.fill", active: true, activeColor: .orange, help: "Read-only: click to allow typing") {
+                PaneIconButton(
+                    symbol: "lock.fill",
+                    active: true,
+                    activeColor: .orange,
+                    help: "Read-only: click to allow typing"
+                ) {
                     model.toggleReadOnly(tab)
                 }
                 .accessibilityIdentifier("readOnlyButton")
             }
-            if let desktop = tab.desktop { DesktopHeaderControls(connection: desktop) }
-            else { CommandStatusButton(model: model, tab: tab) }
+            if let desktop = tab.desktop {
+                DesktopHeaderControls(connection: desktop)
+            } else {
+                CommandStatusButton(model: model, tab: tab)
+            }
             if transferButton && tab.connected && !tab.isLocal {
-                PaneIconButton(symbol: "folder", help: "Show this server's files in the main window") { model.openFileTransfer(for: tab) }
-                    .accessibilityIdentifier("fileTransferButton")
+                PaneIconButton(symbol: "folder", help: "Show this server's files in the main window") {
+                    model.openFileTransfer(for: tab)
+                }
+                .accessibilityIdentifier("fileTransferButton")
             }
             if !tab.isLocal && tab.desktop == nil {
                 PaneIconButton(symbol: "arrow.left.arrow.right", help: "Port forwarding") { forwarding = true }
                     .accessibilityIdentifier("portForwardingButton")
             }
             if model.split?.contains(tab.id) == true {
-                PaneIconButton(symbol: "dot.radiowaves.left.and.right", active: model.broadcastInput, activeColor: .orange,
-                               help: model.broadcastInput ? "Stop typing into all panes" : "Type into all panes") { model.toggleBroadcastInput() }
-                    .accessibilityIdentifier("broadcastInputButton")
+                PaneIconButton(
+                    symbol: "dot.radiowaves.left.and.right",
+                    active: model.broadcastInput,
+                    activeColor: .orange,
+                    help: model.broadcastInput ? "Stop typing into all panes" : "Type into all panes"
+                ) {
+                    model.toggleBroadcastInput()
+                }
+                .accessibilityIdentifier("broadcastInputButton")
                 let maximized = model.maximizedPane == tab.id
-                PaneIconButton(symbol: maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                               help: maximized ? "Restore pane" : "Maximize pane") {
+                PaneIconButton(
+                    symbol: maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                    help: maximized ? "Restore pane" : "Maximize pane"
+                ) {
                     model.toggleMaximizedPane(tab.id)
                 }
                 .accessibilityIdentifier("maximizePaneButton")
             }
-            PaneIconButton(symbol: "xmark", help: tab.connected || tab.busy ? "Disconnect and close this session" : "Close connection") {
+            PaneIconButton(
+                symbol: "xmark",
+                help: tab.connected || tab.busy
+                    ? "Disconnect and close this session"
+                    : "Close connection"
+            ) {
                 model.requestClose(tab)
             }
             .accessibilityIdentifier("disconnectButton")
@@ -1356,18 +1698,31 @@ struct SessionPane: View {
     private var subtitle: String {
         // "rdp, alice" like "ssh, alice".
         if let desktop = tab.desktop {
-            return ([desktop.profile.tool.rawValue] + [desktop.profile.user].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: ", ")
+            return ([desktop.profile.tool.rawValue] + [desktop.profile.user].compactMap { $0 }.filter { !$0.isEmpty })
+                .joined(separator: ", ")
         }
-        if !tab.connected && !tab.busy { return T(tab.status) }
-        if let container = tab.container { return container.tool.title }
-        if tab.isLocal { return "local, \(tab.username)" }
+        if !tab.connected && !tab.busy {
+            return T(tab.status)
+        }
+        if let container = tab.container {
+            return container.tool.title
+        }
+        if tab.isLocal {
+            return "local, \(tab.username)"
+        }
         return "ssh, \(SessionKey.masked(tab.username))"
     }
 
-    private var isNewConnection: Bool { tab.newConnectionType != nil && tab.savedSessionID == nil && !tab.transportLost }
+    private var isNewConnection: Bool {
+        tab.newConnectionType != nil && tab.savedSessionID == nil && !tab.transportLost
+    }
 
-    @ViewBuilder private var connectionForm: some View {
-        if isNewConnection { newConnectionSections } else { sshForm.padding(14).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10)) }
+    @ViewBuilder
+    private var connectionForm: some View {
+        if isNewConnection { newConnectionSections } else { sshForm.padding(14).background(
+            .quaternary.opacity(0.4),
+            in: RoundedRectangle(cornerRadius: 10)
+        ) }
     }
 
     /// A new connection lists Local, SSH, RDP, VNC, and other connections from top to bottom; the chosen one is open
@@ -1379,7 +1734,7 @@ struct SessionPane: View {
                 let open = (tab.newConnectionType ?? .ssh) == type
                 VStack(alignment: .leading, spacing: 2) {
                     Button {
-                        NewConnectionType.last = type   // The next new connection opens here.
+                        NewConnectionType.last = type // The next new connection opens here.
                         withAnimation(.easeOut(duration: 0.15)) { tab.newConnectionType = type }
                     } label: {
                         connectionRowLabel(type, open: open)
@@ -1389,7 +1744,9 @@ struct SessionPane: View {
                     .accessibilityIdentifier("newConnection-" + type.rawValue)
                     .accessibilityLabel(T(type.shortTitle))
                     .accessibilityHint(T(type.subtitle))
-                    if open { sectionForm(type) }
+                    if open {
+                        sectionForm(type)
+                    }
                 }
                 .background(.quaternary.opacity(open ? 0.4 : 0.2), in: RoundedRectangle(cornerRadius: 10))
             }
@@ -1400,8 +1757,14 @@ struct SessionPane: View {
     private func sectionForm(_ type: NewConnectionType) -> some View {
         Group {
             if let tool = type.editorTool {
-                ContainerSessionEditor(model: model, editing: nil, tool: tool.opensDesktop ? tool : NewConnectionType.lastOtherTool,
-                                       draftTab: tab).id(tool)
+                ContainerSessionEditor(
+                    model: model,
+                    editing: nil,
+                    tool: tool.opensDesktop
+                        ? tool
+                        : NewConnectionType.lastOtherTool,
+                    draftTab: tab
+                ).id(tool)
             } else {
                 sshForm
             }
@@ -1414,7 +1777,7 @@ struct SessionPane: View {
         let type = NewConnectionType.local
         return Button {
             guard !openingLocal else { return }
-            NewConnectionType.last = type   // The next new connection leaves every section closed.
+            NewConnectionType.last = type // The next new connection leaves every section closed.
             // Show the click first; building the terminal takes a moment, which held the click up with no sign of it.
             openingLocal = true
             Task {
@@ -1424,9 +1787,9 @@ struct SessionPane: View {
             }
         } label: {
             connectionRowLabel(type, open: false, working: openingLocal)
-            .background(Color.green.opacity(openingLocal ? 0.22 : 0.12), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.green.opacity(0.4), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+                .background(Color.green.opacity(openingLocal ? 0.22 : 0.12), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.green.opacity(0.4), lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .disabled(tab.busy)
@@ -1462,8 +1825,9 @@ struct SessionPane: View {
 
     private var sshForm: some View {
         VStack(alignment: .leading, spacing: 14) {
-            let credentialLayout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) :
-                AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            let credentialLayout = compact
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             credentialLayout {
                 HStack(alignment: .top, spacing: 10) {
                     field("Host") { TextField("server.example.com", text: $tab.host).accessibilityIdentifier("hostField") }
@@ -1478,8 +1842,11 @@ struct SessionPane: View {
                             Label(T("Keys from the SSH agent"), systemImage: "key.horizontal").foregroundStyle(.secondary)
                         }
                     } else if tab.identityPath == nil {
-                        field("Password or vault entry") { SecureField(T("Password or vault entry"), text: $tab.password).accessibilityIdentifier("passwordField") }
-                            .frame(maxWidth: 230)
+                        field("Password or vault entry") {
+                            SecureField(T("Password or vault entry"), text: $tab.password)
+                                .accessibilityIdentifier("passwordField")
+                        }
+                        .frame(maxWidth: 230)
                     } else if keyNeedsPassphrase {
                         // Only an encrypted key file has a passphrase; the Gloamux key and unencrypted keys do not.
                         field("Key passphrase") { SecureField(T("Key passphrase"), text: $tab.keyPassphrase) }
@@ -1503,16 +1870,23 @@ struct SessionPane: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     if sshFormWidth >= 480 * textScale {
-                        HStack { keyOptions; Spacer(minLength: 8); savePasswordButton }
+                        HStack { keyOptions
+                            Spacer(minLength: 8)
+                            savePasswordButton
+                        }
                     } else {
-                        VStack(alignment: .leading, spacing: 8) { keyOptions; savePasswordButton }
+                        VStack(alignment: .leading, spacing: 8) { keyOptions
+                            savePasswordButton
+                        }
                     }
                     if tab.jumpPath.isEmpty {
                         HStack { proxyOptions(hostWidth: nil) }
                     }
                 }
             }
-            if !tab.jumpPath.isEmpty { jumpHostCards }
+            if !tab.jumpPath.isEmpty {
+                jumpHostCards
+            }
             HStack {
                 addJumpHostButton
                 // The main button sits where filling in ends, as in a macOS dialog; Return does the same.
@@ -1524,7 +1898,7 @@ struct SessionPane: View {
                             namingConnection = true
                         }
                         .disabled(tab.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                                  tab.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            tab.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .buttonStyle(.appTinted).tint(model.theme.accent.color)
                         .accessibilityIdentifier("saveConnectionButton")
                     }
@@ -1552,7 +1926,11 @@ struct SessionPane: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(T("SSH jump hosts")).appFont(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                InfoButton(T("Gloamux connects to these in order, from the top, and reaches this server from the last one. A password typed here is used for this connection only; after it works, it is remembered like any other."))
+                InfoButton(
+                    T(
+                        "Gloamux connects to these in order, from the top, and reaches this server from the last one. A password typed here is used for this connection only; after it works, it is remembered like any other."
+                    )
+                )
             }
             ForEach(Array(tab.jumpPath.enumerated()), id: \.element) { index, id in
                 jumpHostCard(index: index, id: id)
@@ -1568,15 +1946,24 @@ struct SessionPane: View {
             set: { new in
                 guard let new, let position = tab.jumpPath.firstIndex(of: id) else { return }
                 tab.jumpPath[position] = new
-            })
+            }
+        )
         return HStack(spacing: 8) {
             Text(verbatim: "\(index + 1)").appFont(.callout.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary).frame(minWidth: 16)
-            JumpHostPicker(store: model.sessionTree, excluding: tab.savedSessionID, selection: selection,
-                           fills: true, hidden: others, allowsNone: false)
-                .frame(maxWidth: 300)
-            if let jump = model.sessionTree.node(id)?.connection,
-               jump.identityPath.map({ jumpKeysNeedingPassphrase.contains($0) }) ?? (jump.usesAgent != true) {
+            JumpHostPicker(
+                store: model.sessionTree,
+                excluding: tab.savedSessionID,
+                selection: selection,
+                fills: true,
+                hidden: others,
+                allowsNone: false
+            )
+            .frame(maxWidth: 300)
+            if
+                let jump = model.sessionTree.node(id)?.connection,
+                jump.identityPath.map({ jumpKeysNeedingPassphrase.contains($0) }) ?? (jump.usesAgent != true)
+            {
                 let title = jump.identityPath == nil ? "Jump host password" : "Jump host key passphrase"
                 SecureField(T(title), text: Binding(get: { tab.jumpSecrets[id] ?? "" }, set: { tab.jumpSecrets[id] = $0 }))
                     .frame(maxWidth: 220)
@@ -1603,22 +1990,28 @@ struct SessionPane: View {
     private var addJumpHostButton: some View {
         let candidates = model.sessionTree.jumpCandidates(excluding: tab.savedSessionID).filter { !tab.jumpPath.contains($0.id) }
         return Button {
-            if let next = candidates.first { tab.jumpPath.append(next.id) }
+            if let next = candidates.first {
+                tab.jumpPath.append(next.id)
+            }
         } label: {
             Label(T("Add jump host"), systemImage: "plus")
         }
         .disabled(candidates.isEmpty || tab.jumpPath.count >= SessionTreeStore.maximumJumpHops)
-        .help(T(candidates.isEmpty && tab.jumpPath.isEmpty ? "Save another SSH session first to use it as a jump host." : "Connect through another saved SSH session"))
-        .accessibilityIdentifier("addJumpHostButton")
+        .help(T(candidates.isEmpty && tab.jumpPath.isEmpty
+                ? "Save another SSH session first to use it as a jump host."
+                : "Connect through another saved SSH session"))
+            .accessibilityIdentifier("addJumpHostButton")
     }
 
-    @ViewBuilder private var keyOptions: some View {
+    @ViewBuilder
+    private var keyOptions: some View {
         IdentityFilePicker(path: $tab.identityPath) { Task { await model.removeKey(from: tab) } }
         Toggle(T("SSH agent"), isOn: $tab.useAgent).toggleStyle(.checkbox).fixedSize()
             .help(T("Offer the SSH agent's keys before the key file"))
     }
 
-    @ViewBuilder private func proxyOptions(hostWidth: CGFloat?) -> some View {
+    @ViewBuilder
+    private func proxyOptions(hostWidth: CGFloat?) -> some View {
         Toggle(T("Proxy"), isOn: $tab.useProxy).toggleStyle(.checkbox).fixedSize()
         if tab.useProxy {
             ProxyKindPicker(kind: $tab.proxyKind).frame(width: 92)
@@ -1627,7 +2020,8 @@ struct SessionPane: View {
         }
     }
 
-    @ViewBuilder private var savePasswordButton: some View {
+    @ViewBuilder
+    private var savePasswordButton: some View {
         // Without a vault there is nothing to add to: passwords that sign in are remembered on this Mac.
         if tab.identityPath == nil && !tab.useAgent && model.vaultState != "Not configured" {
             let stored = model.vaultEntries.contains(tab.credentialID)
@@ -1639,7 +2033,9 @@ struct SessionPane: View {
                         .disabled(!unlocked || tab.password.isEmpty)
                     Button(T("Remove from vault…"), role: .destructive) { confirmingVaultRemoval = true }
                         .disabled(!unlocked)
-                    if !unlocked { Text(T("Unlock the password vault to change it.")) }
+                    if !unlocked {
+                        Text(T("Unlock the password vault to change it."))
+                    }
                 } label: {
                     Label(T("In vault"), systemImage: "checkmark.shield.fill")
                 }
@@ -1649,7 +2045,7 @@ struct SessionPane: View {
                 .accessibilityIdentifier("inVaultMark")
                 .confirmationDialog(T("Remove this password from the vault?"), isPresented: $confirmingVaultRemoval) {
                     Button(T("Remove"), role: .destructive) { Task { await model.removeFromVault(tab) } }
-                    Button(T("Cancel"), role: .cancel) {}
+                    Button(T("Cancel"), role: .cancel) { }
                 } message: {
                     Text(T("The next connection to this account asks for the password."))
                 }
@@ -1663,7 +2059,8 @@ struct SessionPane: View {
                 .disabled(model.vaultState != "Unlocked")
                 .help(T(model.vaultState != "Unlocked"
                         ? "Unlock the password vault to keep a copy of this password there."
-                        : "Keeps a copy of this password in the master-password vault. Passwords that sign in are remembered on this Mac without it."))
+                        :
+                        "Keeps a copy of this password in the master-password vault. Passwords that sign in are remembered on this Mac without it."))
                 .accessibilityIdentifier("addToVaultButton")
             }
         }
@@ -1682,19 +2079,22 @@ struct SessionPane: View {
             content()
         }
     }
+
     private func fingerprint(_ label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label).appFont(.caption).foregroundStyle(.secondary)
             Text(value).appFont(.body.monospaced()).textSelection(.enabled)
         }
     }
+
     private func showSelectedPanel() async {
         guard tab.connected else { return }
         // A session that opened to its files waits for Open terminal instead of asking for one.
-        if (!tab.showsFiles || dockedFiles) && !tab.terminalReady { await model.startTerminal(tab) }
+        if (!tab.showsFiles || dockedFiles) && !tab.terminalReady {
+            await model.startTerminal(tab)
+        }
     }
 }
-
 
 /// What the window toolbar shows. The toolbar is rebuilt only when one of these changes.
 struct WorkspaceToolbarState: Equatable {
@@ -1723,7 +2123,9 @@ struct WorkspaceToolbarHost<Content: ToolbarContent>: View, Equatable {
         Color.clear.frame(width: 0, height: 0).toolbar(content: content).buttonStyle(.automatic)
     }
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.state == rhs.state }
+    static func ==(lhs: Self, rhs: Self) -> Bool {
+        lhs.state == rhs.state
+    }
 }
 
 private extension View {
@@ -1737,5 +2139,7 @@ private extension View {
 struct TabObserver<Content: View>: View {
     @ObservedObject var tab: SessionTab
     @ViewBuilder let content: (SessionTab) -> Content
-    var body: some View { content(tab) }
+    var body: some View {
+        content(tab)
+    }
 }

@@ -1,6 +1,6 @@
-import XCTest
 import Foundation
 @testable import Ssh
+import XCTest
 
 /// The connection form shows the passphrase field only for keys that have one.
 final class KeyPassphraseTests: XCTestCase {

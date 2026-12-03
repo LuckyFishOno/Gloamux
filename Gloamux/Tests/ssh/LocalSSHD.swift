@@ -10,7 +10,8 @@ final class LocalSSHD {
     private let process = Process()
 
     static var available: Bool {
-        FileManager.default.isExecutableFile(atPath: "/usr/sbin/sshd") && FileManager.default.isExecutableFile(atPath: "/usr/bin/ssh-keygen")
+        FileManager.default.isExecutableFile(atPath: "/usr/sbin/sshd") && FileManager.default
+            .isExecutableFile(atPath: "/usr/bin/ssh-keygen")
     }
 
     /// `sftp: false` leaves out the SFTP subsystem, like a server that allows only scp.
@@ -43,21 +44,29 @@ final class LocalSSHD {
         try process.run()
         // Wait until the listener accepts connections.
         for _ in 0..<50 {
-            if Self.canConnect(port: port) { return }
+            if Self.canConnect(port: port) {
+                return
+            }
             usleep(100_000)
         }
         stop()
         throw XCTSkip("The local sshd did not start.")
     }
 
-    func path(_ name: String) -> String { directory.appendingPathComponent(name).path }
+    func path(_ name: String) -> String {
+        directory.appendingPathComponent(name).path
+    }
 
     /// Creates a key with ssh-keygen, authorizes its public half, and returns the private key path.
     @discardableResult
     func addKey(_ name: String, type: String, bits: Int? = nil, passphrase: String = "", format: String? = nil) throws -> URL {
         var arguments = ["-q", "-t", type, "-N", passphrase, "-f", path(name), "-C", name]
-        if let bits { arguments += ["-b", String(bits)] }
-        if let format { arguments += ["-m", format] }
+        if let bits {
+            arguments += ["-b", String(bits)]
+        }
+        if let format {
+            arguments += ["-m", format]
+        }
         try Self.run("/usr/bin/ssh-keygen", arguments)
         try authorize(publicKey: String(contentsOfFile: path(name + ".pub"), encoding: .utf8))
         return URL(fileURLWithPath: path(name))
@@ -77,7 +86,9 @@ final class LocalSSHD {
             process.terminate()
             let deadline = Date().addingTimeInterval(5)
             while process.isRunning && Date() < deadline { usleep(10_000) }
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            if process.isRunning {
+                kill(process.processIdentifier, SIGKILL)
+            }
         }
         try? FileManager.default.removeItem(at: directory)
     }
@@ -90,7 +101,8 @@ final class LocalSSHD {
         task.arguments = arguments
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
-        try task.run(); task.waitUntilExit()
+        try task.run()
+        task.waitUntilExit()
         guard task.terminationStatus == 0 else { throw XCTSkip("\(tool) failed") }
     }
 
@@ -103,7 +115,10 @@ final class LocalSSHD {
         address.sin_port = in_port_t(UInt16(port).bigEndian)
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
         return withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0 }
+            $0
+                .withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    connect(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+                }
         }
     }
 }

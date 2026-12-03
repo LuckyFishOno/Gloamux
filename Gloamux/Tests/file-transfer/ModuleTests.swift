@@ -1,14 +1,17 @@
-import XCTest
-import GloamuxShared
 @testable import FileTransfer
+import GloamuxShared
+import XCTest
 
 final class FileTransferFeatureTests: XCTestCase {
-    func testDeclaresPlannedInterface() { XCTAssertEqual(FileTransferFeature.id, "file-transfer"); XCTAssertEqual(FileTransferFeature.contractSha256, "8ca3aa058410706421eab53c4e6b6271c3c454be01256bb1976cab0bb2ce0243") }
+    func testDeclaresPlannedInterface() {
+        XCTAssertEqual(FileTransferFeature.id, "file-transfer")
+        XCTAssertEqual(FileTransferFeature.contractSha256, "8ca3aa058410706421eab53c4e6b6271c3c454be01256bb1976cab0bb2ce0243")
+    }
 
     func testDirectoryBitFromPermissions() {
         XCTAssertTrue(RemoteEntry.isDirectory(permissions: 0o040755))
-        XCTAssertFalse(RemoteEntry.isDirectory(permissions: 0o100644))  // regular file
-        XCTAssertFalse(RemoteEntry.isDirectory(permissions: 0o120777))  // symlink
+        XCTAssertFalse(RemoteEntry.isDirectory(permissions: 0o100644)) // regular file
+        XCTAssertFalse(RemoteEntry.isDirectory(permissions: 0o120777)) // symlink
         XCTAssertFalse(RemoteEntry.isDirectory(permissions: nil))
     }
 
@@ -23,6 +26,9 @@ final class FileTransferFeatureTests: XCTestCase {
         let ready = try FileTransferFeature.run(FeatureRequest(payload: ""), dependencies: FeatureOutputs([:]))
         XCTAssertTrue(ready.payload.contains("\"ready\":true"))
         XCTAssertTrue(ready.payload.contains("SFTP"))
-        XCTAssertThrowsError(try FileTransferFeature.run(FeatureRequest(payload: #"{"op":"upload"}"#), dependencies: FeatureOutputs([:])))
+        XCTAssertThrowsError(try FileTransferFeature.run(
+            FeatureRequest(payload: #"{"op":"upload"}"#),
+            dependencies: FeatureOutputs([:])
+        ))
     }
 }

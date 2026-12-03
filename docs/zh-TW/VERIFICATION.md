@@ -4,6 +4,79 @@
 
 本頁依版本記錄每次發布背後的檢查，最新的在前。原始的 2026 年 11 月 24 日架構與壓力測試基準，使用 `b1e4638` 之上、收錄於 Gloamux 1.2 (build 3) 的修改，測試套件位於 `build/Gloamux.app`。
 
+
+
+## 測試腳本、審核視窗與回饋通知信（收錄於 1.9；2026 年 12 月 3 日）
+
+- **變更前的完整測試：** Swift 完整測試 **687 項，0 失敗**（外部檢查照舊略過）。
+- **腳本：** `feature-check.py` 新增 `gloamux feedback`（逐欄核對三種 `--dry-run` 內容、七種必須以結束碼 2 結束且標準輸出為空的用法錯誤，以及 `--help` 列出這個指令；不會真的送出），以及含 shell 語法的 MCP `run_command`：必須等待審核、25 秒後回答 `waiting`，且不得寫出標記檔。`stress-test.py` 為測試連線開啟唯讀指令，並新增 **MCP 唯讀指令** 階段：連續 60 次 `run_command`，再由四個代理同時執行 60 次，逐一核對輸出、結束碼與未經審核；2.4 MB 的檔案要截在 64 KB 上限；含 shell 語法的指令要被擋下等待審核。
+- **結果：** 在重建的副本（`local.gloamux.uitest-parity`）中，feature-check **59/59**，完整壓力測試 **19/19 個階段**：唯讀指令連續執行中位數 144 ms、p95 147 ms，四個代理同時執行 p95 146 ms、每秒 28 次；30 個分頁各輸出一百萬行，每秒 607,998 行；App 記憶體高峰 855 MB，關閉分頁後 264 MB、heap 44.7 MB。擁有者的 `local.gloamux.desktop` 偏好設定與快照一致；副本的偏好設定與快取已刪除。
+- **修正：審核視窗。** 製作 README 圖片時發現 AI 代理審核視窗把指令方塊壓成一條細縫，`gzip logs/app.log.1` 只露出上半截，旁邊還有捲軸。現在方塊依指令高度顯示，最高 220 pt。Runbook 的執行確認與輸出方塊用的是同一種版面，也一併修正。在重建的副本中，單行指令完整顯示、沒有捲軸；30 行的指令停在 220 pt 並可捲動；Runbook 確認視窗完整顯示區塊內容。`AgentAccessTests`、Runbook 測試、`FeedbackTests` 與 `CLICatalogTests`（37 項）通過，格式檢查無誤；上述 feature-check 與壓力測試是在這個版面修正之前的建置上執行，它們也不涵蓋這部分。
+- **修正：回饋通知信。** 擁有者收到的測試回報 5788951 通知信中，中文標籤變成亂碼，回報內文本身正常。原因是部署用的 Worker 原始碼是在沒有 UTF-8 語系的 shell 中用 `pbcopy` 複製，被當成 MacRoman 讀取。Worker 現在把非 ASCII 文字寫成 `\u` 跳脫，怎麼複製都不會變；跳脫後的原始碼解碼後與原本相同，Worker／SQLite 檢查 67/67 通過。擁有者已於 12 月 3 日重新部署。之後 Cloudflare 活動日誌顯示，經新 Worker 寄出的兩封測試通知中文主旨正常、狀態為已送達；擁有者確認收到其中一封。
+- **圖片與網站：** README 新增一張 GIF、網站導覽新增一個項目，呈現代理的唯讀 `grep` 自動執行，以及 `gzip` 在審核視窗中等待按下 **執行**。素材在改名的副本中以一次性工作區和本機僅金鑰的 `sshd` 製作，shell 顯示 `deploy@web-01`；窗格標題與審核視窗目的地會顯示的 Mac 帳號名稱，已在每一格畫面中改成 `deploy`，審核視窗動畫中的四格畫面則捨棄。網站另新增 AI 代理常見問題、「還有更多」中的三個項目，並讓文字符合審核規則；已在桌面、平板與手機寬度檢查中英文頁面，沒有溢出或主控台錯誤。
+- **版面修正後：** Swift 完整測試 **687 項**，1 項失敗：`VTTestTests.testXtermCursorAndScrollingControls` 在完整測試的負載下沒找到 HPA 畫出的 `*` 方框；隨後單獨執行 `VTTestTests` 連續三次通過（每次 7/7）。審核視窗的修改與終端機無關。
+- **網站已部署：** 12 月 3 日以 `scripts/deploy-lan.sh` 部署到 `gloamux.gloamkit.net` 後方的區網 Nginx；容器維持 healthy，經 HTTPS 取得的每個上傳頁面與素材都與本機一致，HTTP 與 `/zh-tw` 會轉址到 HTTPS，下載連結指向 1.8.5 的 DMG。
+
+## 意見回饋視窗（收錄於 1.9；2026 年 12 月 3 日）
+
+- **新增：** 說明 › **傳送意見**（置中的 1～5 顆星，必填；補充說明選填）與 說明 › **回報問題**（問題類型、發生了什麼，重現步驟與 Email 選填），兩個獨立視窗，套用工作區主題，指令面板也有。送出後顯示回報編號；失敗時保留草稿並提供 **改用 Email**。本機提醒最多詢問兩次、相隔 60 天，須使用滿 14 天且有 7 天使用紀錄，只在啟動時、Gloamux 位於前景且沒有連線時出現。`gloamux feedback` 在說明中改列於主要指令之後，錯誤訊息會指出是哪個選項，服務拒收時顯示其簡短原因，連不上服務時說明沒有送出任何內容。
+- **測試：** `FeedbackTests` 增為 13 項（提醒排程、兩種草稿、App 中評分必填、只有問題回報帶 Email、失敗保留草稿、改用 Email、拒收原因、離線錯誤）；Worker／SQLite 67 項通過；`gloamux feedback` 的 dry-run 各情況另以手動確認。
+- **結果：** 完整 Swift 測試 **686 個（8 個外部測試略過）**。螢幕鎖定期間，`SavedSessionTests`／`TunnelWorkspaceTests` 有 4 項因 Secure Enclave 金鑰與鑰匙圈無法使用而失敗，之後單獨重跑全部通過。格式檢查通過。在重新打包的副本中（背景控制）：說明選單列出兩個項目，各自開啟獨立視窗並套用深色工作區主題；選 4 顆星後 **傳送** 可按；線上仍是舊版 Worker，以「Unknown field.」拒收，視窗顯示此訊息與 **改用 Email**，評分仍保留；以 `--show-feedback-prompt` 開啟的提醒可開啟傳送意見視窗。改字並移除文字框的空捲軸後，兩個視窗都重新截圖確認。「問題類型」選單在視窗開啟時會先短暫顯示系統的淺色外觀；現在視窗會在第一次繪製前就套用主題的深淺外觀，開啟後的第一張截圖中選單已是主題色。**線上（擁有者套用 D1 遷移並部署新版 Worker 後，健康檢查回報資料表版本 2）：** 副本的傳送意見視窗送出 5 顆星與註明測試的補充說明，並顯示回報編號；由於背景工具無法從「問題類型」選單選取，註明測試的問題回報（終端，含重現步驟）改由副本內的 `gloamux feedback` 送出。唯讀 D1 查詢讀回兩筆，分類、評分、問題類型、來源（`menu`、`cli`）、版本皆符合預期，且沒有 Email；資料表為先前 3 筆加上這 2 筆，備份表保留原本 3 筆。未觀察到：通知信（擁有者信箱）與提醒自行出現。**同日稍後：** 說明 › Gloamux 使用手冊取代系統原本空白的說明項目，會開啟 GitHub 上的使用手冊（繁中或英文）；準備中的 Worker 將回報編號改為不含 GX 的 7 位數字（Worker／SQLite 67 項通過），App 同時接受兩種格式，因此新舊 Worker 都能使用。擁有者部署後，副本的傳送意見視窗送出一筆註明測試的回報，取得 7 位數字編號 5788951；說明選單列出 Gloamux 使用手冊、傳送意見與回報問題。`FeedbackTests` 14 項與 `CLICatalogTests` 8 項通過。擁有者偏好設定未變；副本的網域與快取已刪除。
+
+## AI 代理指令基礎（收錄於 1.9；2026 年 12 月 3 日）
+
+- **新增：** MCP `run_command` 在已連線 SSH 分頁的另一條 exec 通道上執行指令，回傳輸出、錯誤訊息和結束碼（合計 64 KB，機密會遮蔽；預設 30 秒，最多 600 秒）。指令會在分頁中等待檢查，除非該連線的 **唯讀指令** 設定允許這個單純的唯讀指令；正式環境連線一律等待。呼叫最多等 25 秒的檢查和 25 秒的執行，之後回傳提議 ID 供 `get_proposal` 查詢。Gloamux 在背景時會發出通知（不含指令內容）；窗格會顯示最近一次執行；`gloamux agents status` 會顯示這項設定，`agents review SESSION` 可關閉它。使用手冊已說明 MCP 與命令列的差別。
+- **測試：** 新增以本機 sshd 執行的 `CommandOutputTests`（輸出與錯誤分開、非零結束碼、標準輸入已關閉、輸出上限、到期時立即回覆且連線仍可使用），以及兩個 `AgentAccessTests`（唯讀規則、檢查、自動執行、遮蔽、唯讀終端、正式環境、過期連線、設定保存、`agents review`）。本機 sshd 不是以 root 執行，會拒絕停止訊號，所以沒有觀察到伺服器端停止逾時指令。
+- **結果：** 完整 Swift 測試 **673 個，0 失敗（8 個外部測試略過）**；格式檢查通過；重新打包的副本中 feature-check **58/58**，包含不經檢查執行的唯讀 `run_command` 與執行失敗的指令。在副本 GUI 中（背景控制），MCP 用戶端送出的 `run_command` 顯示了檢查視窗，含代理、連線、目的地、原因、指令與輸出會傳回的說明；按 **執行** 後，等待中的呼叫拿到輸出和結束碼 0，窗格顯示了這次執行，活動紀錄列出請求、執行和結束碼。在 設定 › AI 代理 打開 **唯讀指令** 後設定有保存，`uptime` 約 0.2 秒內不經檢查回傳。在 設定 › AI 代理 開著時執行 `gloamux agents review Fixture`，勾選框立即取消，活動紀錄新增「Every command waits for review」。通知本身沒有觀察到。副本的網域與快取已刪除。兩輪測試都沒有改變擁有者的偏好設定；期間變動的終端機字級、一個工作區視窗位置與最近一次檢查更新時間，來自擁有者自己使用 Gloamux。
+
+## 設定以外的 GUI 與 CLI 比對（收錄於 1.9；2026 年 12 月 3 日）
+
+在改用專屬 bundle ID（`local.gloamux.uitest-parity`）與一次性工作區的套件副本中，搭配臨時本機 SSH 伺服器與本機網頁伺服器，把設定以外的視窗、面板與選單和對應的 `gloamux` 指令逐一比對：在一邊修改後到另一邊讀回。App 以背景方式操作，未接管畫面。
+
+- **涵蓋（App 有提供時雙向比對）：** 終端機選單（唯讀、工作階段紀錄、時間戳記、編碼）、分割窗格與輸入到所有窗格、關閉分割、把分頁移到新視窗再移回、重新命名、連接埠轉送（在 App 啟動，從命令列列出並以 `curl` 使用，從命令列停止）、錄影視窗、工作階段紀錄與 `history show`、Runbooks 視窗（匯入、在 App 執行後以 `runbooks show` 讀回、刪除）、代理程式存取開關、網頁面板（顯示、前往、上一頁、縮放、隱藏）、快速指令面板（從命令列編輯；在 App 執行時依設計會先詢問，輸出已讀回）、主機金鑰視窗（信任的金鑰與歷史），以及 FTPS 與快速連線表單。使用手冊中每個 ★ 指令群組都已執行，例外是 `signins`（需要 Touch ID）、`videos start` 與 `stop`（需要螢幕錄製權限），以及有保險庫時的 `vault lock`（需要擁有者的主密碼）。
+- **修正：** `sessions cert` 能設定 FTPS 憑證卻無法移除；現在 `cert ITEM -` 會清除，與清空表單欄位相同，`sessions show` 也會為 FTPS 工作階段印出 `certificate`。`tabs run TAB ''` 會把換行當成貼上的文字送出，zsh 的 bracketed paste 會保留它而不執行該行；空白的 `run` 現在只按下 Return。`tabs connect` 原本只接受 `USER@HOST[:PORT]`；現在與快速連線表單一樣接受 `key=`、`agent=on` 以及 `sessions options` 的連線設定（`confirm` 除外），且不會儲存任何東西。`tabs show` 現在會回報分割的廣播輸入，以及終端機選單的時間戳記、複製模式、錄影、配色與醒目提示，並且在快速連線（沒有已儲存工作階段）時不再列出 `session`。`tabs colors TAB -` 會像選單一樣重設配色與醒目提示。在快速連線的分頁儲存連接埠轉送規則會失敗並顯示「This saved connection no longer exists」；現在規則會在分頁開啟期間保留於分頁上。探索主機在缺少 Tailscale 或 AWS 命令列工具時會顯示 shell 錯誤；現在會說明需要安裝什麼（五種語言）。
+- **測試：** 新增與擴充的 `WorkspaceCommandTests`、`CLICatalogTests` 案例涵蓋每項修正。`feature-check.py` 新增 FTPS 憑證、取代與移除主機金鑰並清除其歷史、帶設定的 `tabs connect`、時間戳記與配色及其重設、`send` 後接空白 `run`、`commands send`、撤銷與關閉代理程式存取，以及移除與清除連線歷史。它仍然不會把檔案移到垃圾桶，因此 `runbooks delete` 與 `recordings remove` 維持手動檢查。
+- **結果：** 完整 Swift 測試 **670 個，0 失敗**（8 個因缺少外部主機或樣本而略過；這些修改未涉及它們）。格式 lint 無誤。最佳化套件與臨時簽章通過，副本中 feature-check **58/58** 通過。擁有者的 `local.gloamux.desktop` 偏好設定與快照一致；副本的偏好設定、快取、HTTP 儲存與 WebKit 資料已移除。透過 App 刪除的測試 Runbook 已移到垃圾桶。未 commit、push 或發布。
+- **第二輪，全螢幕控制（擁有者同意）：** 工作階段編輯器（每個 SSH 欄位雙向，包含跳板主機、Proxy、啟動指令、檔案傳輸、演算法與兩個資料夾）、工作階段樹的右鍵選單（在分頁或新視窗開啟、工作階段內容、工作階段紀錄、環境、允許 AI 代理程式、重新命名、拷貝、剪下、貼上、刪除）與「+」選單（新資料夾、新增已儲存工作階段、其他連線）、檔案傳輸窗格（上傳、下載、重新命名、權限、新資料夾、刪除，以及命令列修改後重新整理）、設定 › 代理程式 › 新增、視窗 ›「複製分頁」、顯示方式 ›「輸入到所有窗格」（打字送到兩個窗格；從命令列開關時選單標題跟著改變），以及探索主機（Bonjour 找到的主機與 `hosts discover` 相同，Tailscale 與 AWS 的訊息相同，兩邊都能加入）。**本輪修正：** 表單的「SSH agent」可與金鑰檔同時勾選，連線時兩者都會嘗試，但命令列既看不到也設定不了這個組合；現在 `sessions show` 有 `agent`，`sessions options` 接受 `agent=on|off`，`tabs connect` 可同時用 `key=` 與 `agent=on`。視窗目前的畫面（終端機、檔案傳輸或工作階段紀錄）能用 `tabs view` 切換卻讀不到；現在 `tabs list` 與 `show` 會為選取的分頁列出 `view`。探索主機會顯示「Add 1 sessions」與「Added 1 sessions」；現在一個工作階段時用單數，五種語言皆已更新。**擁有者決定：** 新工作階段不論來自表單或 `sessions add`，都預設開啟「每次連線以 Touch ID 確認」；擁有者可用 `sessions options confirm=off`（在 Gloamux 中以 Touch ID 確認）或在表單中關閉。匯入的工作階段沿用檔案中的設定，因此測試腳本改用關閉此檢查的 Gloamux 工作階段檔建立 SSH 測試連線。**重跑：** 完整 Swift 測試 **670 個，0 失敗（8 個略過）**；重新打包的副本中 feature-check **58/58**。**擁有者在場：** 按 Touch ID 後 `signins list` 與「已儲存的密碼」同樣是空清單；以 `videos start --yes` 開始錄影、從工具列停止，再從終端機選單開始、以 `videos stop` 停止，`videos status` 與 `list` 和工具列計時及錄影視窗一致，`videos forget` 會從視窗移除一支影片但保留檔案；擁有者以測試主密碼建立保險庫後，`vault status` 讀到已解鎖，`vault lock` 鎖定後 App 也隨之鎖定。使用手冊中每個 ★ 指令群組現在都已執行。
+
+## 指令游標、tmux 與 Vim 自動化、解析器模糊測試與 vttest（收錄於 1.9；2026 年 12 月 2 日）
+
+- **指令游標（新功能）：** 在 shell 提示字元點擊指令會把游標移到那裡；指令有多行時，↑ 和 ↓ 會在各行之間移動並保留欄位，在第一行按 ↑ 仍會叫出上一個指令。Gloamux 自行送出 ← 和 →，所以 zsh、bash 和其他行編輯器都能用，本機或 SSH 皆可。提示字元的位置來自 shell 整合（OSC 133）；沒有 shell 整合時，則以 `$ # % > ❯` 提示字元之後、因自動換行或行尾 `\` 相連的列判斷。接續提示（`> `）只允許編輯目前這一行，readline 以空白補滿的換行算一個字元。在替代畫面、程式讀取滑鼠、游標隱藏，以及密碼輸入之類的提示時不會動作。設定：**點擊移動指令中的游標**（`terminal.command-cursor`，預設開啟），五種語言皆已加入。測試：`CommandCursorTests`（12 個）、`TerminalInputTests` 的按鍵測試，以及 `TerminalOutputViewTests` 的點擊測試。在改名的打包副本與拋棄式工作區中，↑ 和 ↓ 能在本機 zsh 貼上的三行指令中移動，擁有者也試過點擊；測試主機無法連線，所以沒有透過 SSH 實測 bash 5，改以單元測試涵蓋 readline 的繪製方式。
+- **tmux 與 Vim 自動化（新增）：** `ProgramCompatibilityTests` 在真正的虛擬終端上，以獨立的家目錄與 socket 資料夾執行 `/usr/bin/vim -u NONE` 和 `tmux -f /dev/null`（3.8），把輸出畫到終端模型上並回應它們的查詢。涵蓋：替代畫面與返回、翻頁與捲動、刪除與貼回行、寬字元與停在寬字元上的游標、調整大小後重畫、tmux 狀態列、分割後各窗格獨立捲動、切換窗格、跟隨大小變更，以及分離（detach）。共 6 個測試，連續 5 次執行全部通過；程式未安裝時會略過。
+- **解析器模糊測試（新增）：** `ParserFuzzTests` 以固定種子產生隨機輸出（多種文字與字寬、控制字元、參數怪異或過大的 CSI、未結束的 OSC、DCS 與 APC 字串、無效的 UTF-8），檢查畫面始終可以繪製、整段或分段送入結果相同、輸出之間調整大小不出錯，以及重設後回到全新畫面。找到並在這次修正的問題：零寬字元無法和前一個字元結合時（例如字母後的零寬空格）會當機；插入、刪除、清除字元、清除行與清除畫面，以及插入模式，會留下半個寬字元；UTF-8 字元被控制字元或跳脫序列切斷時，之後會多出一個 U+FFFD（重設後也會）。每個問題都有固定的回歸測試。
+- **vttest（新增）：** `VTTestTests` 在真正的虛擬終端上以 24×80、最多 80 欄執行 vttest 2.7（20251205，以 Homebrew 安裝），依各頁說明的應有畫面檢查七組頁面：游標移動的外框與自動換行的左右邊緣；自動換行、定位點、原點模式，以及連同樣式與字元集儲存游標；G0 與 G1 的 VT100 字元集；狀態、屬性、參數與換行模式回報；VT102 插入與刪除行和字元；RIS 與 DECSTR；以及 xterm 的 HPA、CHT、REP、SL 與 SR。找到並在這次修正的問題：欄寬模式（DECCOLM）沒有清除畫面、重設邊界並把游標移回左上角；清除定位點 1 和 2 會清掉所有定位點；沒有 G1 字元集、SO/SI，儲存游標時也沒有保存字元集；缺少英國字元集與 DEC 特殊圖形 `_`、`b`–`e`、`h`、`i`、`o`–`s`；REP 會重複不只一次；第三裝置屬性被當成第二裝置屬性回答；缺少 SL、SR、DECREQTPARM、換行模式（LNM，此時 Return 鍵、`gloamux tabs run`、`commands run`、快速指令、多重執行、Runbook 與代理的指令都會送出 CR LF）及軟重設（DECSTR）。`VT100BehaviourTests`（9 個）涵蓋每項修正；舊的 `TerminalResetTests` 有一項預期軟重設會清除畫面，現在改為檢查文字保留，和 VT220 及 xterm 相同。未安裝 vttest 時會略過。依決定不實作也未自動化：倍寬與倍高行（選單 4 及選單 8 的一頁）、132 欄切換、反白畫面（DECSCNM）、VT52 模式與鍵盤頁面；選單 9 的已知錯誤頁面已檢視但未自動化。
+- **腳本：** `feature-check.py` 新增指令游標與自動檢查更新兩項設定，以及在執行中分頁檢查 VT100 輸出（G0 與 G1 的框線字元、英國字元集、REP、軟重設、換行模式下的 `tabs run`）；`stress-test.py` 新增在本機分頁中印出以固定種子產生的跳脫序列雜訊，並可用 `--seed` 重現。
+- **結果：** vttest 工作之前，完整 Swift 測試（651 個）0 失敗；最佳化打包、嚴格深層簽章與自我測試 9/9 通過，改名副本中的 feature-check 52/52 通過。擁有者的偏好設定與快照一致，副本的偏好設定和工作區已移除。vttest 修正之後：完整 Swift 測試 667 個（8 個因缺少外部主機或樣本而略過），0 失敗；格式檢查通過。把 `XSHELL_DIR` 指到本機的 Xshell 樣本後，該次略過的 5 個樣本測試皆通過；3 個真實主機 SSH 測試（agent 金鑰、金鑰檔，以及經由第一台主機作為跳板連到第二台）使用新的僅限金鑰測試金鑰，對兩台測試主機全部通過。`RemoteHostTests` 現在會略過 NIOSSH 無法讀取的 `known_hosts` 金鑰類型（例如 `ssh-keyscan` 的 `ssh-rsa`），不再讓所有測試失敗。最佳化打包與嚴格深層簽章通過，自我測試 9/9。在使用專屬 bundle ID 的改名副本中：feature-check 54/54（含兩項新檢查）；完整壓力測試所有階段通過：30 個分頁合計每秒約印出 603,000 行，32 MB 的跳脫序列雜訊（種子 2523188587）花 5.6 秒，之後分頁仍能執行指令，App 峰值 859 MB。擁有者的偏好設定與快照一致；副本的偏好設定、快取和工作區已移除。沒有 commit、push 或發布。
+
+## 設定視窗 GUI 與 CLI 逐項比對（收錄於 1.9；2026 年 12 月 2 日）
+
+在改用專屬 bundle ID 與一次性工作區的套件副本中，把設定視窗的每個控制項和 `gloamux settings`、`triggers`、`appearance`、`agents`、`config` 逐一比對：每個控制項都在 App 中修改後以 CLI 讀回，每項 CLI 修改也到 App 中確認，包含選單沒有提供的值。
+
+- **涵蓋：** 一般、終端機、文字的全部控制項（開關、步進器、滑桿、游標與每個選單，包括新分頁開啟已儲存連線及兩個資料夾選擇），安全性的環境、樣式與「還原預設值」，可連線狀態，輸出觸發器（新增、編輯、動作、開關、移除），主題，代理程式存取，語言，以及全部設定的輸出與匯入。`spotlight` 與 `desktop.share-clipboard` 依文件仍只能從命令列設定。
+- **修正：** 匯入全部設定後會還原檔案，但之後一直無法結束，只能強制結束 Gloamux；現在會結束並以相同工作區重新開啟。「自動檢查更新」原本沒有命令列設定，現為 `updates.check-automatically`，執行中的 App 會立即重新排定檢查。間距從 1.2 往下調到 1.0 會存成 0.9999999999999999，因而錯過剛好 1× 的排版；現在以 0.1 為單位儲存。App 重新開啟後編輯觸發器，視窗標題顯示「新增觸發規則」且動作為預設值，按「儲存」會改掉原本的動作；現在編輯器會以該觸發器本身開啟。命令列設定的選單間數值（90 或 2.5 秒）以及小數字級和間距（13.5 pt、1.25×）現在照實際儲存值顯示，不再四捨五入。
+- **測試：** 新增的設定測試涵蓋 `updates.check-automatically`。完整 Swift 測試 **624 個，0 失敗**；隨後設定 `XSHELL_DIR` 後 5 個 Xshell 樣本檢查也通過。這些修改未涉及 SSH，3 個真實主機 SSH 檢查未重跑。最佳化套件、嚴格深層簽章、arm64 與 self-test 9/9 通過，副本中 feature-check 52/52 通過。測試未新增偏好設定檔。擁有者的 `local.gloamux.desktop` 偏好設定與快照一致，副本的偏好設定、快取與 HTTP 儲存已於結束後移除。未 commit、push 或發布。
+
+## Rust 與網站程式風格整理（收錄於 1.9；2026 年 12 月 2 日）
+
+- **Rust：** 6 份自有 helper 檔案以官方風格及固定 rustfmt 1.11.0 排版。既有 4 處 Clippy 提示改為固定大小 array chunks 與合併憑證回報 guard，保留完整區塊處理及錯誤行為。debug／release 各 18/18 通過，嚴格預設 Clippy 零警告。Cargo.toml、Cargo.lock 及相依版本未變更；新舊 helper 5 組錯誤封包與退出結果對照通過。再次排版不產生差異，腳本語法、版本／參數錯誤拒絕及專案外執行均通過。
+- **網站：** site.js、motion.js 與共用 head.js 啟動腳本採用文件中的 Airbnb 衍生規範。固定開發相依及鎖定檔提供 ESLint／Prettier 檢查，lint、語法及重複排版通過。產生器在雙語頁面嵌入 head.js 並更新素材快取參照；除執行用啟動腳本與快取雜湊外，可見／伺服器產生內容、metadata、JSON-LD 及連結與基準一致。啟動來源／JSON 驗證與再次產生皆通過。
+- **瀏覽器對照：** 6 組原始版與調整版比較通過：英文桌面減少動態、中文手機減少動態、英文桌面動畫與轉場降級、已存語系導向、指定英文覆寫，以及儲存遭拒的降級。涵蓋主題／鍵盤、功能分頁、終端指令／歷史／補全與清除。本機無頭 Chrome 在原始網站的原生 View Transition 也發生 renderer crash，軟體繪圖重試亦同；降級測試通過不代表已驗證該原生轉場擷取。本輪未混入無關動畫修正。
+- **版本管理：** 依擁有者要求移除根目錄 web/ ignore，網站來源與素材可追蹤；node_modules、快取、特定機器的部署腳本及帳戶紀錄仍排除。未部署、提交、push 或發布新版。
+
+證據：`/tmp/gloamux-rust-style-tests.log`、`/tmp/gloamux-rust-style-release-tests.log`、`/tmp/gloamux-rust-style-clippy.log`、`/tmp/gloamux-rust-style-protocol.log`、`/tmp/gloamux-web-style-final-lint.log`、`/tmp/gloamux-web-style-browser-report.json` 與 `/tmp/gloamux-web-style-browser.log`。格式整理後的 Swift／Rust 合併最佳化封裝、深度嚴格簽章及自檢 9/9 亦通過，紀錄位於 `/tmp/gloamux-combined-style-package.log` 與 `/tmp/gloamux-combined-style-selftest.log`；暫存紀錄可能被清除。
+
+## Swift 程式風格整理（收錄於 1.9；2026 年 12 月 2 日）
+
+已將 Airbnb 衍生的 Gloamux 排版規範套用至全部 **263 份自有 Swift 檔案**，包含 157 份原始碼、105 份測試及 Package.swift。四格縮排、換行、import 順序、空白、尾端逗號與展開內容可透過根目錄 `.swiftformat`、固定 SwiftFormat 0.63.0 及 `Gloamux/scripts/format-swift.sh` 重現。未調整版號、發布、重構行為或新增 CI。
+
+- **格式與內容：** 全部 263 份檔案 lint 通過，再次排版不產生修改。與整理前快照比對 token，只出現排版／import 排序與 enum case 拆行；字面值、識別字及可執行 token 順序保留。788 份受保護 Vendor／資源／Rust／C 檔案雜湊一致，較長字串、樣本及註解保留內容。
+- **Swift：** 整理前基準通過；最後一輪完整執行直接通過 **620 項**，包含 5 項真實 Xshell 樣本檢查，0 失敗。3 項真實 SSH 主機檢查保留 11 月 30 日獨立驗證通過紀錄，本次排版未重跑遠端主機。外部 8 項維持**已通過**，並區分執行日期與範圍。
+- **Rust：** 18/18 通過。**封裝 App：** 最佳化建置、深度嚴格簽章與 9 項自檢全數通過。**CLI／App：** 使用唯一 bundle ID、暫時工作區的改名副本，52/52 通過。未替換已安裝 App；擁有者偏好設定與檢查前快照一致，副本偏好設定網域已移除。
+- **重跑紀錄：** 排版後第一次完整測試與最佳化封裝同時執行時，有一項輸出負載順序斷言失敗；之後單獨 2 項及最後完整測試均通過。沒有為取得通過而改動邏輯或放寬斷言。本輪未執行新的完整壓力測試或全部 GUI 控制項逐一對照。
+- **執行腳本：** Shell 語法、錯誤參數拒絕、版本不符拒絕及從專案外執行 lint 均通過。中英文開發說明同步更新，CI 強制檢查另行處理。
+
+本機證據：`/tmp/gloamux-style-baseline.log`、`/tmp/gloamux-style-final-swift.log`、`/tmp/gloamux-style-output-pump-retest.log`、`/tmp/gloamux-style-rust.log`、`/tmp/gloamux-style-final-lint.log`、`/tmp/gloamux-style-token-check-final.log`、`/tmp/gloamux-style-final-package.log`、`/tmp/gloamux-style-selftest.log` 與 `/tmp/gloamux-style-feature-check/report.json`。暫存路徑可能被清除。
+
 ## Gloamux 1.8.5 (build 24)：Ctrl 按鍵與 XQuartz（2026 年 11 月 30 日）
 
 保留 AppKit 已編碼的 Ctrl 字元，讓 tmux Ctrl-B 與 Ctrl-U 正確送入終端。launchd 的 DISPLAY 為 socket 路徑時，X11 授權會查找相同顯示編號的 cookie，轉發端點不變。回歸與互動覆蓋詳見下方 11 月 30 日狀態。發布流程會對已提交原始碼執行 Swift、Rust、封裝自檢、簽章與 DMG 驗證，最終數量記錄於發布說明；未執行新一輪完整壓力測試。
@@ -339,3 +412,10 @@ python3 Gloamux/scripts/stress-test.py --out /tmp/gloamux-stress-verification
 ```
 
 來源摘要 SHA-256 為 `7632fcf66a6a1b75b5cb4191dc4092d308109d132e70bb5a99700a1f1617f984`，涵蓋 Sources、Tests、RDP/src、Package.swift、Package.resolved、Cargo.toml 和 Cargo.lock，依路徑排序後以路徑、NUL、檔案內容、NUL 串接計算。本機原始紀錄保留於 `analysis/verification-20261124/`，該目錄由 Git 排除。
+
+## 回饋後端與 CLI — 2026 年 12 月 3 日（收錄於 1.9）
+
+- 已準備評分、問題類型、提交來源所需的 Worker／資料表版本 2，保留既有回報欄位與 GX 編號。Worker／SQLite 測試 67 項通過，涵蓋搬移／備份、失敗回復、輸入驗證與通知失敗時保留回報。
+- Swift 共用提交模型／客戶端與 CLI：FeedbackTests 9 項、CLICatalogTests 8 項，共 17 項通過。實際編譯 CLI 的說明、錯誤輸入及 dry-run 檢查 15 項通過；另有 4 項實際 Swift CLI JSON → Worker → SQLite 契約檢查通過，未呼叫外部服務；網路介面使用注入回應測試，未送出新版線上回饋或通知。格式與所改追蹤檔案的空白檢查通過。
+- 先前收件／短編號通知已由擁有者確認送達，仍維持通過。新版資料庫升級與 Worker 尚未套用線上，已安裝的 1.8.5 未更換。本輪不宣稱完成 App 回饋表單／提醒、全套 App 測試、線上限流壓測或發布封裝驗證。
+- 證據：/tmp/gloamux-feedback-swift.log、/tmp/gloamux-feedback-worker-v2-tests.log，以及本機忽略的 analysis/feedback-worker/cli-checks.json。

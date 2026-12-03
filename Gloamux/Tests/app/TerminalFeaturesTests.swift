@@ -1,11 +1,12 @@
-import XCTest
-import Terminal
-import Darwin
 @testable import App
+import Darwin
+import Terminal
+import XCTest
 
 /// Recording redaction and format, runbooks, risky commands, container sessions, discovery, environments, host key
 /// history, the command palette's search, and reachability probes.
-@MainActor final class TerminalFeaturesTests: XCTestCase {
+@MainActor
+final class TerminalFeaturesTests: XCTestCase {
     private func folder() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("features-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -51,7 +52,7 @@ import Darwin
     func testAsciicastRoundTripKeepsSplitUTF8AndResizes() throws {
         let recorder = TerminalRecorder(title: "demo", columns: 100, rows: 30)
         let bytes = Array("終端 ok\r\n".utf8)
-        recorder.output(Array(bytes[0..<2]))   // half of the first character
+        recorder.output(Array(bytes[0..<2])) // half of the first character
         recorder.output(Array(bytes[2...]))
         recorder.resize(rows: 40, columns: 120)
         recorder.output(Array("password=secret1\r\n".utf8))
@@ -103,7 +104,9 @@ import Darwin
         let runbook = Runbook(markdown: markdown, fallbackTitle: "file")
         XCTAssertEqual(runbook.title, "Restart web")
         let code = runbook.blocks.compactMap { block -> String? in
-            if case .code(_, _, let code) = block { return code }
+            if case .code(_, _, let code) = block {
+                return code
+            }
             return nil
         }
         XCTAssertEqual(code, ["systemctl status nginx", "uptime\nwhoami", "echo done"])
@@ -115,13 +118,29 @@ import Darwin
     // MARK: Risky commands and environments
 
     func testRiskyPatternsMatchDestructiveCommandsOnly() {
-        for command in ["rm -rf /var/www", "sudo rm -fr build", "kubectl delete pod web-1", "DROP TABLE users;",
-                        "delete from orders;", "terraform destroy", "git push --force origin main", "systemctl restart nginx",
-                        "dd if=/dev/zero of=/dev/sda", "shutdown -h now"] {
+        for command in [
+            "rm -rf /var/www",
+            "sudo rm -fr build",
+            "kubectl delete pod web-1",
+            "DROP TABLE users;",
+            "delete from orders;",
+            "terraform destroy",
+            "git push --force origin main",
+            "systemctl restart nginx",
+            "dd if=/dev/zero of=/dev/sda",
+            "shutdown -h now",
+        ] {
             XCTAssertNotNil(RiskyCommands.match(command, patterns: RiskyCommands.defaults), command)
         }
-        for command in ["ls -la", "rm notes.txt", "delete from orders where id = 4;", "kubectl get pods", "git push origin main",
-                        "systemctl status nginx", "echo rmdir"] {
+        for command in [
+            "ls -la",
+            "rm notes.txt",
+            "delete from orders where id = 4;",
+            "kubectl get pods",
+            "git push origin main",
+            "systemctl status nginx",
+            "echo rmdir",
+        ] {
             XCTAssertNil(RiskyCommands.match(command, patterns: RiskyCommands.defaults), command)
         }
         XCTAssertNil(RiskyCommands.match("rm -rf x", patterns: ["(unclosed"]))
@@ -148,7 +167,11 @@ import Darwin
         let store = try SessionTreeStore(url: folder().appendingPathComponent("sessions.json"))
         let prod = try store.add(name: "Prod", parent: nil)
         let web = try store.add(name: "Web", parent: prod)
-        let host = try store.add(name: "web-1", parent: web, connection: SavedConnection(host: "web-1", port: 22, username: "ops"))
+        let host = try store.add(
+            name: "web-1",
+            parent: web,
+            connection: SavedConnection(host: "web-1", port: 22, username: "ops")
+        )
         XCTAssertNil(store.effectiveEnvironment(host))
         try store.setEnvironment(prod, .production)
         XCTAssertEqual(store.effectiveEnvironment(host), .production)
@@ -175,7 +198,12 @@ import Darwin
 
     func testContainerSessionsAreSavedAsSessionsNotFolders() throws {
         let store = try SessionTreeStore(url: folder().appendingPathComponent("sessions.json"))
-        let id = try store.add(name: "web", parent: nil, container: ContainerSession(tool: .docker, target: "web"), environment: .test)
+        let id = try store.add(
+            name: "web",
+            parent: nil,
+            container: ContainerSession(tool: .docker, target: "web"),
+            environment: .test
+        )
         let node = try XCTUnwrap(store.node(id))
         XCTAssertFalse(node.isFolder)
         XCTAssertEqual(node.environment, .test)
@@ -238,10 +266,14 @@ import Darwin
     // MARK: Command palette and links
 
     func testPaletteSearchRanksPrefixesFirstAndNeedsEveryWord() {
-        let commands = ["Split side by side", "New connection", "Previous prompt", "Production web"].enumerated().map { index, title in
-            PaletteCommand(id: "\(index)", title: title, symbol: "circle", section: "Test") {}
-        }
-        XCTAssertEqual(Set(PaletteSearch.filter(commands, query: "pr").map(\.title).prefix(2)), ["Previous prompt", "Production web"])
+        let commands = ["Split side by side", "New connection", "Previous prompt", "Production web"].enumerated()
+            .map { index, title in
+                PaletteCommand(id: "\(index)", title: title, symbol: "circle", section: "Test") { }
+            }
+        XCTAssertEqual(
+            Set(PaletteSearch.filter(commands, query: "pr").map(\.title).prefix(2)),
+            ["Previous prompt", "Production web"]
+        )
         XCTAssertEqual(PaletteSearch.filter(commands, query: "web").first?.title, "Production web")
         XCTAssertEqual(PaletteSearch.filter(commands, query: "split side").map(\.title), ["Split side by side"])
         XCTAssertEqual(PaletteSearch.filter(commands, query: "nwcn").map(\.title), ["New connection"])
@@ -269,9 +301,17 @@ import Darwin
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
         address.sin_port = 0
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(listener, $0, length) } }
+        _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(
+            listener,
+            $0,
+            length
+        ) } }
         XCTAssertEqual(listen(listener, 4), 0)
-        _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(listener, $0, &length) } }
+        _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(
+            listener,
+            $0,
+            &length
+        ) } }
         let port = Int(UInt16(bigEndian: address.sin_port))
         let open = await Reachability.probe(host: "127.0.0.1", port: port, timeout: 2)
         XCTAssertTrue(open)
@@ -296,7 +336,8 @@ import Darwin
 }
 
 /// Session logs, the paste check, and the escape stripper.
-@MainActor final class TerminalLogTests: XCTestCase {
+@MainActor
+final class TerminalLogTests: XCTestCase {
     func testPlainLogStripsEscapesAndMasksSecrets() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("logs-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
@@ -330,7 +371,8 @@ import Darwin
 
     func testEscapeStripperWorksAcrossChunks() {
         var stripper = EscapeStripper()
-        let out = stripper.strip(Array("a\u{1b}[3".utf8)) + stripper.strip(Array("1mb\u{1b}]8;;http://x\u{1b}".utf8)) + stripper.strip(Array("\\c".utf8))
+        let out = stripper.strip(Array("a\u{1b}[3".utf8)) + stripper.strip(Array("1mb\u{1b}]8;;http://x\u{1b}".utf8)) + stripper
+            .strip(Array("\\c".utf8))
         XCTAssertEqual(String(decoding: out, as: UTF8.self), "abc")
     }
 
@@ -344,13 +386,18 @@ import Darwin
     func testZoomStaysWithinLimits() {
         let defaults = UserDefaults.standard
         let saved = defaults.object(forKey: TerminalPreferences.fontSizeKey)
-        defer { if let saved { defaults.set(saved, forKey: TerminalPreferences.fontSizeKey) } else { defaults.removeObject(forKey: TerminalPreferences.fontSizeKey) } }
+        defer {
+            if let saved { defaults.set(saved, forKey: TerminalPreferences.fontSizeKey) }
+            else { defaults.removeObject(forKey: TerminalPreferences.fontSizeKey) }
+        }
         let top = TerminalPreferences.fontSizes.upperBound
         defaults.set(top - 1, forKey: TerminalPreferences.fontSizeKey)
-        TerminalPreferences.zoom(1); TerminalPreferences.zoom(1)
+        TerminalPreferences.zoom(1)
+        TerminalPreferences.zoom(1)
         XCTAssertEqual(TerminalPreferences.fontSize, top)
         defaults.set(TerminalPreferences.fontSizes.lowerBound + 1, forKey: TerminalPreferences.fontSizeKey)
-        TerminalPreferences.zoom(-1); TerminalPreferences.zoom(-1)
+        TerminalPreferences.zoom(-1)
+        TerminalPreferences.zoom(-1)
         XCTAssertEqual(TerminalPreferences.fontSize, TerminalPreferences.fontSizes.lowerBound)
         TerminalPreferences.zoom(0)
         XCTAssertEqual(TerminalPreferences.fontSize, 13)

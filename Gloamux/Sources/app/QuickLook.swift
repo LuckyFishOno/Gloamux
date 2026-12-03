@@ -3,7 +3,8 @@ import Quartz
 
 /// Quick Look for local files and for remote files, which are copied to a private temporary folder first. The copy
 /// is deleted when the next preview opens and when Gloamux quits.
-@MainActor final class QuickLookPreview: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
+@MainActor
+final class QuickLookPreview: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     static let shared = QuickLookPreview()
     /// Larger remote files are not copied just to preview them.
     static let remoteLimit: UInt64 = 100 * 1024 * 1024
@@ -31,7 +32,11 @@ import Quartz
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-QuickLook", isDirectory: true)
         let folder = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: folder,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             self.folder = folder
             let name = (path as NSString).lastPathComponent
             let destination = folder.appendingPathComponent(name.isEmpty ? "file" : name)
@@ -49,13 +54,16 @@ import Quartz
 
     /// Removes the previous remote copy.
     func clean() {
-        if let folder { try? FileManager.default.removeItem(at: folder) }
+        if let folder {
+            try? FileManager.default.removeItem(at: folder)
+        }
         folder = nil
     }
 
     /// Removes every remote copy, at quit and at launch in case Gloamux did not quit normally.
     nonisolated static func removeAll() {
-        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-QuickLook"))
+        try? FileManager.default
+            .removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-QuickLook"))
     }
 
     nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
@@ -67,4 +75,4 @@ import Quartz
     }
 }
 
-extension QuickLookPreview: ObservableObject {}
+extension QuickLookPreview: ObservableObject { }

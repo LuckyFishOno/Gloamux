@@ -1,84 +1,139 @@
-import XCTest
-import Foundation
 @testable import App
 @testable import FileTransfer
+import Foundation
+import XCTest
 
 /// A server folder on this Mac whose final move onto a file can be made to fail, the way a server refuses a rename
 /// for lack of permission or a connection drops during it.
 actor CommitFailingFileSystem: RemoteFileSystem {
-    nonisolated var protocolName: String { "FTP" }
-    nonisolated var isOpen: Bool { true }
+    nonisolated var protocolName: String {
+        "FTP"
+    }
+
+    nonisolated var isOpen: Bool {
+        true
+    }
+
     /// Paths a rename or replace onto fails, after the temporary copy is complete.
     var refusedTargets: Set<String> = []
     /// False for a server without an atomic replace, such as an SFTP server without `posix-rename@openssh.com`.
     var atomicReplace = true
     private(set) var removed: [String] = []
 
-    func refuse(_ path: String) { refusedTargets.insert(path) }
-    func withoutAtomicReplace() { atomicReplace = false }
+    func refuse(_ path: String) {
+        refusedTargets.insert(path)
+    }
 
-    private var files: FileManager { .default }
+    func withoutAtomicReplace() {
+        atomicReplace = false
+    }
+
+    private var files: FileManager {
+        .default
+    }
 
     func readDirectory(_ path: String) async throws -> (path: String, entries: [RemoteEntry]) {
         let names = try files.contentsOfDirectory(atPath: path)
         var entries: [RemoteEntry] = []
-        for name in names { if let found = try await entry(at: (path as NSString).appendingPathComponent(name)) { entries.append(found) } }
+        for name in names {
+            if let found = try await entry(at: (path as NSString).appendingPathComponent(name)) {
+                entries.append(found)
+            }
+        }
         return (path, entries)
     }
+
     func download(remotePath: String, to localURL: URL, progress: ProgressHandler?) async throws {
         try? files.removeItem(at: localURL)
         try files.copyItem(atPath: remotePath, toPath: localURL.path)
     }
+
     func upload(localURL: URL, to remotePath: String, progress: ProgressHandler?) async throws {
         try? files.removeItem(atPath: remotePath)
         try files.copyItem(atPath: localURL.path, toPath: remotePath)
     }
+
     func entry(at path: String) async throws -> RemoteEntry? {
         guard let attributes = try? files.attributesOfItem(atPath: path) else { return nil }
-        return RemoteEntry(name: (path as NSString).lastPathComponent, size: (attributes[.size] as? NSNumber)?.uint64Value,
-                           isDirectory: attributes[.type] as? FileAttributeType == .typeDirectory,
-                           permissions: (attributes[.posixPermissions] as? NSNumber)?.uint32Value,
-                           modified: attributes[.modificationDate] as? Date)
+        return RemoteEntry(
+            name: (path as NSString).lastPathComponent,
+            size: (attributes[.size] as? NSNumber)?.uint64Value,
+            isDirectory: attributes[.type] as? FileAttributeType == .typeDirectory,
+            permissions: (attributes[.posixPermissions] as? NSNumber)?.uint32Value,
+            modified: attributes[.modificationDate] as? Date
+        )
     }
-    func resolve(_ path: String) async throws -> String { path }
-    func makeDirectory(_ path: String) async throws { try files.createDirectory(atPath: path, withIntermediateDirectories: false) }
-    func removeFile(_ path: String) async throws { removed.append(path); try files.removeItem(atPath: path) }
-    func removeDirectory(_ path: String) async throws { try files.removeItem(atPath: path) }
+
+    func resolve(_ path: String) async throws -> String {
+        path
+    }
+
+    func makeDirectory(_ path: String) async throws {
+        try files.createDirectory(atPath: path, withIntermediateDirectories: false)
+    }
+
+    func removeFile(_ path: String) async throws {
+        removed.append(path)
+        try files.removeItem(atPath: path)
+    }
+
+    func removeDirectory(_ path: String) async throws {
+        try files.removeItem(atPath: path)
+    }
+
     /// Like an SFTP rename: it never overwrites an existing file.
     func rename(from: String, to: String) async throws {
-        if refusedTargets.contains(to) { throw TransferError.remoteError("Permission denied") }
+        if refusedTargets.contains(to) {
+            throw TransferError.remoteError("Permission denied")
+        }
         guard !files.fileExists(atPath: to) else { throw TransferError.remoteError("Failure") }
         try files.moveItem(atPath: from, toPath: to)
     }
+
     func replace(from: String, to: String) async throws {
         guard atomicReplace else { throw TransferError.remoteError("This SFTP server does not support atomic replacement.") }
-        if refusedTargets.contains(to) { throw TransferError.remoteError("Permission denied") }
+        if refusedTargets.contains(to) {
+            throw TransferError.remoteError("Permission denied")
+        }
         guard Foundation.rename(from, to) == 0 else { throw TransferError.remoteError(String(cString: strerror(errno))) }
     }
+
     func setPermissions(_ path: String, mode: UInt32) async throws {
         try files.setAttributes([.posixPermissions: NSNumber(value: mode & 0o7777)], ofItemAtPath: path)
     }
-    func canResume() async -> Bool { false }
+
+    func canResume() async -> Bool {
+        false
+    }
+
     func resumeDownload(remotePath: String, to localURL: URL, offset: UInt64, progress: ProgressHandler?) async throws {
         try await download(remotePath: remotePath, to: localURL, progress: progress)
     }
+
     func resumeUpload(localURL: URL, to remotePath: String, offset: UInt64, progress: ProgressHandler?) async throws {
         try await upload(localURL: localURL, to: remotePath, progress: progress)
     }
-    func close() async throws {}
+
+    func close() async throws { }
 }
 
 /// Uploads over an existing file never delete it before the new copy is in place, in the transfer queue and when an
 /// edited file goes back to the server.
-@MainActor final class RemoteCommitTests: XCTestCase {
+@MainActor
+final class RemoteCommitTests: XCTestCase {
     private func setUp(_ fs: CommitFailingFileSystem) throws -> (WorkspaceModel, SessionTab, server: URL, mac: URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-commit-\(UUID().uuidString)").resolvingSymlinksInPath()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-commit-\(UUID().uuidString)")
+            .resolvingSymlinksInPath()
         let server = root.appendingPathComponent("server"), mac = root.appendingPathComponent("mac")
         try FileManager.default.createDirectory(at: server, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: mac, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let model = try WorkspaceModel(storage: root.appendingPathComponent("workspace")), tab = model.tabs[0]
-        tab.ftpSecurity = FTPSecurity.none; tab.transfer = fs; tab.connected = true; tab.host = "files.test"; tab.port = "21"
+        tab.ftpSecurity = FTPSecurity.none
+        tab.transfer = fs
+        tab.connected = true
+        tab.host = "files.test"
+        tab.port = "21"
         return (model, tab, server, mac)
     }
 
@@ -179,10 +234,15 @@ actor CommitFailingFileSystem: RemoteFileSystem {
         XCTAssertNil(edit.error)
         XCTAssertFalse(edit.changed)
         XCTAssertEqual(try String(contentsOf: script, encoding: .utf8), "echo two\n")
-        XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value, 0o755)
+        XCTAssertEqual(
+            (try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber)?.uint16Value,
+            0o755
+        )
     }
 }
 
 extension CommitFailingFileSystem {
-    func withoutRefusals() { refusedTargets = [] }
+    func withoutRefusals() {
+        refusedTargets = []
+    }
 }

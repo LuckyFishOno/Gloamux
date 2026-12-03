@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 enum SidebarWidth {
-    case left, right
+    case left
+    case right
 
     var range: ClosedRange<Double> {
         switch self {
@@ -12,7 +13,9 @@ enum SidebarWidth {
         }
     }
 
-    var direction: Double { self == .left ? 1 : -1 }
+    var direction: Double {
+        self == .left ? 1 : -1
+    }
 
     func clamp(_ width: Double, upTo available: Double = .infinity) -> Double {
         min(max(width, range.lowerBound), range.upperBound, max(0, available))
@@ -25,8 +28,11 @@ struct WorkspaceSidebarWidths: Equatable {
 
     /// Fits the sidebars into the space left after reserving the center pane and the dividers. The left keeps its own
     /// minimum when it can; the right gives way first, below its minimum if it has to.
-    func fitting(in available: Double, reservingRight minimum: Double,
-                 leftMinimum: Double = SidebarWidth.left.range.lowerBound) -> Self {
+    func fitting(
+        in available: Double,
+        reservingRight minimum: Double,
+        leftMinimum: Double = SidebarWidth.left.range.lowerBound
+    ) -> Self {
         let left = min(left, max(min(left, leftMinimum), available - minimum), max(0, available))
         return Self(left: left, right: min(right, max(0, available - left)))
     }
@@ -52,8 +58,13 @@ struct WorkspaceSidebarLayout<Leading: View, Center: View, Trailing: View>: View
 
     var body: some View {
         GeometryReader { geometry in
-            let (widths, available) = Self.fit(preferredWidths, in: geometry.size.width, centerMinimum: centerMinimum,
-                                               leading: showsLeading, trailing: showsTrailing)
+            let (widths, available) = Self.fit(
+                preferredWidths,
+                in: geometry.size.width,
+                centerMinimum: centerMinimum,
+                leading: showsLeading,
+                trailing: showsTrailing
+            )
             HStack(spacing: 0) {
                 if showsLeading {
                     leadingContent
@@ -78,14 +89,21 @@ struct WorkspaceSidebarLayout<Leading: View, Center: View, Trailing: View>: View
     }
 
     private var preferredWidths: WorkspaceSidebarWidths {
-        if let liveWidths { return liveWidths }
+        if let liveWidths {
+            return liveWidths
+        }
         let right = showsTrailing ? SidebarWidth.right.clamp(savedRight) : 0
         return WorkspaceSidebarWidths(left: showsLeading ? SidebarWidth.left.clamp(savedLeft) : 0, right: right)
     }
 
     /// The sidebars' widths in a window this wide, and the room they may share: whatever the center does not keep.
-    static func fit(_ preferred: WorkspaceSidebarWidths, in width: Double, centerMinimum: Double,
-                    leading: Bool, trailing: Bool) -> (widths: WorkspaceSidebarWidths, available: Double) {
+    static func fit(
+        _ preferred: WorkspaceSidebarWidths,
+        in width: Double,
+        centerMinimum: Double,
+        leading: Bool,
+        trailing: Bool
+    ) -> (widths: WorkspaceSidebarWidths, available: Double) {
         let dividerWidth = (leading ? 1.0 : 0) + (trailing ? 1.0 : 0)
         let available = max(0, width - centerMinimum - dividerWidth)
         let minimumRight = trailing ? SidebarWidth.right.range.lowerBound : 0
@@ -97,15 +115,23 @@ struct WorkspaceSidebarLayout<Leading: View, Center: View, Trailing: View>: View
         let opposite = side == .left ? widths.right : widths.left
         return SidebarResizeHandle(width: width, available: available - opposite, side: side, color: dividerColor) { width in
             var updated = widths
-            if side == .left { updated.left = width } else { updated.right = width }
+            if side == .left {
+                updated.left = width
+            } else {
+                updated.right = width
+            }
             guard updated != (liveWidths ?? widths) else { return }
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { liveWidths = updated }
         } finish: {
             guard let liveWidths else { return }
-            if showsLeading, savedLeft != liveWidths.left { savedLeft = liveWidths.left }
-            if showsTrailing, savedRight != liveWidths.right { savedRight = liveWidths.right }
+            if showsLeading, savedLeft != liveWidths.left {
+                savedLeft = liveWidths.left
+            }
+            if showsTrailing, savedRight != liveWidths.right {
+                savedRight = liveWidths.right
+            }
             self.liveWidths = nil
         }
     }
@@ -128,17 +154,26 @@ private struct SidebarResizeHandle: View {
                 Color.clear.frame(width: 9).contentShape(Rectangle())
                     .onHover { inside in
                         hovering = inside
-                        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                        if inside {
+                            NSCursor.resizeLeftRight.push()
+                        } else {
+                            NSCursor.pop()
+                        }
                     }
                     .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                         .onChanged { drag in
                             let start = startWidth ?? width
-                            if startWidth == nil { startWidth = start }
+                            if startWidth == nil {
+                                startWidth = start
+                            }
                             resize(side.clamp((start + drag.translation.width * side.direction).rounded(), upTo: available))
                         }
                         .onEnded { drag in
                             if let startWidth {
-                                resize(side.clamp((startWidth + drag.translation.width * side.direction).rounded(), upTo: available))
+                                resize(side.clamp(
+                                    (startWidth + drag.translation.width * side.direction).rounded(),
+                                    upTo: available
+                                ))
                             }
                             startWidth = nil
                             finish()

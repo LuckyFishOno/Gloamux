@@ -14,7 +14,11 @@ struct ProfileImportView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 6) {
                 Label(T(kind.title), systemImage: kind.symbol).appFont(.title2.weight(.semibold))
-                InfoButton(T("Review the sessions below. Passwords are not imported: Gloamux asks for them, and for host trust, on the first connection."))
+                InfoButton(
+                    T(
+                        "Review the sessions below. Passwords are not imported: Gloamux asks for them, and for host trust, on the first connection."
+                    )
+                )
             }
             Text(kind == .xshellFolder ? source.lastPathComponent : source.path).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
@@ -27,7 +31,7 @@ struct ProfileImportView: View {
                                 Text(entry.path)
                                 if let connection = entry.connection {
                                     Text(verbatim: "\(connection.username)@\(connection.host):\(connection.port)"
-                                         + (entry.jump.map { " ⟵ " + $0.joined(separator: " / ") } ?? ""))
+                                        + (entry.jump.map { " ⟵ " + $0.joined(separator: " / ") } ?? ""))
                                         .appFont(.caption.monospaced()).foregroundStyle(.secondary)
                                 } else if let container = entry.container {
                                     let settings = container.serialSettings
@@ -59,9 +63,14 @@ struct ProfileImportView: View {
             } else {
                 Spacer()
             }
-            if let error { Text(T(error)).foregroundStyle(.red).textSelection(.enabled) }
-            DialogActions(cancel: { dismiss() }, title: T("Import"),
-                          enabled: !(draft?.entries.isEmpty != false || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)) { commit() }
+            if let error {
+                Text(T(error)).foregroundStyle(.red).textSelection(.enabled)
+            }
+            DialogActions(
+                cancel: { dismiss() },
+                title: T("Import"),
+                enabled: !(draft?.entries.isEmpty != false || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            ) { commit() }
         }
         .padding(24)
         .frame(width: 600, height: 475)

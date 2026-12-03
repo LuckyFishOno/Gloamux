@@ -24,11 +24,18 @@ public struct SSHAgentIdentity: Sendable, Equatable {
     public let comment: String
     public let type: String
 
-    public var publicKeyLine: String { type + " " + Data(blob).base64EncodedString() }
+    public var publicKeyLine: String {
+        type + " " + Data(blob).base64EncodedString()
+    }
 
     /// Key types Gloamux can offer through an agent. Security keys (`sk-*`) and certificates are not offered.
-    static let supportedTypes: Set<String> = ["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
-                                              "ecdsa-sha2-nistp521", "ssh-rsa"]
+    static let supportedTypes: Set<String> = [
+        "ssh-ed25519",
+        "ecdsa-sha2-nistp256",
+        "ecdsa-sha2-nistp384",
+        "ecdsa-sha2-nistp521",
+        "ssh-rsa",
+    ]
 }
 
 /// A minimal client for the OpenSSH agent protocol (draft-miller-ssh-agent) over a Unix socket.
@@ -104,10 +111,26 @@ public struct SSHAgentClient: Sendable {
         _ = try reader.text()
         let body = reader.rest
         switch identity.type {
-        case "ssh-ed25519": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentEd25519>(agent: self, blob: identity.blob, body: body))
-        case "ecdsa-sha2-nistp256": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP256>(agent: self, blob: identity.blob, body: body))
-        case "ecdsa-sha2-nistp384": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP384>(agent: self, blob: identity.blob, body: body))
-        case "ecdsa-sha2-nistp521": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP521>(agent: self, blob: identity.blob, body: body))
+        case "ssh-ed25519": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentEd25519>(
+                agent: self,
+                blob: identity.blob,
+                body: body
+            ))
+        case "ecdsa-sha2-nistp256": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP256>(
+                agent: self,
+                blob: identity.blob,
+                body: body
+            ))
+        case "ecdsa-sha2-nistp384": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP384>(
+                agent: self,
+                blob: identity.blob,
+                body: body
+            ))
+        case "ecdsa-sha2-nistp521": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentP521>(
+                agent: self,
+                blob: identity.blob,
+                body: body
+            ))
         case "ssh-rsa": return NIOSSHPrivateKey(custom: SSHAgentKey<AgentRSA>(agent: self, blob: identity.blob, body: body))
         default: throw SSHAgentError.noIdentities
         }
@@ -157,7 +180,9 @@ public struct SSHAgentClient: Sendable {
         var sent = 0
         while sent < bytes.count {
             let result = bytes[sent...].withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
-            if result < 0 && errno == EINTR { continue }
+            if result < 0 && errno == EINTR {
+                continue
+            }
             guard result > 0 else { throw SSHAgentError.failed("The SSH agent connection closed.") }
             sent += result
         }
@@ -168,7 +193,9 @@ public struct SSHAgentClient: Sendable {
         var received = 0
         while received < count {
             let result = buffer[received...].withUnsafeMutableBytes { Darwin.read(descriptor, $0.baseAddress, $0.count) }
-            if result < 0 && errno == EINTR { continue }
+            if result < 0 && errno == EINTR {
+                continue
+            }
             if result < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) {
                 throw SSHAgentError.failed("The SSH agent did not answer in time.")
             }
@@ -189,19 +216,38 @@ protocol AgentAlgorithm {
     static var signFlags: UInt32 { get }
 }
 
-enum AgentEd25519: AgentAlgorithm { static let name = "ssh-ed25519"; static let signFlags: UInt32 = 0 }
-enum AgentP256: AgentAlgorithm { static let name = "ecdsa-sha2-nistp256"; static let signFlags: UInt32 = 0 }
-enum AgentP384: AgentAlgorithm { static let name = "ecdsa-sha2-nistp384"; static let signFlags: UInt32 = 0 }
-enum AgentP521: AgentAlgorithm { static let name = "ecdsa-sha2-nistp521"; static let signFlags: UInt32 = 0 }
-enum AgentRSA: AgentAlgorithm { static let name = "rsa-sha2-512"; static let signFlags = SSHAgentClient.rsaSHA512Flag }
+enum AgentEd25519: AgentAlgorithm { static let name = "ssh-ed25519"
+    static let signFlags: UInt32 = 0
+}
+
+enum AgentP256: AgentAlgorithm { static let name = "ecdsa-sha2-nistp256"
+    static let signFlags: UInt32 = 0
+}
+
+enum AgentP384: AgentAlgorithm { static let name = "ecdsa-sha2-nistp384"
+    static let signFlags: UInt32 = 0
+}
+
+enum AgentP521: AgentAlgorithm { static let name = "ecdsa-sha2-nistp521"
+    static let signFlags: UInt32 = 0
+}
+
+enum AgentRSA: AgentAlgorithm { static let name = "rsa-sha2-512"
+    static let signFlags = SSHAgentClient.rsaSHA512Flag
+}
 
 struct SSHAgentKey<Algorithm: AgentAlgorithm>: NIOSSHPrivateKeyProtocol {
-    static var keyPrefix: String { Algorithm.name }
+    static var keyPrefix: String {
+        Algorithm.name
+    }
+
     let agent: SSHAgentClient
     /// The agent's own blob, used to name the key in sign requests.
     let blob: [UInt8]
     let agentPublicKey: SSHAgentPublicKey<Algorithm>
-    var publicKey: NIOSSHPublicKeyProtocol { agentPublicKey }
+    var publicKey: NIOSSHPublicKeyProtocol {
+        agentPublicKey
+    }
 
     init(agent: SSHAgentClient, blob: [UInt8], body: [UInt8]) {
         self.agent = agent
@@ -220,11 +266,23 @@ struct SSHAgentKey<Algorithm: AgentAlgorithm>: NIOSSHPrivateKeyProtocol {
 
 /// The key blob after its type name. NIOSSH writes `keyPrefix` and then these bytes unchanged.
 struct SSHAgentPublicKey<Algorithm: AgentAlgorithm>: NIOSSHPublicKeyProtocol {
-    static var publicKeyPrefix: String { Algorithm.name }
+    static var publicKeyPrefix: String {
+        Algorithm.name
+    }
+
     let body: [UInt8]
-    var rawRepresentation: Data { Data(body) }
-    func isValidSignature<D: DataProtocol>(_ signature: NIOSSHSignatureProtocol, for data: D) -> Bool { false }
-    func write(to buffer: inout ByteBuffer) -> Int { buffer.writeBytes(body) }
+    var rawRepresentation: Data {
+        Data(body)
+    }
+
+    func isValidSignature<D: DataProtocol>(_ signature: NIOSSHSignatureProtocol, for data: D) -> Bool {
+        false
+    }
+
+    func write(to buffer: inout ByteBuffer) -> Int {
+        buffer.writeBytes(body)
+    }
+
     static func read(from buffer: inout ByteBuffer) throws -> Self {
         Self(body: buffer.readBytes(length: buffer.readableBytes) ?? [])
     }
@@ -232,10 +290,19 @@ struct SSHAgentPublicKey<Algorithm: AgentAlgorithm>: NIOSSHPublicKeyProtocol {
 
 /// The signature blob after its algorithm name, passed through as the agent produced it.
 struct SSHAgentSignature<Algorithm: AgentAlgorithm>: NIOSSHSignatureProtocol {
-    static var signaturePrefix: String { Algorithm.name }
+    static var signaturePrefix: String {
+        Algorithm.name
+    }
+
     let body: [UInt8]
-    var rawRepresentation: Data { Data(body) }
-    func write(to buffer: inout ByteBuffer) -> Int { buffer.writeBytes(body) }
+    var rawRepresentation: Data {
+        Data(body)
+    }
+
+    func write(to buffer: inout ByteBuffer) -> Int {
+        buffer.writeBytes(body)
+    }
+
     static func read(from buffer: inout ByteBuffer) throws -> Self {
         Self(body: buffer.readBytes(length: buffer.readableBytes) ?? [])
     }
@@ -248,9 +315,11 @@ extension SSHCredential {
         var keys: [NIOSSHPrivateKey] = []
         if let agent {
             do { keys += try agent.privateKeys() }
-            catch where identityFile != nil {}
+            catch where identityFile != nil { }
         }
-        if let identityFile { keys.append(try SSHPrivateKeyFile.load(at: identityFile, passphrase: passphrase).key) }
+        if let identityFile {
+            keys.append(try SSHPrivateKeyFile.load(at: identityFile, passphrase: passphrase).key)
+        }
         guard let first = keys.first else { throw SSHAgentError.noIdentities }
         return keys.count == 1 ? .privateKey(first) : .privateKeys(keys)
     }

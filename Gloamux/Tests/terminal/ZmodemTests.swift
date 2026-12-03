@@ -1,19 +1,33 @@
-import XCTest
 @testable import Terminal
+import XCTest
 
 final class ZmodemTests: XCTestCase {
     final class Sink: ZmodemSink {
         var data = Data()
         var closed: Bool?
-        func write(_ chunk: Data) throws { data.append(chunk) }
-        func close(complete: Bool) { closed = complete }
+        func write(_ chunk: Data) throws {
+            data.append(chunk)
+        }
+
+        func close(complete: Bool) {
+            closed = complete
+        }
     }
 
     final class Source: ZmodemSource {
         let name: String, contents: Data, modified = Date(timeIntervalSince1970: 1_700_000_000)
-        var size: Int { contents.count }
-        init(_ name: String, _ contents: Data) { self.name = name; self.contents = contents }
-        func read(at offset: Int, count: Int) throws -> Data { contents.subdata(in: offset..<(offset + count)) }
+        var size: Int {
+            contents.count
+        }
+
+        init(_ name: String, _ contents: Data) {
+            self.name = name
+            self.contents = contents
+        }
+
+        func read(at offset: Int, count: Int) throws -> Data {
+            contents.subdata(in: offset..<(offset + count))
+        }
     }
 
     func testChecksumsAndHeadersMatchTheProtocol() {
@@ -33,14 +47,29 @@ final class ZmodemTests: XCTestCase {
             reader.expectsData = true
             let encoded = Zmodem.subpacket(data, end: .e, crc32: wide, escapesControls: controls)
             XCTAssertFalse(encoded.contains(0x11), "XON never appears unescaped")
-            if controls { XCTAssertFalse(encoded.dropLast(6).contains { $0 < 0x20 && $0 != Zmodem.dle }) }
+            if controls {
+                XCTAssertFalse(encoded.dropLast(6).contains { $0 < 0x20 && $0 != Zmodem.dle })
+            }
             // The 32-bit check needs the reader to know the header was wide.
             var header = Zmodem.binaryHeader(.data, Zmodem.position(0), crc32: wide, escapesControls: controls)
             reader.expectsData = false
             var items: [ZmodemReader.Item] = []
-            for byte in header { if let item = reader.read(byte) { items.append(item); reader.expectsData = true } }
-            for byte in encoded { if let item = reader.read(byte) { items.append(item) } }
-            XCTAssertEqual(items, [.header(.data, [0, 0, 0, 0], crc32: wide), .subpacket(data, .e)], "wide \(wide), controls \(controls)")
+            for byte in header {
+                if let item = reader.read(byte) {
+                    items.append(item)
+                    reader.expectsData = true
+                }
+            }
+            for byte in encoded {
+                if let item = reader.read(byte) {
+                    items.append(item)
+                }
+            }
+            XCTAssertEqual(
+                items,
+                [.header(.data, [0, 0, 0, 0], crc32: wide), .subpacket(data, .e)],
+                "wide \(wide), controls \(controls)"
+            )
             header = []
         }
     }
@@ -48,7 +77,8 @@ final class ZmodemTests: XCTestCase {
     /// Runs `sz` (an upload session) against `rz` (a download session) in memory. `damage` may change bytes the
     /// sender writes, as a noisy line would.
     private func transfer(_ files: [Source], damage: ((inout [UInt8], Int) -> Void)? = nil)
-        -> (sinks: [String: Sink], up: Zmodem.Outcome?, down: Zmodem.Outcome?, rest: [UInt8]) {
+        -> (sinks: [String: Sink], up: Zmodem.Outcome?, down: Zmodem.Outcome?, rest: [UInt8])
+    {
         let up = ZmodemSession(start: .upload), down = ZmodemSession(start: .download)
         var toUp: [[UInt8]] = [], toDown: [[UInt8]] = []
         var sinks: [String: Sink] = [:]
@@ -68,7 +98,9 @@ final class ZmodemTests: XCTestCase {
             return sink
         }
         up.ended = { outcome, _ in upOutcome = outcome }
-        down.ended = { outcome, leftover in downOutcome = outcome; rest = leftover }
+        down.ended = { outcome, leftover in downOutcome = outcome
+            rest = leftover
+        }
         up.send(files)
         XCTAssertTrue(toDown.isEmpty, "Nothing is sent before rz says it is ready")
         // sz starts by asking for ZRINIT; here rz starts with it instead.
@@ -76,11 +108,17 @@ final class ZmodemTests: XCTestCase {
         var rounds = 0
         while (!toUp.isEmpty || !toDown.isEmpty) && rounds < 10_000 {
             rounds += 1
-            if !toUp.isEmpty { up.receive(toUp.removeFirst()) }
+            if !toUp.isEmpty {
+                up.receive(toUp.removeFirst())
+            }
             if !toDown.isEmpty {
                 var bytes = toDown.removeFirst()
-                if down.isOver { continue }
-                if up.isOver { bytes += Array("$ prompt".utf8) }
+                if down.isOver {
+                    continue
+                }
+                if up.isOver {
+                    bytes += Array("$ prompt".utf8)
+                }
                 down.receive(bytes)
             }
         }
@@ -120,11 +158,22 @@ final class ZmodemTests: XCTestCase {
     func testOnlyTextAfterTheLastTransferByteIsShownAfterAnAbort() {
         let data = Zmodem.subpacket(Array(0..<255), end: .g, crc32: true, escapesControls: false)
         XCTAssertEqual(ZmodemSession.textAfterAbort(data), [], "Still transfer data")
-        XCTAssertEqual(ZmodemSession.textAfterAbort(data + Array(repeating: 0x18, count: 10) + Array(repeating: 0x08, count: 10) + Array("\r\nuser@host:~$ ".utf8)),
-                       Array("user@host:~$ ".utf8))
-        XCTAssertEqual(ZmodemSession.textAfterAbort(Array("\u{1B}[1mready\u{1B}[0m 中文".utf8)), Array("\u{1B}[1mready\u{1B}[0m 中文".utf8))
+        XCTAssertEqual(
+            ZmodemSession
+                .textAfterAbort(data + Array(repeating: 0x18, count: 10) + Array(repeating: 0x08, count: 10) +
+                    Array("\r\nuser@host:~$ ".utf8)),
+            Array("user@host:~$ ".utf8)
+        )
+        XCTAssertEqual(
+            ZmodemSession.textAfterAbort(Array("\u{1B}[1mready\u{1B}[0m 中文".utf8)),
+            Array("\u{1B}[1mready\u{1B}[0m 中文".utf8)
+        )
         XCTAssertEqual(ZmodemSession.textAfterAbort([0x41, 0x00, 0xFF, 0x42]), [], "Binary is not text")
-        XCTAssertEqual(ZmodemSession.textAfterAbort(Array("\r\n$ ".utf8), before: Array("done".utf8)), Array("done\r\n$ ".utf8), "Text continues text")
+        XCTAssertEqual(
+            ZmodemSession.textAfterAbort(Array("\r\n$ ".utf8), before: Array("done".utf8)),
+            Array("done\r\n$ ".utf8),
+            "Text continues text"
+        )
         XCTAssertEqual(ZmodemSession.textAfterAbort(data, before: Array("done".utf8)), [], "More data starts over")
     }
 
@@ -137,7 +186,7 @@ final class ZmodemTests: XCTestCase {
         down.ended = { result, _ in outcome = result }
         down.receive(Zmodem.hexHeader(.rqinit))
         down.receive(Zmodem.binaryHeader(.file, [0, 0, 0, 0], crc32: true, escapesControls: false)
-                     + Zmodem.subpacket(Array("a.txt\u{0}5 0 0".utf8), end: .w, crc32: true, escapesControls: false))
+            + Zmodem.subpacket(Array("a.txt\u{0}5 0 0".utf8), end: .w, crc32: true, escapesControls: false))
         XCTAssertTrue(sent.suffix(21).starts(with: Array("**\u{18}B09".utf8)), "It asks for the file from the start")
         down.receive(Array(repeating: 0x18, count: 5))
         XCTAssertEqual(outcome, .cancelled)
@@ -146,8 +195,13 @@ final class ZmodemTests: XCTestCase {
         let other = ZmodemSession(start: .download)
         var refused: Zmodem.Outcome?
         other.ended = { result, _ in refused = result }
-        other.receive(Zmodem.hexHeader(.rqinit) + Zmodem.binaryHeader(.command, [0, 0, 0, 0], crc32: false, escapesControls: false)
-                      + Zmodem.subpacket(Array("rm -rf ~\u{0}".utf8), end: .w, crc32: false, escapesControls: false))
+        other.receive(Zmodem.hexHeader(.rqinit) + Zmodem.binaryHeader(
+            .command,
+            [0, 0, 0, 0],
+            crc32: false,
+            escapesControls: false
+        )
+            + Zmodem.subpacket(Array("rm -rf ~\u{0}".utf8), end: .w, crc32: false, escapesControls: false))
         guard case .failed? = refused else { return XCTFail("A command from the server is refused") }
 
         let waiting = ZmodemSession(start: .upload)

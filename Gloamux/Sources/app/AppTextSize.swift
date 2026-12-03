@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// The size of the app's own text: lists, forms, toolbars, and Settings. Sessions keep their own font size.
 ///
@@ -15,7 +15,9 @@ enum AppTextSize {
         return clamped(value)
     }
 
-    static func clamped(_ value: Double) -> Double { min(max(value, sizes.lowerBound), sizes.upperBound) }
+    static func clamped(_ value: Double) -> Double {
+        min(max(value, sizes.lowerBound), sizes.upperBound)
+    }
 
     /// Changes the size by `step` points, or back to the default for 0.
     static func zoom(_ step: Double) {
@@ -23,29 +25,44 @@ enum AppTextSize {
     }
 
     /// ⌘+, ⌘−, and ⌘0: the session's font while working in its terminal, and the app's text everywhere else.
-    @MainActor static func zoomFocused(_ step: Double, window: NSWindow? = NSApp.keyWindow) {
+    @MainActor
+    static func zoomFocused(_ step: Double, window: NSWindow? = NSApp.keyWindow) {
         // A web page zooms itself, as in a browser.
-        if let page = window?.firstResponder?.enclosingWebPage { page.zoom(Int(step)); return }
-        if inSession(window) { TerminalPreferences.zoom(step) } else { zoom(step) }
+        if let page = window?.firstResponder?.enclosingWebPage {
+            page.zoom(Int(step))
+            return
+        }
+        if inSession(window) {
+            TerminalPreferences.zoom(step)
+        } else {
+            zoom(step)
+        }
     }
 
     /// Whether the user is working in a session's terminal: it has the keyboard, and the last click or typing in
     /// the window was there. Clicking the sidebar, the tab bar, or a toolbar leaves the terminal with the keyboard,
     /// as those do not take it, but the user has moved on from the session.
-    @MainActor static func inSession(_ window: NSWindow?) -> Bool {
+    @MainActor
+    static func inSession(_ window: NSWindow?) -> Bool {
         guard let window, window.firstResponder is TerminalTextView else { return false }
         return Activity.lastWindow !== window || Activity.lastInSession
     }
 
     /// Where the user last clicked or typed, watched app-wide from the first window on.
-    @MainActor enum Activity {
+    @MainActor
+    enum Activity {
         private(set) static weak var lastWindow: NSWindow?
         private(set) static var lastInSession = false
         private static var monitor: Any?
 
         static func watch() {
             guard monitor == nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { event in
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [
+                .leftMouseDown,
+                .rightMouseDown,
+                .otherMouseDown,
+                .keyDown,
+            ]) { event in
                 MainActor.assumeIsolated { note(event) }
                 return event
             }
@@ -67,7 +84,9 @@ enum AppTextSize {
             guard let content = window.contentView, let frame = content.superview else { return false }
             var view = content.hitTest(frame.convert(point, from: nil))
             while let current = view {
-                if current is TerminalTextView || current is TerminalScrollView { return true }
+                if current is TerminalTextView || current is TerminalScrollView {
+                    return true
+                }
                 view = current.superview
             }
             return false
@@ -109,10 +128,27 @@ struct ScaledFont {
         return font
     }
 
-    func weight(_ weight: Font.Weight) -> ScaledFont { var font = self; font.weight = weight; return font }
-    func bold() -> ScaledFont { weight(.bold) }
-    func monospaced() -> ScaledFont { var font = self; font.design = .monospaced; return font }
-    func monospacedDigit() -> ScaledFont { var font = self; font.digits = true; return font }
+    func weight(_ weight: Font.Weight) -> ScaledFont {
+        var font = self
+        font.weight = weight
+        return font
+    }
+
+    func bold() -> ScaledFont {
+        weight(.bold)
+    }
+
+    func monospaced() -> ScaledFont {
+        var font = self
+        font.design = .monospaced
+        return font
+    }
+
+    func monospacedDigit() -> ScaledFont {
+        var font = self
+        font.digits = true
+        return font
+    }
 
     func font(scale: CGFloat) -> Font {
         let font = Font.system(size: (size * scale).rounded(.toNearestOrEven), weight: weight, design: design)
@@ -123,7 +159,9 @@ struct ScaledFont {
 private struct AppFontModifier: ViewModifier {
     let font: ScaledFont
     @Environment(\.appTextScale) private var scale
-    func body(content: Content) -> some View { content.font(font.font(scale: scale)) }
+    func body(content: Content) -> some View {
+        content.font(font.font(scale: scale))
+    }
 }
 
 private struct AppTextSizeModifier: ViewModifier {
@@ -147,8 +185,12 @@ private struct AppTextSizeModifier: ViewModifier {
 
 extension View {
     /// Sets the font, sized with the app's text size.
-    func appFont(_ font: ScaledFont) -> some View { modifier(AppFontModifier(font: font)) }
+    func appFont(_ font: ScaledFont) -> some View {
+        modifier(AppFontModifier(font: font))
+    }
 
     /// Sizes the text in this window with the app's text size. Put it at the root of each window.
-    public func appTextSize() -> some View { modifier(AppTextSizeModifier()) }
+    public func appTextSize() -> some View {
+        modifier(AppTextSizeModifier())
+    }
 }

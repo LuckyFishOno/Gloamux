@@ -1,0 +1,66 @@
+# Gloamux
+
+> Gloamux is a native macOS workspace for SSH, file transfer, and remote desktops: saved connections in folders, split terminals, an SFTP file sidebar, and RDP or VNC desktops in a tab.
+
+- What it is: A native macOS SSH client, SFTP client, and remote desktop app
+- Requirements: macOS 14 or later on an Apple silicon Mac (M1 or newer)
+- Protocols: SSH, SFTP, SCP, FTP, FTPS, RDP, VNC, serial, Telnet, and Mosh
+- Also opens: Docker containers, Kubernetes pods, and AWS Systems Manager sessions
+- Price: Free, with no account
+- Languages: English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish
+- Built with: Swift, SwiftUI, and AppKit, with a Rust remote desktop engine
+
+## Links
+
+- [Website (English)](https://gloamux.gloamkit.net/)
+- [Website (Traditional Chinese)](https://gloamux.gloamkit.net/zh-tw/)
+- [Download Gloamux.dmg](https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg)
+- [Source code and README](https://github.com/LuckyFishOno/Gloamux)
+- [User guide](https://github.com/LuckyFishOno/Gloamux/blob/main/docs/en/USER-GUIDE.md)
+- [Release notes](https://github.com/LuckyFishOno/Gloamux/releases)
+
+## FAQ
+
+### What is Gloamux?
+
+Gloamux is a free, native macOS app for SSH, SFTP, and remote desktops. It keeps saved connections in folders, opens terminals side by side, shows the server's files next to the shell, and opens Windows or Mac desktops over RDP or VNC in a tab. It runs on Apple silicon Macs with macOS 14 or later.
+
+### Is Gloamux an Xshell or MobaXterm alternative for Mac?
+
+Yes, for SSH, file transfer, and remote desktop work. Gloamux rebuilds the workflows of tools such as Xshell and MobaXterm as a native Mac app, and imports sessions from Xshell, MobaXterm, PuTTY or KiTTY, OpenSSH, and CSV. It does not copy Windows-only features, so check that the ones you rely on are listed.
+
+### Which Macs does Gloamux support?
+
+Gloamux needs macOS 14 or later on an Apple silicon Mac (M1 or newer). Intel Macs are not supported.
+
+### Is Gloamux free?
+
+Yes. Gloamux.dmg is a free download from GitHub Releases, the source code is on GitHub, and there is no account to create.
+
+### Can Gloamux transfer files over SFTP?
+
+Yes. A file sidebar follows the focused terminal, and a two-pane transfer view has a resumable queue. Gloamux supports SFTP, SCP, FTP, and FTPS, with Quick Look and editing remote files in Mac apps.
+
+### Can I open a Windows remote desktop from a Mac with Gloamux?
+
+Yes. Gloamux supports RDP with Network Level Authentication, and VNC including macOS Screen Sharing, in a tab. A remote desktop can go through an SSH tunnel and share the clipboard.
+
+### Does Gloamux collect my data or passwords?
+
+No. Gloamux needs no account and sends no analytics or telemetry. Connections are stored on your Mac, and saved passwords are sealed with a Secure Enclave key or kept in an optional master-password vault. Besides the connections you open, it only checks whether saved hosts are reachable and checks for updates once a day, and you can turn both off in Settings.
+
+### How do I install and update Gloamux?
+
+Download Gloamux.dmg, open it, and drag Gloamux.app onto Applications. The app is ad hoc signed and not notarized, so the first time macOS may ask you to allow it in System Settings › Privacy & Security › Open Anyway. Gloamux 1.1 and later update themselves through Gloamux › Check for Updates.
+
+### Does Gloamux have a command line?
+
+Yes. The gloamux command line covers sessions, files, tabs, forwarding, runbooks, and settings.
+
+### Can AI agents such as Claude Code use Gloamux?
+
+Yes, through gloamux mcp, a local Model Context Protocol server. You turn it on in Settings › Agents and choose the sessions an agent may use. Its commands wait for your review in Gloamux, plain read-only commands can run on their own in a session you allow (never in production), and every request is kept in an activity list. Agents never receive passwords or keys.
+
+### Where do I report a problem?
+
+Open an issue on GitHub with your macOS version, Mac model, and the steps that reproduce it. Versions after 1.8.5 also have Help › Report Problem in the app.

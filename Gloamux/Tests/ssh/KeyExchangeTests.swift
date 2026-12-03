@@ -1,13 +1,20 @@
-import XCTest
-@testable import Ssh
 import BigInt
+@testable import Ssh
+import XCTest
 
 /// Compatible sessions sign in to servers that offer only finite-field Diffie-Hellman; Modern ones do not offer it.
 final class KeyExchangeTests: XCTestCase {
     private func signIn(_ server: LocalSSHD, key: URL, algorithms: SSHAlgorithmSet) async throws -> String {
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user,
-                                                                                   algorithms: algorithms),
-                                                   credential: SSHCredential.privateKeyFile(at: key, passphrase: ""), connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(
+                host: "127.0.0.1",
+                port: server.port,
+                username: server.user,
+                algorithms: algorithms
+            ),
+            credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
+            connectTimeoutSeconds: 15
+        )
         defer { Task { try? await session.close() } }
         return try await session.runCommand("echo signed-in").trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -22,7 +29,9 @@ final class KeyExchangeTests: XCTestCase {
                 let key = try server.addKey("login", type: "ed25519")
                 let output = try await signIn(server, key: key, algorithms: .compatible)
                 XCTAssertEqual(output, "signed-in", "\(kex) \(cipher)")
-                do { _ = try await signIn(server, key: key, algorithms: .modern); XCTFail("Modern offered \(kex)") } catch {}
+                do { _ = try await signIn(server, key: key, algorithms: .modern)
+                    XCTFail("Modern offered \(kex)")
+                } catch { }
             }
         }
     }

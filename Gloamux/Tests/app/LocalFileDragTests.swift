@@ -1,9 +1,10 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// Dropping on the server pane of the File Transfer window uploads rows from This Mac and files from Finder.
-@MainActor final class LocalFileDragTests: XCTestCase {
+@MainActor
+final class LocalFileDragTests: XCTestCase {
     private func file() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-drag-\(UUID().uuidString).txt")
         try Data("drag".utf8).write(to: url)

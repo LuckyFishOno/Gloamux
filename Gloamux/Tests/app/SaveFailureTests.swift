@@ -1,15 +1,19 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// Saved data that cannot be read or written: the problem is shown, nothing is reported as saved, and the data
 /// waits to be saved again.
-@MainActor final class SaveFailureTests: XCTestCase {
+@MainActor
+final class SaveFailureTests: XCTestCase {
     private func folder() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-save-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.appendingPathComponent("triggers.json").path)
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700],
+                ofItemAtPath: root.appendingPathComponent("triggers.json").path
+            )
             try? FileManager.default.removeItem(at: root)
         }
         return root

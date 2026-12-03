@@ -11,18 +11,25 @@ import Darwin
 public enum QuitRequest {
     /// Whether a Quit Apple event sent by `senderName` is refused while `workspaceIsOpen`.
     public static func refuses(eventClass: AEEventClass, eventID: AEEventID, senderName: String?, workspaceIsOpen: Bool) -> Bool {
-        guard workspaceIsOpen, eventClass == AEEventClass(kCoreEventClass), eventID == AEEventID(kAEQuitApplication),
-              let senderName else { return false }
+        guard
+            workspaceIsOpen, eventClass == AEEventClass(kCoreEventClass), eventID == AEEventID(kAEQuitApplication),
+            let senderName
+        else { return false }
         return senderName == "linkd"
     }
 
     /// Whether the Apple event being handled now is a Quit that `refuses` turns down. A Quit not sent as an Apple event,
     /// such as Command-Q, is never refused.
-    @MainActor public static func refusesCurrentEvent(workspaceIsOpen: Bool) -> Bool {
+    @MainActor
+    public static func refusesCurrentEvent(workspaceIsOpen: Bool) -> Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
         let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value ?? 0
-        return refuses(eventClass: event.eventClass, eventID: event.eventID,
-                       senderName: pid > 0 ? processName(pid) : nil, workspaceIsOpen: workspaceIsOpen)
+        return refuses(
+            eventClass: event.eventClass,
+            eventID: event.eventID,
+            senderName: pid > 0 ? processName(pid) : nil,
+            workspaceIsOpen: workspaceIsOpen
+        )
     }
 
     /// The executable name of process `pid`, or nil when it cannot be read.

@@ -1,14 +1,17 @@
-import XCTest
-import Foundation
-import AppKit
 @testable import App
+import AppKit
+import Foundation
+import XCTest
 
-@MainActor final class ThemeTests: XCTestCase {
+@MainActor
+final class ThemeTests: XCTestCase {
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-theme-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }; return url
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
     }
+
     func testCatalogUsesPinnedStandaloneAssetsAndResolvesInheritedColors() throws {
         let themes = try ThemeCatalog.bundled()
         XCTAssertEqual(themes.count, 73)
@@ -19,9 +22,12 @@ import AppKit
         for theme in themes { for index in 0..<16 { XCTAssertTrue((0...1).contains(theme.terminalANSI(index).red)) } }
         XCTAssertFalse(try XCTUnwrap(themes.first { $0.id == "Light Modern" }).isDark)
     }
+
     func testLinuxPresetsUseTheirSourceTerminalPalettes() throws {
         let themes = try ThemeCatalog.bundled()
-        func theme(_ id: String) throws -> WorkspaceTheme { try XCTUnwrap(themes.first { $0.id == id }) }
+        func theme(_ id: String) throws -> WorkspaceTheme {
+            try XCTUnwrap(themes.first { $0.id == id })
+        }
         let ubuntu = try theme("ubuntu")
         XCTAssertEqual(ubuntu.terminalBackground, ThemeColor(hex: "#300A24"))
         XCTAssertEqual(ubuntu.terminalANSI(1), ThemeColor(hex: "#CC0000"))
@@ -35,18 +41,50 @@ import AppKit
         XCTAssertEqual(try theme("breeze").terminalANSI(12), ThemeColor(hex: "#3DAEE9"))
         XCTAssertEqual(try theme("tango").terminalANSI(0), ThemeColor(hex: "#000000"))
         let console = try theme("linux-console")
-        let vga = ["000000", "AA0000", "00AA00", "AA5500", "0000AA", "AA00AA", "00AAAA", "AAAAAA",
-                   "555555", "FF5555", "55FF55", "FFFF55", "5555FF", "FF55FF", "55FFFF", "FFFFFF"]
+        let vga = [
+            "000000",
+            "AA0000",
+            "00AA00",
+            "AA5500",
+            "0000AA",
+            "AA00AA",
+            "00AAAA",
+            "AAAAAA",
+            "555555",
+            "FF5555",
+            "55FF55",
+            "FFFF55",
+            "5555FF",
+            "FF55FF",
+            "55FFFF",
+            "FFFFFF",
+        ]
         for (index, hex) in vga.enumerated() { XCTAssertEqual(console.terminalANSI(index), ThemeColor(hex: "#" + hex)) }
         for preset in WorkspaceTheme.linuxPresets {
-            for index in 0..<16 { XCTAssertNotNil(preset.colors["terminal.ansi" + WorkspaceTheme.ansiKeys[index]], "\(preset.id) \(index)") }
+            for index in 0..<16 { XCTAssertNotNil(
+                preset.colors["terminal.ansi" + WorkspaceTheme.ansiKeys[index]],
+                "\(preset.id) \(index)"
+            ) }
         }
     }
+
     func testPopularVisualStudioCodeThemesAreBundledWithVisibleAccents() throws {
         let themes = try ThemeCatalog.bundled()
-        func theme(_ id: String) throws -> WorkspaceTheme { try XCTUnwrap(themes.first { $0.id == id }, id) }
-        for id in ["GitHub Dark Default", "One Dark Pro", "Dracula Theme", "Tokyo Night", "Catppuccin Mocha", "Nord",
-                   "Gruvbox Dark Medium", "Solarized Dark", "Monokai", "Catppuccin Latte"] {
+        func theme(_ id: String) throws -> WorkspaceTheme {
+            try XCTUnwrap(themes.first { $0.id == id }, id)
+        }
+        for id in [
+            "GitHub Dark Default",
+            "One Dark Pro",
+            "Dracula Theme",
+            "Tokyo Night",
+            "Catppuccin Mocha",
+            "Nord",
+            "Gruvbox Dark Medium",
+            "Solarized Dark",
+            "Monokai",
+            "Catppuccin Latte",
+        ] {
             _ = try theme(id)
         }
         XCTAssertEqual(try theme("Dracula Theme").background, ThemeColor(hex: "#282A36"))
@@ -57,13 +95,19 @@ import AppKit
         for theme in themes { XCTAssertGreaterThanOrEqual(theme.accent.alpha, 0.5, theme.id) }
         let text = try ThemeCatalog.licenseNotices()
         XCTAssertTrue(text.contains("Microsoft Corporation"))
-        for id in ["dracula-theme.theme-dracula", "Catppuccin.catppuccin-vsc", "GitHub.github-vscode-theme"] { XCTAssertTrue(text.contains(id), id) }
+        for id in ["dracula-theme.theme-dracula", "Catppuccin.catppuccin-vsc", "GitHub.github-vscode-theme"] { XCTAssertTrue(
+            text.contains(id),
+            id
+        ) }
     }
+
     func testGallerySearchFiltersAFlatListAndTheOldGloamuxThemeIsGone() throws {
         let themes = try ThemeCatalog.bundled()
         XCTAssertEqual(ThemeSearch.filter(themes, matching: "").map(\.id), themes.map(\.id))
-        XCTAssertEqual(ThemeSearch.filter(themes, matching: "tokyo night").map(\.id),
-                       ["Tokyo Night", "Tokyo Night Storm", "Tokyo Night Light"])
+        XCTAssertEqual(
+            ThemeSearch.filter(themes, matching: "tokyo night").map(\.id),
+            ["Tokyo Night", "Tokyo Night Storm", "Tokyo Night Light"]
+        )
         XCTAssertEqual(ThemeSearch.filter(themes, matching: "gnome").map(\.id), ["gnome-dark", "gnome-light"])
         XCTAssertTrue(ThemeSearch.filter(themes, matching: "no-such-theme").isEmpty)
         XCTAssertNil(themes.first { $0.id == "gloamux" })
@@ -71,6 +115,7 @@ import AppKit
         XCTAssertEqual(WorkspaceTheme.native.id, "gloam")
         XCTAssertNotNil(themes.first { $0.id == "midnight" }, "Midnight stays available after Gloam became the default.")
     }
+
     func testPresetPreviewAppliesWorkspaceAndTerminalColorsTogether() throws {
         let storage = try directory()
         let model = try WorkspaceModel(storage: storage)
@@ -101,7 +146,12 @@ import AppKit
     }
 
     func testTitlebarColorIsAppliedToTheWindowOnlyWhenItChanges() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: true
+        )
         let view = ThemeTitlebar.TitlebarView()
         window.contentView?.addSubview(view)
         view.color = WorkspaceTheme.native.header.nsColor
@@ -118,12 +168,18 @@ import AppKit
     /// bar transparent, which hands its double-clicks to the window content so the window no longer fills or zooms,
     /// and a view that leaves the window takes its fill with it.
     func testRepaintingTheTitlebarKeepsItsDoubleClickAndLeavesOneFill() {
-        let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 400, height: 200), styleMask: [.titled, .closable, .resizable],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 400, height: 200),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
         window.toolbar = NSToolbar(identifier: "titlebar-test")
         let titlebar = window.standardWindowButton(.closeButton)?.superview
         XCTAssertNotNil(titlebar)
-        func fills() -> Int { titlebar?.subviews.filter { String(describing: type(of: $0)) == "Fill" }.count ?? -1 }
+        func fills() -> Int {
+            titlebar?.subviews.filter { String(describing: type(of: $0)) == "Fill" }.count ?? -1
+        }
 
         var view = ThemeTitlebar.TitlebarView()
         window.contentView?.addSubview(view)
@@ -148,51 +204,87 @@ import AppKit
         XCTAssertEqual(ThemeColor(hex: "#00000000")?.alpha, 0)
         for value in ["red", "123456", "#12345", "#xxxxxx"] { XCTAssertNil(ThemeColor(hex: value)) }
     }
+
     func testPreviewDebouncesWithoutSavingAndCancelRestoresThePersistedTheme() throws {
         let storage = try directory(), model = try WorkspaceModel(storage: storage)
-        try model.selectTheme("Dark Modern"); model.beginThemePreview()
+        try model.selectTheme("Dark Modern")
+        model.beginThemePreview()
         try model.focusThemePreview("Light Modern", schedule: false)
-        model.advanceThemePreview(milliseconds: 199); XCTAssertEqual(model.displayedThemeID, "Dark Modern")
-        model.advanceThemePreview(milliseconds: 1); XCTAssertEqual(model.displayedThemeID, "Light Modern")
+        model.advanceThemePreview(milliseconds: 199)
+        XCTAssertEqual(model.displayedThemeID, "Dark Modern")
+        model.advanceThemePreview(milliseconds: 1)
+        XCTAssertEqual(model.displayedThemeID, "Light Modern")
         XCTAssertEqual(try WorkspaceModel(storage: storage).themeID, "Dark Modern")
-        model.cancelThemePreview(); XCTAssertEqual(model.displayedThemeID, "Dark Modern"); XCTAssertNil(model.themePreview)
+        model.cancelThemePreview()
+        XCTAssertEqual(model.displayedThemeID, "Dark Modern")
+        XCTAssertNil(model.themePreview)
     }
+
     func testAcceptBeforePreviewAndRepeatedFocusUseTheLatestChoice() throws {
-        let model = try WorkspaceModel(storage: directory()); try model.selectTheme("Dark Modern")
-        model.beginThemePreview(); try model.focusThemePreview("Light Modern", schedule: false)
-        model.advanceThemePreview(milliseconds: 100); try model.focusThemePreview("Dark+", schedule: false)
-        model.advanceThemePreview(milliseconds: 199); XCTAssertEqual(model.displayedThemeID, "Dark Modern")
-        try model.applyThemePreview(); XCTAssertEqual(model.themeID, "Dark+"); XCTAssertNil(model.themePreview)
-        model.beginThemePreview(); model.cancelThemePreview(); XCTAssertEqual(model.themeID, "Dark+")
+        let model = try WorkspaceModel(storage: directory())
+        try model.selectTheme("Dark Modern")
+        model.beginThemePreview()
+        try model.focusThemePreview("Light Modern", schedule: false)
+        model.advanceThemePreview(milliseconds: 100)
+        try model.focusThemePreview("Dark+", schedule: false)
+        model.advanceThemePreview(milliseconds: 199)
+        XCTAssertEqual(model.displayedThemeID, "Dark Modern")
+        try model.applyThemePreview()
+        XCTAssertEqual(model.themeID, "Dark+")
+        XCTAssertNil(model.themePreview)
+        model.beginThemePreview()
+        model.cancelThemePreview()
+        XCTAssertEqual(model.themeID, "Dark+")
     }
+
     func testFailedApplyKeepsPreviewAndDoesNotOverwriteSavedTheme() throws {
         let storage = try directory(), model = try WorkspaceModel(storage: storage)
-        model.beginThemePreview(); try model.focusThemePreview("Light Modern", schedule: false); model.advanceThemePreview(milliseconds: 200)
-        try FileManager.default.createDirectory(at: storage.appendingPathComponent("appearance.json"), withIntermediateDirectories: false)
-        XCTAssertThrowsError(try model.applyThemePreview()); XCTAssertEqual(model.themeID, WorkspaceTheme.native.id)
-        XCTAssertEqual(model.displayedThemeID, "Light Modern"); XCTAssertNotNil(model.themePreview)
-        model.cancelThemePreview(); XCTAssertEqual(model.displayedThemeID, WorkspaceTheme.native.id)
+        model.beginThemePreview()
+        try model.focusThemePreview("Light Modern", schedule: false)
+        model.advanceThemePreview(milliseconds: 200)
+        try FileManager.default.createDirectory(
+            at: storage.appendingPathComponent("appearance.json"),
+            withIntermediateDirectories: false
+        )
+        XCTAssertThrowsError(try model.applyThemePreview())
+        XCTAssertEqual(model.themeID, WorkspaceTheme.native.id)
+        XCTAssertEqual(model.displayedThemeID, "Light Modern")
+        XCTAssertNotNil(model.themePreview)
+        model.cancelThemePreview()
+        XCTAssertEqual(model.displayedThemeID, WorkspaceTheme.native.id)
     }
+
     func testCancelledRealTimerCannotApplyAfterPreferencesClose() async throws {
-        let model = try WorkspaceModel(storage: directory()); model.beginThemePreview()
-        try model.focusThemePreview("Light Modern"); model.cancelThemePreview()
+        let model = try WorkspaceModel(storage: directory())
+        model.beginThemePreview()
+        try model.focusThemePreview("Light Modern")
+        model.cancelThemePreview()
         try await Task.sleep(nanoseconds: 250_000_000)
-        XCTAssertEqual(model.displayedThemeID, WorkspaceTheme.native.id); XCTAssertNil(model.themePreview)
+        XCTAssertEqual(model.displayedThemeID, WorkspaceTheme.native.id)
+        XCTAssertNil(model.themePreview)
     }
+
     func testEveryThemePersistsWithoutReplacingSessionStateOrConnecting() throws {
         let storage = try directory(), model = try WorkspaceModel(storage: storage)
-        let first = model.tabs[0]; first.host = "keep.test"; first.password = "unsaved-secret"
+        let first = model.tabs[0]
+        first.host = "keep.test"
+        first.password = "unsaved-secret"
         let second = model.addTab(), selection = model.selection
         for theme in model.themes {
             try model.selectTheme(theme.id)
             XCTAssertEqual(try WorkspaceModel(storage: storage).themeID, theme.id)
-            XCTAssertEqual(model.tabs.map(\.id), [first.id, second.id]); XCTAssertEqual(model.selection, selection)
-            XCTAssertEqual(first.host, "keep.test"); XCTAssertFalse(first.connected)
+            XCTAssertEqual(model.tabs.map(\.id), [first.id, second.id])
+            XCTAssertEqual(model.selection, selection)
+            XCTAssertEqual(first.host, "keep.test")
+            XCTAssertFalse(first.connected)
         }
-        XCTAssertFalse(try String(contentsOf: storage.appendingPathComponent("appearance.json"), encoding: .utf8).contains("unsaved-secret"))
+        XCTAssertFalse(try String(contentsOf: storage.appendingPathComponent("appearance.json"), encoding: .utf8)
+            .contains("unsaved-secret"))
         let previous = model.themeID
-        XCTAssertThrowsError(try model.selectTheme("not-a-theme")); XCTAssertEqual(model.themeID, previous)
+        XCTAssertThrowsError(try model.selectTheme("not-a-theme"))
+        XCTAssertEqual(model.themeID, previous)
     }
+
     func testMissingAndStaleThemePreferencesFallBackToNativeWithoutRewriting() throws {
         let storage = try directory(), file = storage.appendingPathComponent("appearance.json")
         XCTAssertEqual(try WorkspaceModel(storage: storage).themeID, WorkspaceTheme.native.id)
@@ -202,29 +294,41 @@ import AppKit
             XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), contents)
         }
     }
+
     func testFailedPersistenceDoesNotChangeActiveTheme() throws {
         let storage = try directory(), model = try WorkspaceModel(storage: storage)
-        try FileManager.default.createDirectory(at: storage.appendingPathComponent("appearance.json"), withIntermediateDirectories: false)
-        XCTAssertThrowsError(try model.selectTheme("Dark Modern")); XCTAssertEqual(model.themeID, WorkspaceTheme.native.id)
+        try FileManager.default.createDirectory(
+            at: storage.appendingPathComponent("appearance.json"),
+            withIntermediateDirectories: false
+        )
+        XCTAssertThrowsError(try model.selectTheme("Dark Modern"))
+        XCTAssertEqual(model.themeID, WorkspaceTheme.native.id)
     }
+
     func testThemeSwitchKeepsAnActiveLocalPTYAndItsTranscript() async throws {
         let model = try WorkspaceModel(storage: directory()), tab = model.addLocalTab()
         defer { tab.localShell?.close() }
         let shell = tab.localShell
         model.sendTerminal(tab, bytes: Array("printf 'THEME_BEFORE_%s\\n' OK\r".utf8))
         for _ in 0..<100 {
-            if tab.transcript.contains("THEME_BEFORE_OK") { break }
+            if tab.transcript.contains("THEME_BEFORE_OK") {
+                break
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTAssertTrue(tab.transcript.contains("THEME_BEFORE_OK"))
         try model.selectTheme("Light Modern")
-        XCTAssertTrue(tab.localShell === shell); XCTAssertTrue(tab.terminalReady)
+        XCTAssertTrue(tab.localShell === shell)
+        XCTAssertTrue(tab.terminalReady)
         model.sendTerminal(tab, bytes: Array("printf 'THEME_AFTER_%s\\n' OK\r".utf8))
         for _ in 0..<100 {
-            if tab.transcript.contains("THEME_AFTER_OK") { break }
+            if tab.transcript.contains("THEME_AFTER_OK") {
+                break
+            }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTAssertTrue(tab.transcript.contains("THEME_BEFORE_OK")); XCTAssertTrue(tab.transcript.contains("THEME_AFTER_OK"))
+        XCTAssertTrue(tab.transcript.contains("THEME_BEFORE_OK"))
+        XCTAssertTrue(tab.transcript.contains("THEME_AFTER_OK"))
         await model.closeAll()
     }
 }

@@ -1,23 +1,24 @@
-import XCTest
+@testable import App
 import AVFoundation
 import AVKit
 import CoreVideo
 import SwiftUI
-@testable import App
+import XCTest
 
 /// Window video: where frames land when the recording pauses, the limits, file names, settings, the writer, and
 /// `gloamux videos`. Capturing a real window needs Screen Recording permission, so that is checked in the packaged app.
-@MainActor final class VideoRecordingTests: XCTestCase {
+@MainActor
+final class VideoRecordingTests: XCTestCase {
     private var saved: UserDefaults!
 
     override func setUp() async throws {
         saved = WorkspaceCommand.preferences
-        let name = "gloamux-video-test-\(UUID().uuidString)"
-        WorkspaceCommand.preferences = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        WorkspaceCommand.preferences = try scratchDefaults("gloamux-video-test").defaults
     }
 
-    override func tearDown() async throws { WorkspaceCommand.preferences = saved }
+    override func tearDown() async throws {
+        WorkspaceCommand.preferences = saved
+    }
 
     private func folder() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-video-\(UUID())", isDirectory: true)
@@ -49,12 +50,14 @@ import SwiftUI
         XCTAssertFalse(timeline.isPaused)
         XCTAssertEqual(timeline.place(15.5), 1.5, "Frames after the pause follow on from the last frame before it")
         // A second pause, and one that started before the first frame.
-        timeline.pause(at: 16); timeline.resume(at: 20)
+        timeline.pause(at: 16)
+        timeline.resume(at: 20)
         XCTAssertEqual(timeline.place(21), 3, "11 s since the first frame, less two pauses of 4 s")
         XCTAssertEqual(timeline.recorded(until: 22), 4)
 
         var early = VideoTimeline()
-        early.pause(at: 1); early.resume(at: 3)
+        early.pause(at: 1)
+        early.resume(at: 3)
         XCTAssertNil(early.place(2))
         XCTAssertEqual(early.place(3), 0, "A pause before the first frame takes nothing off the video")
         XCTAssertEqual(early.recorded(until: 5), 2)
@@ -64,9 +67,11 @@ import SwiftUI
         var timeline = VideoTimeline()
         _ = timeline.place(0)
         timeline.resume(at: 1)
-        timeline.pause(at: 2); timeline.pause(at: 3)
+        timeline.pause(at: 2)
+        timeline.pause(at: 3)
         XCTAssertEqual(timeline.pauses.count, 1)
-        timeline.resume(at: 4); timeline.resume(at: 5)
+        timeline.resume(at: 4)
+        timeline.resume(at: 5)
         XCTAssertEqual(timeline.pauses, [VideoTimeline.Pause(start: 2, end: 4)])
         XCTAssertEqual(timeline.recorded(until: 6), 4)
     }
@@ -146,7 +151,10 @@ import SwiftUI
 
     func testACutOffRecordingGetsItsNameAtLaunch() throws {
         let folder = folder()
-        try Data("video".utf8).write(to: folder.appendingPathComponent(VideoRules.partialName("2026-11-27 10.00.00 web", format: .mov)))
+        try Data("video".utf8).write(to: folder.appendingPathComponent(VideoRules.partialName(
+            "2026-11-27 10.00.00 web",
+            format: .mov
+        )))
         try Data().write(to: folder.appendingPathComponent(VideoRules.partialName("2026-11-27 10.00.01 empty")))
         let index = self.folder().appendingPathComponent("videos.json")
         let store = VideoRecordings(folder: folder, index: index)
@@ -184,10 +192,16 @@ import SwiftUI
         let store = VideoRecordings(folder: old, index: index)
         let recovered = elsewhere.appendingPathComponent("2026-11-27 10.00.00 web.mov")
         XCTAssertTrue(FileManager.default.fileExists(atPath: recovered.path), "The cut-off recording got its name where it was")
-        XCTAssertEqual(Set(store.saved.map(\.url.lastPathComponent)),
-                       ["2026-11-26 09.00.00 old.mp4", "2026-11-27 09.00.00 saved.mp4", "2026-11-27 10.00.00 web.mov",
-                        "2026-11-27 08.00.00 moved away.mp4"],
-                       "Listed videos, including one whose file is gone, and the old videos folder; not other files in the folder")
+        XCTAssertEqual(
+            Set(store.saved.map(\.url.lastPathComponent)),
+            [
+                "2026-11-26 09.00.00 old.mp4",
+                "2026-11-27 09.00.00 saved.mp4",
+                "2026-11-27 10.00.00 web.mov",
+                "2026-11-27 08.00.00 moved away.mp4",
+            ],
+            "Listed videos, including one whose file is gone, and the old videos folder; not other files in the folder"
+        )
         XCTAssertEqual(store.saved.filter { !$0.exists }.map(\.url), [gone])
         let after = VideoRecordings.readIndex(index)
         XCTAssertTrue(after.recording.isEmpty)
@@ -257,7 +271,10 @@ import SwiftUI
         defaults.set("best", forKey: VideoSettings.qualityKey)
         defaults.set("60", forKey: VideoSettings.frameRateKey)
         defaults.set(false, forKey: VideoSettings.pointerKey)
-        XCTAssertEqual(VideoSettings.current, VideoSettings(format: .mov, quality: .best, framesPerSecond: 60, showsPointer: false))
+        XCTAssertEqual(
+            VideoSettings.current,
+            VideoSettings(format: .mov, quality: .best, framesPerSecond: 60, showsPointer: false)
+        )
         defaults.set("avi", forKey: VideoSettings.formatKey)
         defaults.set("24", forKey: VideoSettings.frameRateKey)
         XCTAssertEqual(VideoSettings.current.format, .mp4)
@@ -275,12 +292,18 @@ import SwiftUI
     private func frame(_ shade: UInt8) throws -> CVPixelBuffer {
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
-        XCTAssertEqual(CVPixelBufferCreate(nil, 64, 48, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &buffer), kCVReturnSuccess)
+        XCTAssertEqual(
+            CVPixelBufferCreate(nil, 64, 48, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &buffer),
+            kCVReturnSuccess
+        )
         let pixels = try XCTUnwrap(buffer)
         CVPixelBufferLockBaseAddress(pixels, [])
         for plane in 0..<CVPixelBufferGetPlaneCount(pixels) {
-            memset(CVPixelBufferGetBaseAddressOfPlane(pixels, plane), plane == 0 ? Int32(shade) : 128,
-                   CVPixelBufferGetBytesPerRowOfPlane(pixels, plane) * CVPixelBufferGetHeightOfPlane(pixels, plane))
+            memset(
+                CVPixelBufferGetBaseAddressOfPlane(pixels, plane),
+                plane == 0 ? Int32(shade) : 128,
+                CVPixelBufferGetBytesPerRowOfPlane(pixels, plane) * CVPixelBufferGetHeightOfPlane(pixels, plane)
+            )
         }
         CVPixelBufferUnlockBaseAddress(pixels, [])
         return pixels
@@ -355,8 +378,12 @@ import SwiftUI
         VideoRecordings.changeIndex(model.videos.indexURL) { $0.videos.append(saved.path) }
         model.videos.reload()
 
-        let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 600), styleMask: [.borderless],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 600),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
         window.contentView = NSHostingView(rootView: RecordingsView(model: model, store: model.recordings, videos: model.videos))
         window.orderBack(nil)
         addTeardownBlock { window.orderOut(nil) }
@@ -368,8 +395,14 @@ import SwiftUI
 
     private static func find<V: NSView>(_ type: V.Type, in view: NSView?) -> V? {
         guard let view else { return nil }
-        if let match = view as? V { return match }
-        for child in view.subviews { if let match = find(type, in: child) { return match } }
+        if let match = view as? V {
+            return match
+        }
+        for child in view.subviews {
+            if let match = find(type, in: child) {
+                return match
+            }
+        }
         return nil
     }
 
@@ -399,25 +432,41 @@ import SwiftUI
         XCTAssertEqual(listed?.first?["file"] as? String, video.lastPathComponent)
         XCTAssertEqual(listed?.first?["format"] as? String, "mov")
         XCTAssertEqual(listed?.first?["exists"] as? Bool, true)
-        XCTAssertEqual((listed?.first?["path"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }, video.lastPathComponent,
-                       "Videos may be anywhere, so the list gives each one's path")
+        XCTAssertEqual(
+            (listed?.first?["path"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent },
+            video.lastPathComponent,
+            "Videos may be anywhere, so the list gives each one's path"
+        )
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-video-\(UUID()).mov")
         addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
         try await run(["videos", "export", video.lastPathComponent, copy.path], model)
         XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: video))
-        do { try await run(["videos", "export", video.lastPathComponent, copy.path], model); XCTFail("An existing file was overwritten") } catch {}
-        do { try await run(["videos", "export", video.lastPathComponent, "relative.mov"], model); XCTFail("A relative path was taken") } catch {}
+        do { try await run(["videos", "export", video.lastPathComponent, copy.path], model)
+            XCTFail("An existing file was overwritten")
+        } catch { }
+        do { try await run(["videos", "export", video.lastPathComponent, "relative.mov"], model)
+            XCTFail("A relative path was taken")
+        } catch { }
         try await run(["videos", "remove", video.lastPathComponent], model)
         XCTAssertTrue(model.videos.saved.isEmpty)
-        do { try await run(["videos", "remove", "missing.mp4"], model); XCTFail("A missing video was removed") } catch {}
+        do { try await run(["videos", "remove", "missing.mp4"], model)
+            XCTFail("A missing video was removed")
+        } catch { }
 
         // A video deleted in the Finder stays on the list until it is forgotten or the list is cleared.
-        let kept = folder.appendingPathComponent("2026-11-27 11.00.00 kept.mp4"), gone = folder.appendingPathComponent("2020-01-01 12.00.00 gone.mp4")
+        let kept = folder.appendingPathComponent("2026-11-27 11.00.00 kept.mp4"),
+            gone = folder.appendingPathComponent("2020-01-01 12.00.00 gone.mp4")
         try Data("kept".utf8).write(to: kept)
         VideoRecordings.changeIndex(model.videos.indexURL) { $0.videos += [kept.path, gone.path] }
         let history = try await run(["videos", "list"], model, live: false) as? [[String: Any]]
-        XCTAssertEqual(history?.map { $0["exists"] as? Bool }, [true, false], "Newest first, by the time in the name when the file is gone")
-        do { try await run(["videos", "export", gone.lastPathComponent, copy.path + ".2"], model); XCTFail("Exported a file that is gone") } catch WorkspaceError.invalid {}
+        XCTAssertEqual(
+            history?.map { $0["exists"] as? Bool },
+            [true, false],
+            "Newest first, by the time in the name when the file is gone"
+        )
+        do { try await run(["videos", "export", gone.lastPathComponent, copy.path + ".2"], model)
+            XCTFail("Exported a file that is gone")
+        } catch WorkspaceError.invalid { }
         let forgotten = try await run(["videos", "forget", gone.lastPathComponent], model) as? [String: Any]
         XCTAssertEqual(forgotten?["forgotten"] as? String, gone.lastPathComponent)
         let cleared = try await run(["videos", "clear"], model) as? [String: Any]
@@ -426,14 +475,25 @@ import SwiftUI
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "Clearing the list leaves the files")
 
         // Starting needs the app, an answer to what a video shows, and an open window.
-        do { try await run(["videos", "start"], model, live: false); XCTFail("Started without the app") } catch WorkspaceError.invalid {}
-        do { try await run(["videos", "start"], model); XCTFail("Started without --yes") }
-        catch let usage as WorkspaceCommand.Usage { XCTAssertEqual(usage.detail, WorkspaceCommand.videoAgreement) }
+        do { try await run(["videos", "start"], model, live: false)
+            XCTFail("Started without the app")
+        } catch WorkspaceError.invalid { }
+        do { try await run(["videos", "start"], model)
+            XCTFail("Started without --yes")
+        } catch let usage as WorkspaceCommand.Usage { XCTAssertEqual(usage.detail, WorkspaceCommand.videoAgreement) }
         XCTAssertFalse(VideoRecordings.acknowledged)
-        do { try await run(["videos", "start", "--window", "2", "--yes"], model); XCTFail("Started a window that is not open") } catch WorkspaceError.invalid {}
-        do { try await run(["videos", "start", "--window"], model); XCTFail("Took --window without a number") } catch is WorkspaceCommand.Usage {}
-        do { try await run(["videos", "stop", "--yes"], model); XCTFail("stop took --yes") } catch is WorkspaceCommand.Usage {}
-        do { try await run(["videos", "stop"], model); XCTFail("Stopped a window that is not recording") } catch WorkspaceError.invalid {}
+        do { try await run(["videos", "start", "--window", "2", "--yes"], model)
+            XCTFail("Started a window that is not open")
+        } catch WorkspaceError.invalid { }
+        do { try await run(["videos", "start", "--window"], model)
+            XCTFail("Took --window without a number")
+        } catch is WorkspaceCommand.Usage { }
+        do { try await run(["videos", "stop", "--yes"], model)
+            XCTFail("stop took --yes")
+        } catch is WorkspaceCommand.Usage { }
+        do { try await run(["videos", "stop"], model)
+            XCTFail("Stopped a window that is not recording")
+        } catch WorkspaceError.invalid { }
         let status = try await run(["videos", "status"], model) as? [[String: Any]]
         XCTAssertEqual(status?.first?["recording"] as? Bool, false)
         XCTAssertEqual(status?.first?["window"] as? Int, 1)
@@ -445,9 +505,19 @@ import SwiftUI
         try await run(["settings", "set", "video.show-pointer", "off"], model)
         let chosen = self.folder()
         try await run(["settings", "set", "video.folder", chosen.path], model)
-        XCTAssertEqual(VideoSettings.current, VideoSettings(format: .mov, quality: .best, framesPerSecond: 60, showsPointer: false,
-                                                            folder: URL(fileURLWithPath: chosen.path, isDirectory: true)))
-        do { try await run(["settings", "set", "video.frame-rate", "24"], model); XCTFail("Took 24 frames per second") } catch {}
+        XCTAssertEqual(
+            VideoSettings.current,
+            VideoSettings(
+                format: .mov,
+                quality: .best,
+                framesPerSecond: 60,
+                showsPointer: false,
+                folder: URL(fileURLWithPath: chosen.path, isDirectory: true)
+            )
+        )
+        do { try await run(["settings", "set", "video.frame-rate", "24"], model)
+            XCTFail("Took 24 frames per second")
+        } catch { }
     }
 }
 

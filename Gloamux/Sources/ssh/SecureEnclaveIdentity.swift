@@ -15,9 +15,15 @@ public enum SecureEnclaveSSHIdentity {
     public static let isAvailable: Bool = SecureEnclave.isAvailable
 
     public static func create() throws -> (fileContents: Data, publicKey: String) {
-        guard isAvailable,
-              let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-                                                           [.privateKeyUsage], nil) else {
+        guard
+            isAvailable,
+            let access = SecAccessControlCreateWithFlags(
+                nil,
+                kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                [.privateKeyUsage],
+                nil
+            )
+        else {
             throw SSHKeyFileError.unsupported("This Mac has no Secure Enclave.")
         }
         let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)
@@ -40,18 +46,24 @@ public enum SecureEnclaveSSHIdentity {
     /// biometrics in the Secure Enclave, and that cannot be changed afterwards. Checking shows no prompt.
     public static func needsTouchID(_ fileContents: Data) -> Bool {
         let text = String(decoding: fileContents, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isAvailable, text.hasPrefix(prefix),
-              let blob = Data(base64Encoded: String(text.dropFirst(prefix.count))), !blob.isEmpty else { return false }
+        guard
+            isAvailable, text.hasPrefix(prefix),
+            let blob = Data(base64Encoded: String(text.dropFirst(prefix.count))), !blob.isEmpty
+        else { return false }
         let context = LAContext()
         context.interactionNotAllowed = true
-        guard let key = try? SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context) else {
+        guard let key = try? SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)
+        else {
             return false
         }
         return (try? key.signature(for: Data("Gloamux key check".utf8))) == nil
     }
 
     static func load(_ text: String) throws -> (NIOSSHPrivateKey, String) {
-        guard let blob = Data(base64Encoded: String(text.dropFirst(prefix.count))), !blob.isEmpty else { throw SSHKeyFileError.invalid }
+        guard
+            let blob = Data(base64Encoded: String(text.dropFirst(prefix.count))),
+            !blob.isEmpty
+        else { throw SSHKeyFileError.invalid }
         guard isAvailable else { throw SSHKeyFileError.unsupported("This Mac has no Secure Enclave.") }
         let key = try session.key(blob)
         let identity = SecureEnclaveSigner(key: key)
@@ -75,7 +87,9 @@ public enum SecureEnclaveSSHIdentity {
             lock.lock()
             defer { lock.unlock() }
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)
-            if (try? key.signature(for: Data("Gloamux key check".utf8))) != nil { return key }
+            if (try? key.signature(for: Data("Gloamux key check".utf8))) != nil {
+                return key
+            }
             try authenticate()
             return try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)
         }
@@ -86,8 +100,10 @@ public enum SecureEnclaveSSHIdentity {
             defer { context.interactionNotAllowed = true }
             let done = DispatchSemaphore(value: 0)
             let result = LockedResult()
-            context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
-                                   localizedReason: "use your Secure Enclave SSH key") { success, error in
+            context.evaluatePolicy(
+                .deviceOwnerAuthenticationWithBiometrics,
+                localizedReason: "use your Secure Enclave SSH key"
+            ) { success, error in
                 result.set(success ? nil : (error ?? SSHKeyFileError.cannotUnlock))
                 done.signal()
             }
@@ -104,15 +120,26 @@ public enum SecureEnclaveSSHIdentity {
 private final class LockedResult: @unchecked Sendable {
     private let lock = NSLock()
     private var error: Error?
-    func set(_ value: Error?) { lock.lock(); error = value; lock.unlock() }
-    func get() -> Error? { lock.lock(); defer { lock.unlock() }; return error }
+    func set(_ value: Error?) {
+        lock.lock()
+        error = value
+        lock.unlock()
+    }
+
+    func get() -> Error? {
+        lock.lock()
+        defer { lock.unlock() }
+        return error
+    }
 }
 
 private struct SecureEnclaveSigner: NIOSSHPrivateKeyProtocol {
     static let keyPrefix = AgentP256.name
     let key: SecureEnclave.P256.Signing.PrivateKey
 
-    var publicKey: NIOSSHPublicKeyProtocol { SSHAgentPublicKey<AgentP256>(body: publicKeyBody) }
+    var publicKey: NIOSSHPublicKeyProtocol {
+        SSHAgentPublicKey<AgentP256>(body: publicKeyBody)
+    }
 
     private var publicKeyBody: [UInt8] {
         var writer = SSHWireWriter()

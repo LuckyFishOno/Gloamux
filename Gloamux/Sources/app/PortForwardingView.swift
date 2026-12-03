@@ -1,8 +1,10 @@
-import SwiftUI
 import Ssh
+import SwiftUI
 
 enum ForwardingKind: String, Codable, CaseIterable, Sendable {
-    case local, remote, dynamic
+    case local
+    case remote
+    case dynamic
 
     var title: String {
         switch self {
@@ -40,10 +42,14 @@ struct ForwardingRule: Codable, Equatable, Identifiable, Sendable {
         guard (0...65535).contains(listenPort) else {
             throw WorkspaceError.invalid("Enter a forwarding host and valid TCP ports.")
         }
-        if kind == .dynamic, host == nil, port == nil { return }
-        guard kind != .dynamic, let host, !host.isEmpty, host.utf8.count <= 255,
-              !host.contains(where: { $0.isWhitespace || $0.isNewline || $0 == "\0" }),
-              let port, (1...65535).contains(port) else {
+        if kind == .dynamic, host == nil, port == nil {
+            return
+        }
+        guard
+            kind != .dynamic, let host, !host.isEmpty, host.utf8.count <= 255,
+            !host.contains(where: { $0.isWhitespace || $0.isNewline || $0 == "\0" }),
+            let port, (1...65535).contains(port)
+        else {
             throw WorkspaceError.invalid("Enter a forwarding host and valid TCP ports.")
         }
     }
@@ -87,7 +93,11 @@ extension WorkspaceModel {
             throw WorkspaceError.invalid("This forwarding rule is already active.")
         }
         let epoch = tab.epoch
-        defer { if tab.epoch == epoch { tab.forwardStarts.remove(rule.id) } }
+        defer {
+            if tab.epoch == epoch {
+                tab.forwardStarts.remove(rule.id)
+            }
+        }
 
         let record = tab.historyID
         let tunnel: any SSHForward
@@ -103,7 +113,11 @@ extension WorkspaceModel {
                 throw WorkspaceError.invalid("Enter a forwarding host and valid TCP ports.")
             }
         } catch {
-            history.add(.forwardFailed, to: record, detail: T(rule.kind.title) + " · " + rule.address() + ": " + message(for: error))
+            history.add(
+                .forwardFailed,
+                to: record,
+                detail: T(rule.kind.title) + " · " + rule.address() + ": " + message(for: error)
+            )
             throw error
         }
 
@@ -142,10 +156,8 @@ extension WorkspaceModel {
     }
 
     func changeForwardingRules(_ tab: SessionTab, _ edit: (inout [ForwardingRule]) -> Void) throws {
+        // A quick connection, or one whose saved session was deleted, keeps its rules on the tab only.
         let saved = tab.savedSessionID.flatMap { sessionTree.node($0) }
-        if tab.savedSessionID != nil && saved?.connection == nil {
-            throw WorkspaceError.invalid("This saved connection no longer exists.")
-        }
         var rules = saved == nil ? tab.forwardingRules : saved?.connection?.forwardingRules ?? []
         edit(&rules)
         try ForwardingRule.validateSaved(rules)
@@ -178,23 +190,32 @@ struct PortForwardingView: View {
             HStack(spacing: 6) {
                 Label(T("Port forwarding"), systemImage: "arrow.left.arrow.right")
                     .appFont(.title2.weight(.semibold))
-                InfoButton(T(kind.help) + (tab.savedSessionID == nil ? "\n\n" + T("Save this connection to keep its forwarding rules.") : ""))
+                InfoButton(T(kind.help) + (tab.savedSessionID.flatMap { model.sessionTree.node($0) } == nil
+                        ? "\n\n" + T("Save this connection to keep its forwarding rules.")
+                        : ""))
             }
             Form {
                 AppPicker(T("Forwarding type"), selection: $kind, current: T(kind.title)) {
                     ForEach(ForwardingKind.allCases, id: \.self) { Text(T($0.title)).tag($0) }
                 }
-                TextField(T(kind == .remote ? "Remote listening port" : "Local port"), text: $listenPort,
-                          prompt: Text(T("Automatic")))
+                TextField(
+                    T(kind == .remote ? "Remote listening port" : "Local port"),
+                    text: $listenPort,
+                    prompt: Text(T("Automatic"))
+                )
                 if kind != .dynamic {
                     TextField(T("Destination host"), text: $host)
                     TextField(T("Destination port"), text: $port)
                 }
             }
-            if let error { Text(T(error)).foregroundStyle(.red).appFont(.callout).textSelection(.enabled) }
+            if let error {
+                Text(T(error)).foregroundStyle(.red).appFont(.callout).textSelection(.enabled)
+            }
             List {
                 Section(T("Active forwards")) {
-                    if tab.forwards.isEmpty { Text(T("No active forwards")).foregroundStyle(.secondary) }
+                    if tab.forwards.isEmpty {
+                        Text(T("No active forwards")).foregroundStyle(.secondary)
+                    }
                     ForEach(tab.forwards) { forward in
                         HStack {
                             ruleLabel(forward.rule, boundPort: forward.handle.port)
@@ -209,7 +230,9 @@ struct PortForwardingView: View {
                     }
                 }
                 Section(T("Saved forwarding rules")) {
-                    if tab.forwardingRules.isEmpty { Text(T("No saved forwarding rules")).foregroundStyle(.secondary) }
+                    if tab.forwardingRules.isEmpty {
+                        Text(T("No saved forwarding rules")).foregroundStyle(.secondary)
+                    }
                     ForEach(tab.forwardingRules) { rule in
                         HStack {
                             ruleLabel(rule)
@@ -229,9 +252,13 @@ struct PortForwardingView: View {
             HStack {
                 Button(T("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if starting { ProgressView().controlSize(.small) }
-                Button(T("Save rule")) { perform { let rule = try draft(); try model.changeForwardingRules(tab) { $0.append(rule) } } }
-                    .buttonStyle(.appTinted)
+                if starting {
+                    ProgressView().controlSize(.small)
+                }
+                Button(T("Save rule")) { perform { let rule = try draft()
+                    try model.changeForwardingRules(tab) { $0.append(rule) }
+                } }
+                .buttonStyle(.appTinted)
                 Button(T("Start forwarding")) { perform { start(try draft()) } }
                     .buttonStyle(.appProminent).keyboardShortcut(.defaultAction).disabled(!tab.connected || starting)
             }
@@ -242,7 +269,9 @@ struct PortForwardingView: View {
             while !Task.isCancelled {
                 var counts: [UUID: Int] = [:]
                 for forward in tab.forwards { counts[forward.id] = await forward.handle.connectionCount() }
-                if counts != connections { connections = counts }
+                if counts != connections {
+                    connections = counts
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -257,9 +286,12 @@ struct PortForwardingView: View {
 
     private func draft() throws -> ForwardingRule {
         let source = listenPort.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rule = ForwardingRule(kind: kind, listenPort: source.isEmpty ? 0 : (Int(source) ?? -1),
-                                  host: kind == .dynamic ? nil : host.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  port: kind == .dynamic ? nil : Int(port.trimmingCharacters(in: .whitespacesAndNewlines)))
+        let rule = ForwardingRule(
+            kind: kind,
+            listenPort: source.isEmpty ? 0 : (Int(source) ?? -1),
+            host: kind == .dynamic ? nil : host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: kind == .dynamic ? nil : Int(port.trimmingCharacters(in: .whitespacesAndNewlines))
+        )
         try rule.validate()
         return rule
     }
@@ -290,17 +322,25 @@ struct TunnelManagerView: View {
     /// Connections through each active forward, read once a second while this sheet is open.
     @State private var connections: [UUID: Int] = [:]
 
-    private var sessions: [SessionTab] { model.tunnelTabs }
+    private var sessions: [SessionTab] {
+        model.tunnelTabs
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Label(T("Tunnels"), systemImage: "point.3.connected.trianglepath.dotted")
                     .appFont(.title2.weight(.semibold))
-                InfoButton(T("Every SSH session open in this window, with its running forwards. Choose Manage to add, save, or start a session's forwarding rules."))
+                InfoButton(
+                    T(
+                        "Every SSH session open in this window, with its running forwards. Choose Manage to add, save, or start a session's forwarding rules."
+                    )
+                )
             }
             List {
-                if sessions.isEmpty { Text(T("No SSH sessions are open.")).foregroundStyle(.secondary) }
+                if sessions.isEmpty {
+                    Text(T("No SSH sessions are open.")).foregroundStyle(.secondary)
+                }
                 ForEach(sessions) { tab in
                     TunnelSessionSection(model: model, tab: tab, connections: connections) { managing = tab }
                 }
@@ -316,8 +356,11 @@ struct TunnelManagerView: View {
         .task {
             while !Task.isCancelled {
                 var counts: [UUID: Int] = [:]
-                for tab in sessions { for forward in tab.forwards { counts[forward.id] = await forward.handle.connectionCount() } }
-                if counts != connections { connections = counts }
+                for tab in sessions { for forward in tab.forwards { counts[forward.id] = await forward.handle.connectionCount() }
+                }
+                if counts != connections {
+                    connections = counts
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }

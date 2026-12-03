@@ -1,8 +1,8 @@
-import XCTest
-import Foundation
 import CryptoKit
 @testable import FileTransfer
+import Foundation
 @testable import Ssh
+import XCTest
 
 /// SCP against a loopback OpenSSH server with no SFTP subsystem, the case the fallback exists for.
 final class SCPTests: XCTestCase {
@@ -11,23 +11,34 @@ final class SCPTests: XCTestCase {
     private var folder: URL!
 
     override func setUp() async throws {
-        try XCTSkipUnless(LocalSSHD.available && FileManager.default.isExecutableFile(atPath: "/usr/bin/scp"), "OpenSSH is not installed")
+        try XCTSkipUnless(
+            LocalSSHD.available && FileManager.default.isExecutableFile(atPath: "/usr/bin/scp"),
+            "OpenSSH is not installed"
+        )
         server = try LocalSSHD(sftp: false)
         let key = try server.addKey("scp", type: "ed25519")
-        session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                               credential: SSHCredential.privateKeyFile(at: key, passphrase: ""), connectTimeoutSeconds: 15)
-        folder = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().appendingPathComponent("gloamux-scp-\(UUID().uuidString.prefix(8))")
+        session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: SSHCredential.privateKeyFile(at: key, passphrase: ""),
+            connectTimeoutSeconds: 15
+        )
+        folder = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath()
+            .appendingPathComponent("gloamux-scp-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDown() async throws {
         try? await session?.close()
         server?.stop()
-        if let folder { try? FileManager.default.removeItem(at: folder) }
+        if let folder {
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     func testSFTPIsRefusedAndSCPCopiesFilesBothWays() async throws {
-        do { _ = try await SFTPTransfer.open(session); XCTFail("the fixture should have no SFTP") } catch {}
+        do { _ = try await SFTPTransfer.open(session)
+            XCTFail("the fixture should have no SFTP")
+        } catch { }
         let scp = try await SCPTransfer.open(session)
         XCTAssertEqual(scp.protocolName, "SCP")
 
@@ -50,7 +61,8 @@ final class SCPTests: XCTestCase {
         let entry = try XCTUnwrap(listing.entries.first { $0.name == "a 'b'.bin" })
         XCTAssertEqual(entry.size, 300_001)
         XCTAssertFalse(entry.isDirectory)
-        let found = try await scp.entry(at: remote), missing = try await scp.entry(at: folder.appendingPathComponent("missing").path)
+        let found = try await scp.entry(at: remote),
+            missing = try await scp.entry(at: folder.appendingPathComponent("missing").path)
         XCTAssertEqual(found?.size, 300_001)
         XCTAssertNil(missing)
 
@@ -75,10 +87,18 @@ final class SCPTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: renamed))
 
         do {
-            try await scp.download(remotePath: folder.appendingPathComponent("missing").path, to: folder.appendingPathComponent("x"))
+            try await scp.download(
+                remotePath: folder.appendingPathComponent("missing").path,
+                to: folder.appendingPathComponent("x")
+            )
             XCTFail("a missing file should fail")
-        } catch TransferError.remoteError(let detail) { XCTAssertTrue(detail.contains("missing") || detail.contains("No such"), detail) }
-        do { try await scp.makeDirectory(sub + "/a/b"); XCTFail("mkdir without parents should fail") } catch TransferError.remoteError {}
+        } catch TransferError.remoteError(let detail) { XCTAssertTrue(
+            detail.contains("missing") || detail.contains("No such"),
+            detail
+        ) }
+        do { try await scp.makeDirectory(sub + "/a/b")
+            XCTFail("mkdir without parents should fail")
+        } catch TransferError.remoteError { }
     }
 }
 
@@ -94,7 +114,12 @@ final class SSHFileCLITests: XCTestCase {
             let key = try server.addKey("cli", type: "ed25519")
             let workspace = server.directory.appendingPathComponent("workspace")
             try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
-            let config: [String: Any] = ["host": "127.0.0.1", "port": server.port, "username": server.user, "identityPath": key.path]
+            let config: [String: Any] = [
+                "host": "127.0.0.1",
+                "port": server.port,
+                "username": server.user,
+                "identityPath": key.path,
+            ]
             let node: [String: Any] = ["id": UUID().uuidString, "name": "Fixture", "expanded": false, "connection": config]
             try JSONSerialization.data(withJSONObject: ["version": 1, "nodes": [node]])
                 .write(to: workspace.appendingPathComponent("sessions.json"))
@@ -104,8 +129,12 @@ final class SSHFileCLITests: XCTestCase {
             let expected = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0) })
             try expected.write(to: source)
             let hostKey = try String(contentsOfFile: server.path("host_ed25519.pub"), encoding: .utf8)
-            let keyBody = try XCTUnwrap(hostKey.split(separator: " ").dropFirst().first.flatMap { Data(base64Encoded: String($0)) })
-            let fingerprint = "SHA256:" + Data(SHA256.hash(data: keyBody)).base64EncodedString().replacingOccurrences(of: "=", with: "")
+            let keyBody = try XCTUnwrap(hostKey.split(separator: " ").dropFirst().first
+                .flatMap { Data(base64Encoded: String($0)) })
+            let fingerprint = "SHA256:" + Data(SHA256.hash(data: keyBody)).base64EncodedString().replacingOccurrences(
+                of: "=",
+                with: ""
+            )
             let options = ["--session", "Fixture", "--workspace", workspace.path, "--json"]
             let untrusted = try run(executable, ["files", "pwd"] + options)
             XCTAssertEqual(untrusted.status, 1)
@@ -128,14 +157,20 @@ final class SSHFileCLITests: XCTestCase {
 
             // A folder with a nested folder goes up, comes back, and is removed with its contents.
             let tree = server.directory.appendingPathComponent("tree")
-            try FileManager.default.createDirectory(at: tree.appendingPathComponent("inner dir"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: tree.appendingPathComponent("inner dir"),
+                withIntermediateDirectories: true
+            )
             try Data("top".utf8).write(to: tree.appendingPathComponent("a.txt"))
             try Data("nested".utf8).write(to: tree.appendingPathComponent("inner dir/b.txt"))
             let remoteTree = server.directory.appendingPathComponent("remote tree")
             let putTree = try run(executable, ["files", "put", tree.path, remoteTree.path, "--recursive"] + trusted)
             XCTAssertEqual(putTree.status, 0, putTree.text)
             XCTAssertTrue(putTree.text.contains("\"files\":2"), putTree.text)
-            XCTAssertEqual(try String(contentsOf: remoteTree.appendingPathComponent("inner dir/b.txt"), encoding: .utf8), "nested")
+            XCTAssertEqual(
+                try String(contentsOf: remoteTree.appendingPathComponent("inner dir/b.txt"), encoding: .utf8),
+                "nested"
+            )
             let again = try run(executable, ["files", "put", tree.path, remoteTree.path, "--recursive"] + trusted)
             XCTAssertEqual(again.status, 1, "an existing folder needs --overwrite")
             let localTree = server.directory.appendingPathComponent("local tree")
@@ -168,6 +203,11 @@ final class SSHFileCLITests: XCTestCase {
 private final class Updates: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [TransferProgress] = []
-    func add(_ value: TransferProgress) { lock.withLock { values.append(value) } }
-    var last: TransferProgress? { lock.withLock { values.last } }
+    func add(_ value: TransferProgress) {
+        lock.withLock { values.append(value) }
+    }
+
+    var last: TransferProgress? {
+        lock.withLock { values.last }
+    }
 }

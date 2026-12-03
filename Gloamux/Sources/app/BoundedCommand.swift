@@ -29,8 +29,14 @@ enum BoundedCommand {
     /// stopped and the output read so far is used.
     static var lingering: TimeInterval = 1
 
-    static func run(_ executable: String, _ arguments: [String], directory: String? = nil, timeout: TimeInterval,
-                    outputLimit: Int, errorLimit: Int = 64 * 1024) async throws -> Output {
+    static func run(
+        _ executable: String,
+        _ arguments: [String],
+        directory: String? = nil,
+        timeout: TimeInterval,
+        outputLimit: Int,
+        errorLimit: Int = 64 * 1024
+    ) async throws -> Output {
         let job = Job(outputLimit: outputLimit, errorLimit: errorLimit)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -57,24 +63,39 @@ private final class Job: @unchecked Sendable {
     private var openPipes = 0
     private var exitWatch: DispatchSourceProcess?
 
-    init(outputLimit: Int, errorLimit: Int) { self.outputLimit = outputLimit; self.errorLimit = errorLimit }
+    init(outputLimit: Int, errorLimit: Int) {
+        self.outputLimit = outputLimit
+        self.errorLimit = errorLimit
+    }
 
-    func start(_ executable: String, _ arguments: [String], directory: String?, timeout: TimeInterval,
-               _ continuation: CheckedContinuation<BoundedCommand.Output, Error>) {
+    func start(
+        _ executable: String,
+        _ arguments: [String],
+        directory: String?,
+        timeout: TimeInterval,
+        _ continuation: CheckedContinuation<BoundedCommand.Output, Error>
+    ) {
         queue.async { [self] in
             self.continuation = continuation
-            if cancelledBeforeStart { return finish(.failure(CancellationError())) }
+            if cancelledBeforeStart {
+                return finish(.failure(CancellationError()))
+            }
             var outPipe: [Int32] = [-1, -1], errPipe: [Int32] = [-1, -1]
             guard pipe(&outPipe) == 0 else { return finish(.failure(BoundedCommand.Failure.launch(errno))) }
             guard pipe(&errPipe) == 0 else {
-                close(outPipe[0]); close(outPipe[1])
+                close(outPipe[0])
+                close(outPipe[1])
                 return finish(.failure(BoundedCommand.Failure.launch(errno)))
             }
             let spawned = Self.spawn(executable, arguments, directory: directory, stdout: outPipe[1], stderr: errPipe[1])
-            close(outPipe[1]); close(errPipe[1])
+            close(outPipe[1])
+            close(errPipe[1])
             guard case .success(let child) = spawned else {
-                close(outPipe[0]); close(errPipe[0])
-                if case .failure(let error) = spawned { finish(.failure(error)) }
+                close(outPipe[0])
+                close(errPipe[0])
+                if case .failure(let error) = spawned {
+                    finish(.failure(error))
+                }
                 return
             }
             pid = child
@@ -87,28 +108,42 @@ private final class Job: @unchecked Sendable {
 
     func cancel() {
         queue.async { [self] in
-            if continuation == nil { cancelledBeforeStart = true } else { stop(CancellationError()) }
+            if continuation == nil {
+                cancelledBeforeStart = true
+            } else {
+                stop(CancellationError())
+            }
         }
     }
 
     // MARK: Launch
 
     private static func spawn(_ executable: String, _ arguments: [String], directory: String?, stdout: Int32, stderr: Int32)
-        -> Result<pid_t, Error> {
+        -> Result<pid_t, Error>
+    {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
-        posix_spawn_file_actions_init(&actions); posix_spawnattr_init(&attributes)
-        defer { posix_spawn_file_actions_destroy(&actions); posix_spawnattr_destroy(&attributes) }
+        posix_spawn_file_actions_init(&actions)
+        posix_spawnattr_init(&attributes)
+        defer { posix_spawn_file_actions_destroy(&actions)
+            posix_spawnattr_destroy(&attributes)
+        }
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_adddup2(&actions, stdout, 1)
         posix_spawn_file_actions_adddup2(&actions, stderr, 2)
-        if let directory { posix_spawn_file_actions_addchdir_np(&actions, directory) }
+        if let directory {
+            posix_spawn_file_actions_addchdir_np(&actions, directory)
+        }
         // A group of its own, so the whole group can be stopped; only the three descriptors above are inherited; and
         // the signal handling the program starts with is the default, not this app's.
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
+        posix_spawnattr_setflags(
+            &attributes,
+            Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK)
+        )
         posix_spawnattr_setpgroup(&attributes, 0)
         var none = sigset_t(), all = sigset_t()
-        sigemptyset(&none); sigfillset(&all)
+        sigemptyset(&none)
+        sigfillset(&all)
         posix_spawnattr_setsigmask(&attributes, &none)
         posix_spawnattr_setsigdefault(&attributes, &all)
         let argv = ([executable] + arguments).map { strdup($0) } + [nil]
@@ -134,11 +169,16 @@ private final class Job: @unchecked Sendable {
         var raw: Int32 = 0
         guard waitpid(pid, &raw, WNOHANG) == pid else { return }
         reaped = true
-        exitWatch?.cancel(); exitWatch = nil
+        exitWatch?.cancel()
+        exitWatch = nil
         // WIFEXITED / WEXITSTATUS, and 128 + the signal number for a program a signal ended.
         status = raw & 0x7F == 0 ? (raw >> 8) & 0xFF : 128 + (raw & 0x7F)
-        if finished { return }
-        if openPipes == 0 { return finish(.success(BoundedCommand.Output(status: status, output: output, errors: errors))) }
+        if finished {
+            return
+        }
+        if openPipes == 0 {
+            return finish(.success(BoundedCommand.Output(status: status, output: output, errors: errors)))
+        }
         // Something the program started in the background still holds the pipes.
         queue.asyncAfter(deadline: .now() + BoundedCommand.lingering) { [self] in
             guard !finished else { return }
@@ -158,7 +198,8 @@ private final class Job: @unchecked Sendable {
                 let count = buffer.withUnsafeMutableBytes { Darwin.read(descriptor, $0.baseAddress, $0.count) }
                 if count > 0 {
                     if isOutput {
-                        guard output.count + count <= outputLimit else { return stop(BoundedCommand.Failure.outputTooLarge(outputLimit)) }
+                        guard output.count + count <= outputLimit
+                        else { return stop(BoundedCommand.Failure.outputTooLarge(outputLimit)) }
                         output.append(contentsOf: buffer[0..<count])
                     } else if errors.count < errorLimit {
                         errors.append(contentsOf: buffer[0..<min(count, errorLimit - errors.count)])
@@ -187,7 +228,11 @@ private final class Job: @unchecked Sendable {
         guard !finished else { return }
         if pid > 0, !reaped {
             kill(-pid, SIGTERM)
-            queue.asyncAfter(deadline: .now() + 2) { [self] in if !reaped { kill(-pid, SIGKILL) } }
+            queue.asyncAfter(deadline: .now() + 2) {
+                [self] in if !reaped {
+                    kill(-pid, SIGKILL)
+                }
+            }
         } else if pid > 0 {
             kill(-pid, SIGKILL)
         }

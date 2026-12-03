@@ -9,8 +9,24 @@ struct ConnectionRecord: Identifiable, Equatable {
     enum State: String { case connecting, connected, failed, closed, lost, unknown }
 
     struct Event: Equatable {
-        enum Kind: String, Codable { case opened, connected, failed, closed, lost, log, downloaded, uploaded, transferFailed, skipped
-            case direct, jump, proxy, command, folderCreated, renamed, deleted, permissions, forwardStarted, forwardStopped, forwardFailed, sshConnected, sshFailed }
+        enum Kind: String,
+            Codable
+        { case opened, connected, failed, closed, lost, log, downloaded, uploaded, transferFailed, skipped
+            case direct
+            case jump
+            case proxy
+            case command
+            case folderCreated
+            case renamed
+            case deleted
+            case permissions
+            case forwardStarted
+            case forwardStopped
+            case forwardFailed
+            case sshConnected
+            case sshFailed
+        }
+
         let time: Date
         let kind: Kind
         var detail: String?
@@ -29,16 +45,31 @@ struct ConnectionRecord: Identifiable, Equatable {
     let started: Date
     var events: [Event] = []
 
-    var ended: Date? { events.last { [.failed, .closed, .lost].contains($0.kind) }?.time }
-    var logPath: String? { events.last { $0.kind == .log }?.detail }
-    var transfers: [Event] { events.filter { [.downloaded, .uploaded, .transferFailed, .skipped].contains($0.kind) } }
-    var commands: [Event] { events.filter { $0.kind == .command } }
+    var ended: Date? {
+        events.last { [.failed, .closed, .lost].contains($0.kind) }?.time
+    }
+
+    var logPath: String? {
+        events.last { $0.kind == .log }?.detail
+    }
+
+    var transfers: [Event] {
+        events.filter { [.downloaded, .uploaded, .transferFailed, .skipped].contains($0.kind) }
+    }
+
+    var commands: [Event] {
+        events.filter { $0.kind == .command }
+    }
+
     /// The hosts this connection went through, first to last: empty when direct, or nil when that was not recorded.
     var route: [String]? {
         let through = events.filter { $0.kind == .proxy || $0.kind == .jump }.compactMap(\.detail)
         return through.isEmpty && !events.contains { $0.kind == .direct } ? nil : through
     }
-    var address: String { (user.isEmpty ? "" : user + "@") + host + (port.map { ":\($0)" } ?? "") }
+
+    var address: String {
+        (user.isEmpty ? "" : user + "@") + host + (port.map { ":\($0)" } ?? "")
+    }
 
     /// A connection without an end was open when Gloamux or the Mac stopped, unless it is open now.
     func state(open: Bool) -> State {
@@ -57,7 +88,8 @@ struct ConnectionRecord: Identifiable, Equatable {
 
 /// Every connection of a workspace, one line of JSON per event in a file only this user can read. Events are appended, so
 /// the app and commands can write at the same time and an unexpected stop loses nothing that was written.
-@MainActor final class ConnectionHistory: ObservableObject {
+@MainActor
+final class ConnectionHistory: ObservableObject {
     nonisolated static let enabledKey = "Gloamux.history.enabled"
     nonisolated static let commandsKey = "Gloamux.history.commands"
     static let recordLimit = 2000
@@ -89,7 +121,9 @@ struct ConnectionRecord: Identifiable, Equatable {
     private var hidden: [UUID: String] = [:]
     private var loaded = false
 
-    init(url: URL) { self.url = url }
+    init(url: URL) {
+        self.url = url
+    }
 
     nonisolated static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
@@ -102,21 +136,43 @@ struct ConnectionRecord: Identifiable, Equatable {
     // MARK: Writing
 
     /// Starts a record, or returns nil when history is off.
-    func begin(name: String, kind: String, host: String, port: Int?, user: String, source: String = "app", secret: String? = nil) -> UUID? {
+    func begin(
+        name: String,
+        kind: String,
+        host: String,
+        port: Int?,
+        user: String,
+        source: String = "app",
+        secret: String? = nil
+    ) -> UUID? {
         guard Self.isEnabled else { return nil }
         let id = UUID()
-        if let secret, !secret.isEmpty { hidden[id] = secret }
+        if let secret, !secret.isEmpty {
+            hidden[id] = secret
+        }
         open.insert(id)
         let shownUser = secret == user && !user.isEmpty ? SessionKey.concealed(user) : SessionKey.masked(user)
-        write(Line(id: id, time: Date(), event: .opened, name: clean(name, id), kind: kind, host: host, port: port,
-                   user: shownUser, source: source))
+        write(Line(
+            id: id,
+            time: Date(),
+            event: .opened,
+            name: clean(name, id),
+            kind: kind,
+            host: host,
+            port: port,
+            user: shownUser,
+            source: source
+        ))
         return id
     }
 
     func add(_ kind: ConnectionRecord.Event.Kind, to id: UUID?, detail: String? = nil, bytes: UInt64? = nil) {
         guard let id, open.contains(id) else { return }
         write(Line(id: id, time: Date(), event: kind, detail: detail.map { clean($0, id) }, bytes: bytes))
-        if [.failed, .closed, .lost].contains(kind) { open.remove(id); hidden[id] = nil }
+        if [.failed, .closed, .lost].contains(kind) {
+            open.remove(id)
+            hidden[id] = nil
+        }
     }
 
     /// Writes how a connection reaches its server: the proxy and jump hosts in order, or that it is direct. A jump host's
@@ -125,10 +181,15 @@ struct ConnectionRecord: Identifiable, Equatable {
         for step in Self.route(target: target, hops: hops, names: names) { add(step.kind, to: id, detail: step.detail) }
     }
 
-    static func route(target: SavedConnection, hops: [SavedConnection], names: [String]) -> [(kind: ConnectionRecord.Event.Kind, detail: String?)] {
+    static func route(target: SavedConnection, hops: [SavedConnection], names: [String]) -> [(
+        kind: ConnectionRecord.Event.Kind,
+        detail: String?
+    )] {
         var steps: [(kind: ConnectionRecord.Event.Kind, detail: String?)] = []
         let proxy = (hops.first ?? target).proxy
-        if proxy.kind != .none { steps.append((.proxy, "\(proxy.kind.title) \(proxy.host):\(proxy.port)")) }
+        if proxy.kind != .none {
+            steps.append((.proxy, "\(proxy.kind.title) \(proxy.host):\(proxy.port)"))
+        }
         for (index, hop) in hops.enumerated() {
             let address = SessionKey.masked(hop.username) + "@" + (hop.host.contains(":") ? "[\(hop.host)]" : hop.host) + ":\(hop.port)"
             let name = index < names.count ? names[index] : hop.host
@@ -140,7 +201,9 @@ struct ConnectionRecord: Identifiable, Equatable {
     /// Reads the commands run in a connection, and how each `ssh` among them went, into its record.
     func commandCapture(for id: UUID?) -> CommandCapture {
         CommandCapture { [weak self] command in
-            if Self.keepsCommands { self?.add(.command, to: id, detail: command) }
+            if Self.keepsCommands {
+                self?.add(.command, to: id, detail: command)
+            }
         } ssh: { [weak self] ssh, outcome in
             guard Self.keepsCommands else { return }
             switch outcome {
@@ -152,7 +215,9 @@ struct ConnectionRecord: Identifiable, Equatable {
 
     private func clean(_ text: String, _ id: UUID) -> String {
         var text = String(text.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.map(Character.init))
-        if let secret = hidden[id] { text = text.replacingOccurrences(of: secret, with: SessionKey.concealed(secret)) }
+        if let secret = hidden[id] {
+            text = text.replacingOccurrences(of: secret, with: SessionKey.concealed(secret))
+        }
         return String(SecretRedaction.redactArguments(SecretRedaction.redact(text)).prefix(1000))
     }
 
@@ -162,6 +227,7 @@ struct ConnectionRecord: Identifiable, Equatable {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return encoder
     }()
+
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
@@ -178,13 +244,19 @@ struct ConnectionRecord: Identifiable, Equatable {
             defer { Darwin.close(fd) }
             try FileHandle(fileDescriptor: fd, closeOnDealloc: false).write(contentsOf: data)
         }
-        if loaded { apply(line, to: &records, newest: true) }
+        if loaded {
+            apply(line, to: &records, newest: true)
+        }
     }
 
     /// Holds the file's lock, so a rewrite never drops a line another process appends.
     private func locked<T>(_ body: () throws -> T) throws -> T {
         let folder = url.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         let lock = Darwin.open(url.path + ".lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { Darwin.close(lock) }
@@ -197,14 +269,18 @@ struct ConnectionRecord: Identifiable, Equatable {
     /// Reads the file again, so connections made by commands appear, and drops what is past the limits.
     func reload() {
         loaded = true
-        guard let lines = try? locked({ try readLines() }) else { records = []; return }
+        guard let lines = try? locked({ try readLines() }) else { records = []
+            return
+        }
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
         var found: [ConnectionRecord] = []
         var index: [UUID: Int] = [:]
         for line in lines { Self.apply(line, to: &found, index: &index) }
         let oldest = Date().addingTimeInterval(-Self.maximumAge)
         let kept = found.suffix(Self.recordLimit).filter { $0.started > oldest || open.contains($0.id) }
-        if kept.count < found.count || size > Self.fileLimit { try? keep(Set(kept.map(\.id))) }
+        if kept.count < found.count || size > Self.fileLimit {
+            try? keep(Set(kept.map(\.id)))
+        }
         records = kept.reversed()
     }
 
@@ -221,7 +297,9 @@ struct ConnectionRecord: Identifiable, Equatable {
 
     private func apply(_ line: Line, to records: inout [ConnectionRecord], newest: Bool) {
         if line.event == .opened {
-            if let record = Self.record(line) { records.insert(record, at: 0) }
+            if let record = Self.record(line) {
+                records.insert(record, at: 0)
+            }
         } else if let index = records.firstIndex(where: { $0.id == line.id }) {
             records[index].events.append(.init(time: line.time, kind: line.event, detail: line.detail, bytes: line.bytes))
         }
@@ -239,8 +317,16 @@ struct ConnectionRecord: Identifiable, Equatable {
 
     private static func record(_ line: Line) -> ConnectionRecord? {
         guard let kind = line.kind, let host = line.host else { return nil }
-        return ConnectionRecord(id: line.id, name: line.name ?? host, kind: kind, host: host, port: line.port, user: line.user ?? "",
-                                source: line.source ?? "app", started: line.time)
+        return ConnectionRecord(
+            id: line.id,
+            name: line.name ?? host,
+            kind: kind,
+            host: host,
+            port: line.port,
+            user: line.user ?? "",
+            source: line.source ?? "app",
+            started: line.time
+        )
     }
 
     // MARK: Removing
@@ -256,13 +342,16 @@ struct ConnectionRecord: Identifiable, Equatable {
         records.removeAll { !open.contains($0.id) }
     }
 
-    private func keep(_ ids: Set<UUID>) throws { try rewrite { ids.contains($0.id) } }
+    private func keep(_ ids: Set<UUID>) throws {
+        try rewrite { ids.contains($0.id) }
+    }
 
     private func rewrite(_ keeps: (Line) -> Bool) throws {
         try locked {
             var data = Data()
             for line in try readLines() where keeps(line) {
-                data.append(try Self.encoder.encode(line)); data.append(0x0A)
+                data.append(try Self.encoder.encode(line))
+                data.append(0x0A)
             }
             try writePrivate(data, to: url)
         }
@@ -277,19 +366,39 @@ struct ConnectionRecord: Identifiable, Equatable {
     }
 
     func json(_ record: ConnectionRecord, events: Bool = false) -> [String: Any] {
-        var object: [String: Any] = ["id": record.id.uuidString, "name": record.name, "protocol": record.kind, "host": record.host,
-                                     "user": record.user, "source": record.source, "started": Self.stamp(record.started),
-                                     "state": record.state(open: open.contains(record.id)).rawValue, "transfers": record.transfers.count,
-                                     "commands": record.commands.count]
-        if let route = record.route { object["route"] = route }
-        if let port = record.port { object["port"] = port }
-        if let ended = record.ended { object["ended"] = Self.stamp(ended) }
-        if let log = record.logPath { object["log"] = log }
+        var object: [String: Any] = [
+            "id": record.id.uuidString,
+            "name": record.name,
+            "protocol": record.kind,
+            "host": record.host,
+            "user": record.user,
+            "source": record.source,
+            "started": Self.stamp(record.started),
+            "state": record.state(open: open.contains(record.id)).rawValue,
+            "transfers": record.transfers.count,
+            "commands": record.commands.count,
+        ]
+        if let route = record.route {
+            object["route"] = route
+        }
+        if let port = record.port {
+            object["port"] = port
+        }
+        if let ended = record.ended {
+            object["ended"] = Self.stamp(ended)
+        }
+        if let log = record.logPath {
+            object["log"] = log
+        }
         if events {
             object["events"] = record.events.map { event in
                 var entry: [String: Any] = ["time": Self.stamp(event.time), "event": event.kind.rawValue]
-                if let detail = event.detail { entry["detail"] = detail }
-                if let bytes = event.bytes { entry["bytes"] = bytes }
+                if let detail = event.detail {
+                    entry["detail"] = detail
+                }
+                if let bytes = event.bytes {
+                    entry["bytes"] = bytes
+                }
                 return entry
             }
         }
@@ -306,10 +415,23 @@ struct ConnectionRecord: Identifiable, Equatable {
         var out = "started,ended,state,name,protocol,host,port,user,source,transfers,detail,commands,route\n"
         for record in records {
             let reason = record.events.last { $0.kind == .failed }?.detail ?? ""
-            out += [Self.stamp(record.started), record.ended.map(Self.stamp) ?? "", record.state(open: open.contains(record.id)).rawValue,
-                    record.name, record.kind, record.host, record.port.map(String.init) ?? "", record.user, record.source,
-                    String(record.transfers.count), reason, String(record.commands.count),
-                    record.route.map { $0.isEmpty ? "direct" : $0.joined(separator: " → ") } ?? ""].map(field).joined(separator: ",") + "\n"
+            out +=
+                [
+                    Self.stamp(record.started),
+                    record.ended.map(Self.stamp) ?? "",
+                    record.state(open: open.contains(record.id)).rawValue,
+                    record.name,
+                    record.kind,
+                    record.host,
+                    record.port.map(String.init) ?? "",
+                    record.user,
+                    record.source,
+                    String(record.transfers.count),
+                    reason,
+                    String(record.commands.count),
+                    record.route.map { $0.isEmpty ? "direct" : $0.joined(separator: " → ") } ?? "",
+                ].map(field)
+                .joined(separator: ",") + "\n"
         }
         return out
     }
@@ -318,14 +440,18 @@ struct ConnectionRecord: Identifiable, Equatable {
     func report(_ record: ConnectionRecord) -> String {
         var out = "Gloamux connection record\n\nName: \(record.name)\nAddress: \(record.address)\nProtocol: \(record.kind)\n"
         out += "State: \(record.state(open: open.contains(record.id)).rawValue)\nOpened from: \(record.source)\n"
-        if let route = record.route { out += "Route: " + (route.isEmpty ? "direct" : route.joined(separator: " → ")) + "\n" }
+        if let route = record.route {
+            out += "Route: " + (route.isEmpty ? "direct" : route.joined(separator: " → ")) + "\n"
+        }
         out += "\n"
         out += "\(Self.stamp(record.started))  opened\n"
         for event in record.events {
             out += "\(Self.stamp(event.time))  \(event.kind.rawValue)" + (event.detail.map { "  " + $0 } ?? "")
                 + (event.bytes.map { "  (\($0) bytes)" } ?? "") + "\n"
         }
-        if let text = logText(record) { out += "\nTerminal log\n\n" + text }
+        if let text = logText(record) {
+            out += "\nTerminal log\n\n" + text
+        }
         return out
     }
 
@@ -341,7 +467,8 @@ struct ConnectionRecord: Identifiable, Equatable {
 
     func logURL(_ record: ConnectionRecord) -> URL? {
         guard let path = record.logPath else { return nil }
-        let folder = url.deletingLastPathComponent().appendingPathComponent("logs", isDirectory: true).resolvingSymlinksInPath().path
+        let folder = url.deletingLastPathComponent().appendingPathComponent("logs", isDirectory: true).resolvingSymlinksInPath()
+            .path
         let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
         guard file.path.hasPrefix(folder + "/"), FileManager.default.fileExists(atPath: file.path) else { return nil }
         return file
@@ -350,7 +477,9 @@ struct ConnectionRecord: Identifiable, Equatable {
 
 extension SessionKey {
     /// A known key, shortened whatever it looks like.
-    static func concealed(_ key: String) -> String { key.count >= 12 ? key.prefix(4) + "••••" : "••••" }
+    static func concealed(_ key: String) -> String {
+        key.count >= 12 ? key.prefix(4) + "••••" : "••••"
+    }
 }
 
 // MARK: - Recording a tab's connections
@@ -366,14 +495,27 @@ extension WorkspaceModel {
         }
         let name = UIStrings.text(tab.title, language: UIStrings.language)
         if let container = tab.container {
-            tab.historyID = history.begin(name: name, kind: container.tool.rawValue, host: container.target,
-                                          port: container.tool.opensDesktop || container.tool == .telnet ? container.effectivePort : nil, user: "")
+            tab.historyID = history.begin(
+                name: name,
+                kind: container.tool.rawValue,
+                host: container.target,
+                port: container.tool.opensDesktop || container.tool == .telnet
+                    ? container.effectivePort
+                    : nil,
+                user: ""
+            )
             return
         }
         let scheme = kind ?? (tab.ftpSecurity.map { $0 == .none ? "ftp" : "ftps" }
-                              ?? (tab.showsFiles ? (tab.fileProtocol?.rawValue ?? "sftp") : "ssh"))
-        tab.historyID = history.begin(name: name, kind: scheme, host: tab.host, port: Int(tab.port),
-                                      user: key ?? user ?? tab.username, secret: key)
+            ?? (tab.showsFiles ? (tab.fileProtocol?.rawValue ?? "sftp") : "ssh"))
+        tab.historyID = history.begin(
+            name: name,
+            kind: scheme,
+            host: tab.host,
+            port: Int(tab.port),
+            user: key ?? user ?? tab.username,
+            secret: key
+        )
     }
 
     func noteHistory(_ tab: SessionTab, _ event: ConnectionRecord.Event.Kind, detail: String? = nil, bytes: UInt64? = nil) {

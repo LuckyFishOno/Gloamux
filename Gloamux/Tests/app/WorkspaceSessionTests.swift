@@ -1,9 +1,10 @@
+@testable import App
 import Combine
 import XCTest
-@testable import App
 
 /// Output triggers, startup commands, reopening tabs, and the workspace lock.
-@MainActor final class WorkspaceSessionTests: XCTestCase {
+@MainActor
+final class WorkspaceSessionTests: XCTestCase {
     private func storage() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("session-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -17,13 +18,19 @@ import XCTest
         let compiled = try [error, deploy].map { ($0, try $0.compiled()) }
         var matcher = OutputTriggerMatcher()
         let start = Date()
-        XCTAssertTrue(matcher.feed(Array("an ERR".utf8), triggers: compiled, now: start).isEmpty, "a line is matched once it ends")
+        XCTAssertTrue(
+            matcher.feed(Array("an ERR".utf8), triggers: compiled, now: start).isEmpty,
+            "a line is matched once it ends"
+        )
         let first = matcher.feed(Array("OR here\r\n\u{1b}[32mdeploy done\u{1b}[0m\n".utf8), triggers: compiled, now: start)
         XCTAssertEqual(first.map(\.0.id), [error.id, deploy.id])
         XCTAssertEqual(first.first?.1, "an ERROR here", "escape sequences and carriage returns are removed")
         XCTAssertTrue(matcher.feed(Array("error again\n".utf8), triggers: compiled, now: start.addingTimeInterval(5)).isEmpty)
         XCTAssertEqual(matcher.feed(Array("error again\n".utf8), triggers: compiled, now: start.addingTimeInterval(11)).count, 1)
-        XCTAssertTrue(matcher.feed(Array("Deploy Done\n".utf8), triggers: compiled, now: start.addingTimeInterval(30)).isEmpty, "case-sensitive rule")
+        XCTAssertTrue(
+            matcher.feed(Array("Deploy Done\n".utf8), triggers: compiled, now: start.addingTimeInterval(30)).isEmpty,
+            "case-sensitive rule"
+        )
     }
 
     func testTriggerStoreValidatesAndPersists() throws {
@@ -54,20 +61,32 @@ import XCTest
 
     func testOpenTabsListSavedSessionsAndLocalTerminals() throws {
         let model = try WorkspaceModel(storage: storage())
-        let node = try model.sessionTree.add(name: "web", parent: nil, connection: SavedConnection(host: "web.example", username: "me"))
+        let node = try model.sessionTree.add(
+            name: "web",
+            parent: nil,
+            connection: SavedConnection(host: "web.example", username: "me")
+        )
         model.tabs.removeAll()
-        let saved = model.addTab(); saved.savedSessionID = node
+        let saved = model.addTab()
+        saved.savedSessionID = node
         _ = model.addTab()
-        let local = model.addTab(); local.isLocal = true
+        let local = model.addTab()
+        local.isLocal = true
         model.selectTab(local.id)
-        XCTAssertEqual(model.currentOpenTabs(), WorkspaceModel.OpenTabs(entries: [.saved(node), .local], selected: 1),
-                       "an unsaved connection is left out")
+        XCTAssertEqual(
+            model.currentOpenTabs(),
+            WorkspaceModel.OpenTabs(entries: [.saved(node), .local], selected: 1),
+            "an unsaved connection is left out"
+        )
     }
 
     func testNewTabsOpenTheChosenConnectionAndNewConnectionKeepsTheForm() async throws {
         let key = TerminalPreferences.newTabKey
         let saved = UserDefaults.standard.object(forKey: key)
-        defer { if let saved { UserDefaults.standard.set(saved, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        defer {
+            if let saved { UserDefaults.standard.set(saved, forKey: key) }
+            else { UserDefaults.standard.removeObject(forKey: key) }
+        }
         let model = try WorkspaceModel(storage: storage())
 
         UserDefaults.standard.removeObject(forKey: key)
@@ -80,7 +99,11 @@ import XCTest
         XCTAssertFalse(form.isLocal)
         XCTAssertNotNil(form.newConnectionType, "Form opens the New connection form")
 
-        let node = try model.sessionTree.add(name: "web", parent: nil, connection: SavedConnection(host: "web.example", username: "me"))
+        let node = try model.sessionTree.add(
+            name: "web",
+            parent: nil,
+            connection: SavedConnection(host: "web.example", username: "me")
+        )
         UserDefaults.standard.set(NewTabChoice.saved(node).raw, forKey: key)
         let opened = model.newTab()
         opened.savedConnectionTask?.cancel()
@@ -100,7 +123,9 @@ import XCTest
         let model = try WorkspaceModel(storage: storage())
         var selectedKinds: [Bool] = []
         let selection = model.$selection.dropFirst().sink { id in
-            if let tab = model.tabs.first(where: { $0.id == id }) { selectedKinds.append(tab.isLocal) }
+            if let tab = model.tabs.first(where: { $0.id == id }) {
+                selectedKinds.append(tab.isLocal)
+            }
         }
         _ = model.addLocalTab()
         XCTAssertEqual(selectedKinds, [true])
@@ -110,7 +135,9 @@ import XCTest
         XCTAssertFalse(connectionForm.isLocal)
         var sidebarRefreshes = 0
         let workspace = model.objectWillChange.sink {
-            if model.selected === connectionForm, connectionForm.isLocal { sidebarRefreshes += 1 }
+            if model.selected === connectionForm, connectionForm.isLocal {
+                sidebarRefreshes += 1
+            }
         }
         model.openLocalTerminal(in: connectionForm)
         XCTAssertEqual(model.selection, connectionForm.id)
@@ -125,7 +152,11 @@ import XCTest
         let second = try WorkspaceModel(sharing: first)
         XCTAssertTrue(first.sessionTree === second.sessionTree)
         XCTAssertTrue(first.vault === second.vault)
-        let id = try second.sessionTree.add(name: "Saved from second window", parent: nil, container: .init(tool: .vnc, target: "screen.example"))
+        let id = try second.sessionTree.add(
+            name: "Saved from second window",
+            parent: nil,
+            container: .init(tool: .vnc, target: "screen.example")
+        )
         let node = try XCTUnwrap(first.sessionTree.node(id))
         let tab = try XCTUnwrap(first.openSaved(node))
         XCTAssertEqual(first.selection, tab.id)
@@ -141,7 +172,9 @@ import XCTest
         model.lockWorkspace()
         XCTAssertTrue(model.workspaceLocked)
         var asked = 0
-        model.confirmOwner = { _ in asked += 1; throw WorkspaceError.invalid("no") }
+        model.confirmOwner = { _ in asked += 1
+            throw WorkspaceError.invalid("no")
+        }
         await model.unlockWorkspace()
         XCTAssertTrue(model.workspaceLocked, "a failed check leaves it locked")
         model.typeTerminal(tab, bytes: Array("rm -rf /\r".utf8))

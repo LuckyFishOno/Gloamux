@@ -1,21 +1,22 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// A locked window keeps its tabs to itself: commands sent through another, unlocked window cannot read, type into,
 /// or change them, and anything that waited for an answer does not run after the window locks or the session reconnects.
-@MainActor final class WorkspaceLockTests: XCTestCase {
+@MainActor
+final class WorkspaceLockTests: XCTestCase {
     private var saved: UserDefaults!
 
     override func setUp() async throws {
         _ = NSApplication.shared
         saved = WorkspaceCommand.preferences
-        let name = "gloamux-test-\(UUID().uuidString)"
-        WorkspaceCommand.preferences = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        WorkspaceCommand.preferences = try scratchDefaults("gloamux-test").defaults
     }
 
-    override func tearDown() async throws { WorkspaceCommand.preferences = saved }
+    override func tearDown() async throws {
+        WorkspaceCommand.preferences = saved
+    }
 
     /// Two windows on one workspace: the first stays unlocked, the second is locked by the test.
     private func windows() throws -> (WorkspaceModel, WorkspaceModel) {
@@ -31,8 +32,13 @@ import AppKit
         return try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
     }
 
-    private func refused(_ argv: [String], _ model: WorkspaceModel, _ windows: [WorkspaceModel],
-                         file: StaticString = #filePath, line: UInt = #line) async {
+    private func refused(
+        _ argv: [String],
+        _ model: WorkspaceModel,
+        _ windows: [WorkspaceModel],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
         do {
             try await run(argv, model, windows)
             XCTFail("\(argv.prefix(2).joined(separator: " ")) reached a tab in a locked window", file: file, line: line)
@@ -50,7 +56,9 @@ import AppKit
         tab.feed("secret output in the second window\r\n")
         tab.terminalReady = true
         let ssh = second.addTab()
-        ssh.host = "db.test"; ssh.username = "admin"; ssh.connected = true
+        ssh.host = "db.test"
+        ssh.username = "admin"
+        ssh.connected = true
         let quick = try await run(["commands", "add", "List", "ls"], first, open) as? [String: Any]
         let quickID = try XCTUnwrap(quick?["id"] as? String)
         try await run(["runbooks", "create", "Deploy"], first, open)
@@ -103,7 +111,11 @@ import AppKit
     func testAgentsCannotReachASessionOpenOnlyInALockedWindow() async throws {
         let (first, second) = try windows()
         let open = [first, second]
-        let session = try first.sessionTree.add(name: "Shell", parent: nil, connection: SavedConnection(host: "shell.test", username: "carol"))
+        let session = try first.sessionTree.add(
+            name: "Shell",
+            parent: nil,
+            connection: SavedConnection(host: "shell.test", username: "carol")
+        )
         first.agents.setEnabled(true)
         first.agents.allow(session, name: "Shell")
         let tab = second.addLocalTab()
@@ -125,10 +137,12 @@ import AppKit
         XCTAssertFalse(tab.transcript.contains("LOCKED_42"))
 
         let tabsBefore = first.tabs.count + second.tabs.count
-        do { _ = try await agent("propose_command", ["session": "Shell", "command": "echo again"]); XCTFail("Reached a locked window") }
-        catch { XCTAssertTrue(error.localizedDescription.contains("locked"), error.localizedDescription) }
-        do { _ = try await agent("open_session", ["session": "Shell"]); XCTFail("Opened a second connection") }
-        catch { XCTAssertTrue(error.localizedDescription.contains("locked"), error.localizedDescription) }
+        do { _ = try await agent("propose_command", ["session": "Shell", "command": "echo again"])
+            XCTFail("Reached a locked window")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("locked"), error.localizedDescription) }
+        do { _ = try await agent("open_session", ["session": "Shell"])
+            XCTFail("Opened a second connection")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("locked"), error.localizedDescription) }
         XCTAssertEqual(first.tabs.count + second.tabs.count, tabsBefore)
         let sessionsReply = try await agent("list_sessions", [:])
         let sessions = try XCTUnwrap(sessionsReply as? [[String: Any]])

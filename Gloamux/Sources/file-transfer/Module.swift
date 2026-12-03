@@ -1,7 +1,8 @@
+import Foundation
+
 // SFTP file transfer, built on the native SFTP client (SFTP.swift) over a SwiftNIO SSH session, per
 // decisions/2026-10-20-gloamux-ssh-library.md. No Citadel in the product.
 import GloamuxShared
-import Foundation
 import NIOCore
 import Ssh
 
@@ -27,7 +28,11 @@ public struct RemoteEntry: Equatable, Sendable {
     public var modified: Date?
 
     public init(name: String, size: UInt64? = nil, isDirectory: Bool, permissions: UInt32? = nil, modified: Date? = nil) {
-        self.name = name; self.size = size; self.isDirectory = isDirectory; self.permissions = permissions; self.modified = modified
+        self.name = name
+        self.size = size
+        self.isDirectory = isDirectory
+        self.permissions = permissions
+        self.modified = modified
     }
 
     /// POSIX mode type bits: directory is S_IFDIR (0o040000) within the format mask 0o170000.
@@ -55,7 +60,9 @@ public actor SFTPTransfer {
     public static let chunkSize = 32 * 1024
     private let sftp: SFTPSession
 
-    init(sftp: SFTPSession) { self.sftp = sftp }
+    init(sftp: SFTPSession) {
+        self.sftp = sftp
+    }
 
     public static func open(_ session: SSHSession) async throws -> SFTPTransfer {
         do { return SFTPTransfer(sftp: try await SFTPSession.start(session)) }
@@ -74,9 +81,13 @@ public actor SFTPTransfer {
             do {
                 while let names = try await sftp.readDir(handle) {
                     for name in names where name.filename != "." && name.filename != ".." {
-                        entries.append(RemoteEntry(name: name.filename, size: name.size,
-                            isDirectory: RemoteEntry.isDirectory(permissions: name.permissions), permissions: name.permissions,
-                            modified: name.modified))
+                        entries.append(RemoteEntry(
+                            name: name.filename,
+                            size: name.size,
+                            isDirectory: RemoteEntry.isDirectory(permissions: name.permissions),
+                            permissions: name.permissions,
+                            modified: name.modified
+                        ))
                     }
                 }
             } catch {
@@ -102,9 +113,15 @@ public actor SFTPTransfer {
         try await resumeDownload(remotePath: remotePath, to: localURL, offset: 0, progress: progress)
     }
 
-    public func resumeDownload(remotePath: String, to localURL: URL, offset start: UInt64, progress: ProgressHandler?) async throws {
+    public func resumeDownload(
+        remotePath: String,
+        to localURL: URL,
+        offset start: UInt64,
+        progress: ProgressHandler?
+    ) async throws {
         let total = try? await sftp.stat(remotePath)
-        guard let out = try? FileHandle(forWritingTo: localURL) else { throw TransferError.localFileError("cannot write \(localURL.path)") }
+        guard let out = try? FileHandle(forWritingTo: localURL)
+        else { throw TransferError.localFileError("cannot write \(localURL.path)") }
         defer { try? out.close() }
         do {
             try out.truncate(atOffset: start)
@@ -129,13 +146,21 @@ public actor SFTPTransfer {
                         return results
                     }
                     for chunk in chunks {
-                        if !chunk.isEmpty { try out.write(contentsOf: chunk); offset += UInt64(chunk.count) }
-                        if chunk.count < Self.chunkSize { finished = true; break }
+                        if !chunk.isEmpty {
+                            try out.write(contentsOf: chunk)
+                            offset += UInt64(chunk.count)
+                        }
+                        if chunk.count < Self.chunkSize {
+                            finished = true
+                            break
+                        }
                     }
                     progress?(TransferProgress(bytesTransferred: offset, totalBytes: total ?? nil))
                 }
                 try await sftp.close(handle)
-            } catch { try? await sftp.close(handle); throw error }
+            } catch { try? await sftp.close(handle)
+                throw error
+            }
         } catch let e as TransferError { throw e } catch let e as CancellationError { throw e }
         catch { throw TransferError.remoteError(String(describing: error)) }
     }
@@ -144,7 +169,10 @@ public actor SFTPTransfer {
     private func readFully(_ handle: ByteBuffer, at offset: UInt64, length: Int) async throws -> Data {
         var data = Data()
         while data.count < length {
-            guard let chunk = try await sftp.read(handle, offset: offset + UInt64(data.count), length: UInt32(length - data.count)) else { break }
+            guard
+                let chunk = try await sftp
+                    .read(handle, offset: offset + UInt64(data.count), length: UInt32(length - data.count))
+            else { break }
             var buffer = chunk
             guard let bytes = buffer.readBytes(length: buffer.readableBytes), !bytes.isEmpty else { break }
             data.append(contentsOf: bytes)
@@ -157,8 +185,14 @@ public actor SFTPTransfer {
         try await resumeUpload(localURL: localURL, to: remotePath, offset: 0, progress: progress)
     }
 
-    public func resumeUpload(localURL: URL, to remotePath: String, offset start: UInt64, progress: ProgressHandler?) async throws {
-        guard let input = try? FileHandle(forReadingFrom: localURL) else { throw TransferError.localFileError("cannot read \(localURL.path)") }
+    public func resumeUpload(
+        localURL: URL,
+        to remotePath: String,
+        offset start: UInt64,
+        progress: ProgressHandler?
+    ) async throws {
+        guard let input = try? FileHandle(forReadingFrom: localURL)
+        else { throw TransferError.localFileError("cannot read \(localURL.path)") }
         defer { try? input.close() }
         let total = (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? NSNumber)?.uint64Value
         if start > 0 {
@@ -171,15 +205,20 @@ public actor SFTPTransfer {
             let handle = try await sftp.open(remotePath, flags: start == 0 ? [.write, .create, .truncate] : [.write, .create])
             do {
                 var offset = start
-                if total == 0 { progress?(TransferProgress(bytesTransferred: 0, totalBytes: 0)) }
+                if total == 0 {
+                    progress?(TransferProgress(bytesTransferred: 0, totalBytes: 0))
+                }
                 while true {
                     try Task.checkCancellation()
                     var window: [(UInt64, Data)] = []
                     for _ in 0..<Self.pipelineDepth {
                         guard let data = try input.read(upToCount: Self.chunkSize), !data.isEmpty else { break }
-                        window.append((offset, data)); offset += UInt64(data.count)
+                        window.append((offset, data))
+                        offset += UInt64(data.count)
                     }
-                    if window.isEmpty { break }
+                    if window.isEmpty {
+                        break
+                    }
                     try await withThrowingTaskGroup(of: Void.self) { group in
                         for (start, data) in window {
                             group.addTask { try await self.sftp.write(handle, offset: start, data: ByteBuffer(bytes: data)) }
@@ -189,7 +228,9 @@ public actor SFTPTransfer {
                     progress?(TransferProgress(bytesTransferred: offset, totalBytes: total ?? offset))
                 }
                 try await sftp.close(handle)
-            } catch { try? await sftp.close(handle); throw error }
+            } catch { try? await sftp.close(handle)
+                throw error
+            }
         } catch let e as TransferError { throw e } catch let e as CancellationError { throw e }
         catch { throw TransferError.remoteError(String(describing: error)) }
     }
@@ -198,9 +239,13 @@ public actor SFTPTransfer {
     public func entry(at path: String) async throws -> RemoteEntry? {
         do {
             let attributes = try await sftp.attributes(path)
-            return RemoteEntry(name: (path as NSString).lastPathComponent, size: attributes.size,
-                               isDirectory: RemoteEntry.isDirectory(permissions: attributes.permissions),
-                               permissions: attributes.permissions, modified: attributes.modified)
+            return RemoteEntry(
+                name: (path as NSString).lastPathComponent,
+                size: attributes.size,
+                isDirectory: RemoteEntry.isDirectory(permissions: attributes.permissions),
+                permissions: attributes.permissions,
+                modified: attributes.modified
+            )
         } catch SFTPWireError.status(let code, _) where code == 2 { return nil } // SSH_FX_NO_SUCH_FILE
         catch { throw TransferError.remoteError(String(describing: error)) }
     }
@@ -212,24 +257,39 @@ public actor SFTPTransfer {
     public func makeDirectory(_ path: String) async throws {
         do { try await sftp.mkdir(path) } catch { throw TransferError.remoteError(String(describing: error)) }
     }
+
     public func removeFile(_ path: String) async throws {
         do { try await sftp.remove(path) } catch { throw TransferError.remoteError(String(describing: error)) }
     }
+
     public func removeDirectory(_ path: String) async throws {
         do { try await sftp.rmdir(path) } catch { throw TransferError.remoteError(String(describing: error)) }
     }
+
     public func rename(from: String, to: String) async throws {
         do { try await sftp.rename(from, to) } catch { throw TransferError.remoteError(String(describing: error)) }
     }
+
     public func replace(from: String, to: String) async throws {
         try await sftp.replace(from, to)
     }
+
     public func setPermissions(_ path: String, mode: UInt32) async throws {
-        do { try await sftp.setPermissions(path, mode: mode) } catch { throw TransferError.remoteError(String(describing: error)) }
+        do { try await sftp.setPermissions(path, mode: mode) } catch { throw TransferError.remoteError(String(describing: error))
+        }
     }
-    public func canResume() -> Bool { true }
-    public nonisolated var isOpen: Bool { sftp.isOpen }
-    public func close() async throws { try await sftp.close() }
+
+    public func canResume() -> Bool {
+        true
+    }
+
+    public nonisolated var isOpen: Bool {
+        sftp.isOpen
+    }
+
+    public func close() async throws {
+        try await sftp.close()
+    }
 }
 
 // Feature entry: live SFTP needs a reachable server, so the self-test reports readiness only.
@@ -240,8 +300,13 @@ public enum FileTransferFeature: GloamuxFeature {
 
     public static func run(_ request: FeatureRequest, dependencies: FeatureOutputs) throws -> FeatureResponse {
         if request.payload.isEmpty {
-            return FeatureResponse(payload: #"{"ready":true,"protocol":"SFTP v3 (native NIOSSH)","operations":["list","download","upload","mkdir","remove","rmdir","rename"],"chunkSize":32768,"note":"live transfer not exercised in self-test"}"#)
+            return FeatureResponse(
+                payload: #"{"ready":true,"protocol":"SFTP v3 (native NIOSSH)","operations":["list","download","upload","mkdir","remove","rmdir","rename"],"chunkSize":32768,"note":"live transfer not exercised in self-test"}"#
+            )
         }
-        throw FeatureError.failed(id, "SFTP transfers run through SFTPTransfer at the app layer, not the synchronous feature entry")
+        throw FeatureError.failed(
+            id,
+            "SFTP transfers run through SFTPTransfer at the app layer, not the synchronous feature entry"
+        )
     }
 }

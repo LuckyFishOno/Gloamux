@@ -1,6 +1,6 @@
 import Foundation
-import Terminal
 import SwiftUI
+import Terminal
 
 /// Runs a command line through the user's login shell, so `docker`, `kubectl`, `aws`, and `tailscale` are found
 /// where Terminal finds them, and returns its output. It is stopped after `timeout` seconds or when the calling task is
@@ -9,10 +9,16 @@ enum LoginShellCommand {
     static let outputLimit = 16 * 1024 * 1024
 
     static func run(_ command: String, timeout: TimeInterval = 20) async throws -> String {
-        let result = try await BoundedCommand.run(LocalLaunch.userShell, ["-l", "-c", command],
-                                                  directory: FileManager.default.homeDirectoryForCurrentUser.path,
-                                                  timeout: timeout, outputLimit: outputLimit)
-        if result.status == 0 { return String(decoding: result.output, as: UTF8.self) }
+        let result = try await BoundedCommand.run(
+            LocalLaunch.userShell,
+            ["-l", "-c", command],
+            directory: FileManager.default.homeDirectoryForCurrentUser.path,
+            timeout: timeout,
+            outputLimit: outputLimit
+        )
+        if result.status == 0 {
+            return String(decoding: result.output, as: UTF8.self)
+        }
         let message = String(decoding: result.errors.prefix(2000), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         throw WorkspaceError.invalid(message.isEmpty ? "The command failed with exit code \(result.status)." : message)
     }
@@ -21,8 +27,13 @@ enum LoginShellCommand {
 /// A host found on the network, in Tailscale, or in AWS, before it is added to the session tree.
 struct DiscoveredHost: Identifiable, Equatable {
     enum Source: String, CaseIterable, Identifiable {
-        case bonjour, tailscale, aws
-        var id: String { rawValue }
+        case bonjour
+        case tailscale
+        case aws
+        var id: String {
+            rawValue
+        }
+
         var title: String {
             switch self {
             case .bonjour: return "This network (Bonjour)"
@@ -30,6 +41,7 @@ struct DiscoveredHost: Identifiable, Equatable {
             case .aws: return "AWS EC2"
             }
         }
+
         var symbol: String {
             switch self {
             case .bonjour: return "bonjour"
@@ -39,7 +51,10 @@ struct DiscoveredHost: Identifiable, Equatable {
         }
     }
 
-    var id: String { source.rawValue + ":" + identifier }
+    var id: String {
+        source.rawValue + ":" + identifier
+    }
+
     let source: Source
     /// A stable ID within the source: the service name, node ID, or instance ID.
     let identifier: String
@@ -57,7 +72,8 @@ struct DiscoveredHost: Identifiable, Equatable {
 enum HostDiscoveryParser {
     /// `tailscale status --json`: every peer, online first. DNS names are preferred over addresses.
     static func tailscale(_ json: Data) throws -> [DiscoveredHost] {
-        guard let root = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { throw WorkspaceError.invalid("Tailscale returned an unexpected answer.") }
+        guard let root = try JSONSerialization.jsonObject(with: json) as? [String: Any]
+        else { throw WorkspaceError.invalid("Tailscale returned an unexpected answer.") }
         let peers = (root["Peer"] as? [String: Any] ?? [:]).values.compactMap { $0 as? [String: Any] }
         return peers.compactMap { peer -> DiscoveredHost? in
             let dns = (peer["DNSName"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "."))
@@ -74,7 +90,8 @@ enum HostDiscoveryParser {
 
     /// `aws ec2 describe-instances --output json`: running instances, named by their Name tag.
     static func ec2(_ json: Data, region: String?) throws -> [DiscoveredHost] {
-        guard let root = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { throw WorkspaceError.invalid("AWS returned an unexpected answer.") }
+        guard let root = try JSONSerialization.jsonObject(with: json) as? [String: Any]
+        else { throw WorkspaceError.invalid("AWS returned an unexpected answer.") }
         let reservations = root["Reservations"] as? [[String: Any]] ?? []
         return reservations.flatMap { $0["Instances"] as? [[String: Any]] ?? [] }.compactMap { instance -> DiscoveredHost? in
             guard let id = instance["InstanceId"] as? String else { return nil }
@@ -82,19 +99,28 @@ enum HostDiscoveryParser {
             let tags = instance["Tags"] as? [[String: Any]] ?? []
             let name = tags.first { $0["Key"] as? String == "Name" }?["Value"] as? String ?? id
             let publicName = (instance["PublicDnsName"] as? String).nonEmpty
-            let host = publicName ?? (instance["PublicIpAddress"] as? String).nonEmpty ?? (instance["PrivateIpAddress"] as? String).nonEmpty ?? ""
+            let host = publicName ?? (instance["PublicIpAddress"] as? String)
+                .nonEmpty ?? (instance["PrivateIpAddress"] as? String).nonEmpty ?? ""
             let type = instance["InstanceType"] as? String ?? ""
             let platform = instance["PlatformDetails"] as? String ?? instance["Platform"] as? String ?? ""
-            return DiscoveredHost(source: .aws, identifier: id, name: name, host: host,
-                                  detail: [type, platform, state].filter { !$0.isEmpty }.joined(separator: " · "),
-                                  online: state == "running", instanceID: id, region: region)
+            return DiscoveredHost(
+                source: .aws,
+                identifier: id,
+                name: name,
+                host: host,
+                detail: [type, platform, state].filter { !$0.isEmpty }.joined(separator: " · "),
+                online: state == "running",
+                instanceID: id,
+                region: region
+            )
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
 
 /// Finds `_ssh._tcp` services on the local network.
-@MainActor final class BonjourSSHBrowser: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+@MainActor
+final class BonjourSSHBrowser: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
     private let browser = NetServiceBrowser()
     private var services: [NetService] = []
     private var found: [String: DiscoveredHost] = [:]
@@ -106,7 +132,11 @@ enum HostDiscoveryParser {
         browser.searchForServices(ofType: "_ssh._tcp.", inDomain: "local.")
     }
 
-    func stop() { browser.stop(); services.forEach { $0.stop() }; services = [] }
+    func stop() {
+        browser.stop()
+        services.forEach { $0.stop() }
+        services = []
+    }
 
     nonisolated func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
         MainActor.assumeIsolated {
@@ -118,15 +148,29 @@ enum HostDiscoveryParser {
 
     nonisolated func netServiceDidResolveAddress(_ sender: NetService) {
         MainActor.assumeIsolated {
-            guard let host = sender.hostName?.trimmingCharacters(in: CharacterSet(charactersIn: ".")), !host.isEmpty else { return }
-            found[sender.name] = DiscoveredHost(source: .bonjour, identifier: sender.name, name: sender.name, host: host,
-                                                port: sender.port > 0 ? sender.port : 22, detail: "_ssh._tcp")
+            guard
+                let host = sender.hostName?.trimmingCharacters(in: CharacterSet(charactersIn: ".")),
+                !host.isEmpty
+            else { return }
+            found[sender.name] = DiscoveredHost(
+                source: .bonjour,
+                identifier: sender.name,
+                name: sender.name,
+                host: host,
+                port: sender.port > 0 ? sender.port : 22,
+                detail: "_ssh._tcp"
+            )
             update?(found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
         }
     }
 }
 
-@MainActor final class HostDiscoveryModel: ObservableObject {
+@MainActor
+final class HostDiscoveryModel: ObservableObject {
+    /// Shown, and localized in the window, when the command-line tool a source needs is not installed.
+    static let tailscaleMissing = "Install Tailscale, or add its tailscale command to your PATH."
+    static let awsMissing = "Install the AWS command-line tool and sign in with aws configure or aws sso login."
+
     @Published var source: DiscoveredHost.Source = .bonjour
     @Published var hosts: [DiscoveredHost] = []
     @Published var chosen: Set<String> = []
@@ -149,7 +193,9 @@ enum HostDiscoveryParser {
     func scan() {
         stop()
         let mine = generation
-        error = nil; hosts = []; chosen = []
+        error = nil
+        hosts = []
+        chosen = []
         switch source {
         case .bonjour:
             busy = true
@@ -163,15 +209,30 @@ enum HostDiscoveryParser {
                 self.busy = false
             }
         case .tailscale:
-            run("(command -v tailscale >/dev/null && tailscale status --json) || /Applications/Tailscale.app/Contents/MacOS/Tailscale status --json", mine) {
+            run(
+                """
+                if command -v tailscale >/dev/null; then tailscale status --json
+                elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+                /Applications/Tailscale.app/Contents/MacOS/Tailscale status --json
+                else echo '\(Self.tailscaleMissing)' >&2; exit 127; fi
+                """,
+                mine
+            ) {
                 try HostDiscoveryParser.tailscale(Data($0.utf8))
             }
         case .aws:
-            if username == NSUserName() { username = "ec2-user" }
+            if username == NSUserName() {
+                username = "ec2-user"
+            }
             let q = ShellIntegration.quote
-            var command = "aws ec2 describe-instances --output json --filters Name=instance-state-name,Values=running"
-            if let profile = Optional(awsProfile).nonEmpty { command += " --profile " + q(profile) }
-            if let region = Optional(awsRegion).nonEmpty { command += " --region " + q(region) }
+            var command = "command -v aws >/dev/null || { echo '\(Self.awsMissing)' >&2; exit 127; }; "
+                + "aws ec2 describe-instances --output json --filters Name=instance-state-name,Values=running"
+            if let profile = Optional(awsProfile).nonEmpty {
+                command += " --profile " + q(profile)
+            }
+            if let region = Optional(awsRegion).nonEmpty {
+                command += " --region " + q(region)
+            }
             let region = Optional(awsRegion).nonEmpty
             run(command, mine) { try HostDiscoveryParser.ec2(Data($0.utf8), region: region) }
         }
@@ -196,7 +257,8 @@ enum HostDiscoveryParser {
     func stop() {
         generation += 1
         bonjour.stop()
-        work?.cancel(); work = nil
+        work?.cancel()
+        work = nil
         busy = false
     }
 
@@ -207,7 +269,11 @@ enum HostDiscoveryParser {
                 return (host.name, nil, ContainerSession(tool: .ssm, target: id, context: awsProfile, namespace: host.region))
             }
             guard !host.host.isEmpty, !username.isEmpty else { return nil }
-            return (host.name, SavedConnection(host: host.host, port: host.port, username: username, confirmsEachConnection: true), nil)
+            return (
+                host.name,
+                SavedConnection(host: host.host, port: host.port, username: username, confirmsEachConnection: true),
+                nil
+            )
         }
     }
 }
@@ -221,12 +287,20 @@ struct HostDiscoveryView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Picker(T("Source"), selection: $discovery.source) {
-                    ForEach(DiscoveredHost.Source.allCases) { source in Label(T(source.title), systemImage: source.symbol).tag(source) }
+                    ForEach(DiscoveredHost.Source.allCases) { source in
+                        Label(T(source.title), systemImage: source.symbol).tag(source)
+                    }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 440)
-                InfoButton(T("Gloamux asks Bonjour on this network, the Tailscale app, or the AWS command-line tool with your own profile. Nothing is added until you choose hosts and add them."))
+                InfoButton(
+                    T(
+                        "Gloamux asks Bonjour on this network, the Tailscale app, or the AWS command-line tool with your own profile. Nothing is added until you choose hosts and add them."
+                    )
+                )
                 Spacer()
-                if discovery.busy { ProgressView().controlSize(.small) }
+                if discovery.busy {
+                    ProgressView().controlSize(.small)
+                }
                 Button(T("Search")) { discovery.scan() }.buttonStyle(.appProminent).keyboardShortcut(.defaultAction)
             }
             if discovery.source == .aws {
@@ -237,12 +311,17 @@ struct HostDiscoveryView: View {
                 }
             }
             if let error = discovery.error {
-                Label(T(error), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).appFont(.callout).textSelection(.enabled)
+                Label(T(error), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).appFont(.callout)
+                    .textSelection(.enabled)
             }
             Table(discovery.hosts) {
                 TableColumn("") { host in
                     Toggle("", isOn: Binding(get: { discovery.chosen.contains(host.id) }, set: { on in
-                        if on { discovery.chosen.insert(host.id) } else { discovery.chosen.remove(host.id) }
+                        if on {
+                            discovery.chosen.insert(host.id)
+                        } else {
+                            discovery.chosen.remove(host.id)
+                        }
                     })).labelsHidden()
                 }.width(24)
                 TableColumn(T("Name")) { host in
@@ -251,16 +330,28 @@ struct HostDiscoveryView: View {
                         Text(host.name)
                     }
                 }
-                TableColumn(T("Address")) { host in Text(host.port == 22 ? host.host : "\(host.host):\(host.port)").appFont(.system(.body, design: .monospaced)) }
+                TableColumn(T("Address")) { host in
+                    Text(host.port == 22 ? host.host : "\(host.host):\(host.port)").appFont(.system(
+                        .body,
+                        design: .monospaced
+                    ))
+                }
                 TableColumn(T("Details")) { host in Text(host.detail).foregroundStyle(.secondary) }
             }
             .overlay {
                 if discovery.hosts.isEmpty && !discovery.busy {
-                    ContentUnavailableView(T("No hosts yet"), systemImage: "magnifyingglass", description: Text(T("Choose a source and search.")))
+                    ContentUnavailableView(
+                        T("No hosts yet"),
+                        systemImage: "magnifyingglass",
+                        description: Text(T("Choose a source and search."))
+                    )
                 }
             }
             HStack {
-                Button(T(discovery.chosen.count == discovery.hosts.count && !discovery.hosts.isEmpty ? "Select none" : "Select all")) {
+                Button(T(discovery.chosen.count == discovery.hosts.count && !discovery.hosts.isEmpty
+                        ? "Select none"
+                        : "Select all"))
+                {
                     discovery.chosen = discovery.chosen.count == discovery.hosts.count ? [] : Set(discovery.hosts.map(\.id))
                 }
                 .disabled(discovery.hosts.isEmpty)
@@ -268,23 +359,42 @@ struct HostDiscoveryView: View {
                     TextField(T("Username"), text: $discovery.username).frame(width: 160)
                 }
                 Spacer()
-                if let added { Text(added).foregroundStyle(.secondary).appFont(.callout) }
-                Button(String(format: T("Add %d sessions"), discovery.chosen.count)) { add() }
-                    .buttonStyle(.appProminent)
-                    .disabled(discovery.chosen.isEmpty)
+                if let added {
+                    Text(added).foregroundStyle(.secondary).appFont(.callout)
+                }
+                Button(discovery.chosen.count == 1
+                    ? T("Add 1 session")
+                    : String(format: T("Add %d sessions"), discovery.chosen.count))
+                {
+                    add()
+                }
+                .buttonStyle(.appProminent)
+                .disabled(discovery.chosen.isEmpty)
             }
         }
         .padding(16)
-        .onChange(of: discovery.source) { _, _ in discovery.stop(); discovery.hosts = []; discovery.chosen = []; discovery.error = nil }
+        .onChange(of: discovery.source) { _, _ in discovery.stop()
+            discovery.hosts = []
+            discovery.chosen = []
+            discovery.error = nil
+        }
         .onDisappear { discovery.stop() }
     }
 
     private func add() {
         let sessions = discovery.sessions()
-        guard !sessions.isEmpty else { discovery.error = "Enter a username."; return }
+        guard !sessions.isEmpty else { discovery.error = "Enter a username."
+            return
+        }
         do {
-            try model.sessionTree.addFolder(named: T("Discovered") + " · " + T(discovery.source.title), parent: nil, sessions: sessions)
-            added = String(format: T("Added %d sessions to the session tree."), sessions.count)
+            try model.sessionTree.addFolder(
+                named: T("Discovered") + " · " + T(discovery.source.title),
+                parent: nil,
+                sessions: sessions
+            )
+            added = sessions.count == 1
+                ? T("Added 1 session to the session tree.")
+                : String(format: T("Added %d sessions to the session tree."), sessions.count)
             discovery.chosen = []
         } catch { discovery.error = message(for: error) }
     }
@@ -303,7 +413,10 @@ struct HostKeyHistoryView: View {
     @State private var removing: String?
     @State private var error: String?
 
-    init(model: WorkspaceModel) { self.model = model; hosts = model.knownHosts }
+    init(model: WorkspaceModel) {
+        self.model = model
+        hosts = model.knownHosts
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -315,8 +428,9 @@ struct HostKeyHistoryView: View {
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 TextField(T("Search hosts or fingerprints"), text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
                 InfoButton(T(page == .trusted
-                             ? "Hosts Gloamux has trusted, with the key each one showed. Remove a host to be asked again on the next connection, after the server's key changed on purpose."
-                             : "Gloamux keeps this history on this Mac. It lists keys you trusted, replaced, or declined, and changed keys that blocked a connection."))
+                        ? "Hosts Gloamux has trusted, with the key each one showed. Remove a host to be asked again on the next connection, after the server's key changed on purpose."
+                        :
+                        "Gloamux keeps this history on this Mac. It lists keys you trusted, replaced, or declined, and changed keys that blocked a connection."))
                 Spacer()
                 if page == .trusted {
                     Button(T("Export known_hosts…"), action: exportKnownHosts).disabled(hosts.trusted.isEmpty)
@@ -324,18 +438,32 @@ struct HostKeyHistoryView: View {
                     Button(T("Clear history…")) { confirmingClear = true }.disabled(hosts.history.isEmpty)
                 }
             }
-            if let error { Text(T(error)).foregroundStyle(.red).appFont(.callout) }
-            if page == .trusted { trustedTable } else { historyTable }
+            if let error {
+                Text(T(error)).foregroundStyle(.red).appFont(.callout)
+            }
+            if page == .trusted {
+                trustedTable
+            } else {
+                historyTable
+            }
         }
         .padding(16)
         .confirmationDialog(T("Clear the host key history?"), isPresented: $confirmingClear) {
             Button(T("Clear history"), role: .destructive) { hosts.clearHistory() }
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: { Text(T("Trusted host keys stay. Only the history is removed.")) }
-        .confirmationDialog(String(format: T("Remove the trusted key for %@?"), removing ?? ""),
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+        .confirmationDialog(
+            String(format: T("Remove the trusted key for %@?"), removing ?? ""),
+            isPresented: Binding(get: { removing != nil }, set: {
+                if !$0 {
+                    removing = nil
+                }
+            })
+        ) {
             Button(T("Remove"), role: .destructive) {
-                if let removing { do { try hosts.remove(endpoint: removing) } catch { self.error = error.localizedDescription } }
+                if let removing {
+                    do { try hosts.remove(endpoint: removing) } catch { self.error = error.localizedDescription }
+                }
                 removing = nil
             }
             Button(T("Cancel"), role: .cancel) { removing = nil }
@@ -346,17 +474,25 @@ struct HostKeyHistoryView: View {
         let endpoint: String
         let type: String
         let fingerprint: String
-        var id: String { endpoint }
+        var id: String {
+            endpoint
+        }
     }
 
     private var trustedTable: some View {
         let rows = hosts.trusted.map { entry in
-            TrustedRow(endpoint: entry.endpoint, type: String(entry.key.split(separator: " ").first ?? ""),
-                       fingerprint: (try? KnownHosts.fingerprint(entry.key)) ?? "")
+            TrustedRow(
+                endpoint: entry.endpoint,
+                type: String(entry.key.split(separator: " ").first ?? ""),
+                fingerprint: (try? KnownHosts.fingerprint(entry.key)) ?? ""
+            )
         }.filter { query.isEmpty || $0.endpoint.localizedCaseInsensitiveContains(query) || $0.fingerprint.contains(query) }
         return Table(rows) {
             TableColumn(T("Host")) { row in Text(row.endpoint).appFont(.system(.body, design: .monospaced)) }
-            TableColumn(T("Type")) { row in Text(row.type).appFont(.system(size: 11, design: .monospaced)) }.width(min: 90, ideal: 120)
+            TableColumn(T("Type")) { row in Text(row.type).appFont(.system(size: 11, design: .monospaced)) }.width(
+                min: 90,
+                ideal: 120
+            )
             TableColumn(T("Fingerprint")) { row in
                 Text(row.fingerprint).appFont(.system(size: 11, design: .monospaced)).textSelection(.enabled)
             }
@@ -364,13 +500,21 @@ struct HostKeyHistoryView: View {
                 Button(T("Remove")) { removing = row.endpoint }.buttonStyle(.borderless)
             }.width(70)
         }
-        .overlay { if rows.isEmpty { ContentUnavailableView(T("No trusted host keys"), systemImage: "key.horizontal") } }
+        .overlay {
+            if rows.isEmpty {
+                ContentUnavailableView(T("No trusted host keys"), systemImage: "key.horizontal")
+            }
+        }
     }
 
     private var historyTable: some View {
-        let events = hosts.history.reversed().filter { query.isEmpty || $0.endpoint.localizedCaseInsensitiveContains(query) || $0.fingerprint.contains(query) }
+        let events = hosts.history.reversed()
+            .filter { query.isEmpty || $0.endpoint.localizedCaseInsensitiveContains(query) || $0.fingerprint.contains(query) }
         return Table(Array(events)) {
-            TableColumn(T("Date")) { event in Text(event.date, format: .dateTime.year().month().day().hour().minute()) }.width(min: 120, ideal: 140)
+            TableColumn(T("Date")) { event in Text(event.date, format: .dateTime.year().month().day().hour().minute()) }.width(
+                min: 120,
+                ideal: 140
+            )
             TableColumn(T("Host")) { event in Text(event.endpoint).appFont(.system(.body, design: .monospaced)) }
             TableColumn(T("Action")) { event in
                 Label(T(title(event.action)), systemImage: symbol(event.action)).foregroundStyle(color(event.action))
@@ -379,12 +523,17 @@ struct HostKeyHistoryView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(event.fingerprint).appFont(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                     if let previous = event.previousFingerprint {
-                        Text(T("Before:") + " " + previous).appFont(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(T("Before:") + " " + previous).appFont(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
             }
         }
-        .overlay { if events.isEmpty { ContentUnavailableView(T("No host key changes yet"), systemImage: "key.horizontal") } }
+        .overlay {
+            if events.isEmpty {
+                ContentUnavailableView(T("No host key changes yet"), systemImage: "key.horizontal")
+            }
+        }
     }
 
     private func exportKnownHosts() {
@@ -392,17 +541,33 @@ struct HostKeyHistoryView: View {
         panel.nameFieldStringValue = "known_hosts"
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try Data(hosts.knownHostsText().utf8).write(to: url, options: .atomic) } catch { self.error = error.localizedDescription }
+        do { try Data(hosts.knownHostsText().utf8).write(to: url, options: .atomic) } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func title(_ action: HostKeyEvent.Action) -> String {
-        switch action { case .trusted: return "Trusted"; case .replaced: return "Replaced"; case .declined: return "Declined"; case .blocked: return "Changed key blocked"; case .removed: return "Removed" }
+        switch action { case .trusted: return "Trusted"
+        case .replaced: return "Replaced"
+        case .declined: return "Declined"
+        case .blocked: return "Changed key blocked"
+        case .removed: return "Removed" }
     }
+
     private func symbol(_ action: HostKeyEvent.Action) -> String {
-        switch action { case .trusted: return "checkmark.shield"; case .replaced: return "arrow.triangle.2.circlepath"; case .declined: return "xmark.shield"; case .blocked: return "exclamationmark.shield"; case .removed: return "trash" }
+        switch action { case .trusted: return "checkmark.shield"
+        case .replaced: return "arrow.triangle.2.circlepath"
+        case .declined: return "xmark.shield"
+        case .blocked: return "exclamationmark.shield"
+        case .removed: return "trash" }
     }
+
     private func color(_ action: HostKeyEvent.Action) -> Color {
-        switch action { case .trusted: return .green; case .replaced: return .orange; case .declined, .removed: return .secondary; case .blocked: return .red }
+        switch action { case .trusted: return .green
+        case .replaced: return .orange
+        case .declined,
+             .removed: return .secondary
+        case .blocked: return .red }
     }
 }
 
@@ -438,8 +603,14 @@ struct ContainerSessionEditor: View {
     @State private var listing = false
     @State private var error: String?
 
-    init(model: WorkspaceModel, editing: SessionTreeNode?, tool: ContainerSession.Tool = .docker,
-         draftTab: SessionTab? = nil, parent: UUID? = nil, onClose: @escaping () -> Void = {}) {
+    init(
+        model: WorkspaceModel,
+        editing: SessionTreeNode?,
+        tool: ContainerSession.Tool = .docker,
+        draftTab: SessionTab? = nil,
+        parent: UUID? = nil,
+        onClose: @escaping () -> Void = { }
+    ) {
         self.model = model
         self.editing = editing
         self.draftTab = draftTab
@@ -468,21 +639,33 @@ struct ContainerSessionEditor: View {
                     if !tool.usesHost {
                         Menu {
                             let devices = tool == .serial ? serialDevices.map(\.path) : choices
-                            if devices.isEmpty { Text(T(listing ? "Loading…" : "Nothing found")) }
-                            ForEach(devices, id: \.self) { choice in Button(choice) { target = choice; if name.isEmpty { name = (choice as NSString).lastPathComponent } } }
+                            if devices.isEmpty {
+                                Text(T(listing ? "Loading…" : "Nothing found"))
+                            }
+                            ForEach(devices, id: \.self) { choice in Button(choice) { target = choice
+                                if name.isEmpty {
+                                    name = (choice as NSString).lastPathComponent
+                                }
+                            } }
                             if tool == .serial {
                                 Divider()
                                 Button(T("Refresh"), action: refreshSerialDevices)
                             }
-                        } label: { Label(T(tool == .serial ? "Choose a connected device" : "Choose a running one"), systemImage: "list.bullet").labelStyle(.iconOnly) }
-                        .menuStyle(.borderlessButton).fixedSize()
-                        .help(T(tool == .serial ? "Choose a connected device" : "Choose a running one"))
-                        .simultaneousGesture(TapGesture().onEnded { list() })
+                        } label: { Label(
+                            T(tool == .serial ? "Choose a connected device" : "Choose a running one"),
+                            systemImage: "list.bullet"
+                        ).labelStyle(.iconOnly) }
+                            .menuStyle(.borderlessButton).fixedSize()
+                            .help(T(tool == .serial ? "Choose a connected device" : "Choose a running one"))
+                            .simultaneousGesture(TapGesture().onEnded { list() })
                     }
                 }
             }
             switch tool {
-            case .mosh, .telnet, .rdp, .vnc:
+            case .mosh,
+                 .telnet,
+                 .rdp,
+                 .vnc:
                 if tool == .mosh || tool == .rdp {
                     sizedRow("User", width: 240) {
                         TextField(T("User"), text: $user, prompt: tool == .mosh ? Text(NSUserName()) : nil)
@@ -499,7 +682,11 @@ struct ContainerSessionEditor: View {
                                 Text(T("Direct")).tag(UUID?.none)
                                 ForEach(sshSessions) { node in Text(node.name).tag(Optional(node.id)) }
                             }
-                            InfoButton(T("Connects to the desktop through an SSH tunnel from this saved session. The SSH connection encrypts the traffic, which plain VNC does not, and reaches desktops only that server can reach. Enter the desktop's address as that server sees it."))
+                            InfoButton(
+                                T(
+                                    "Connects to the desktop through an SSH tunnel from this saved session. The SSH connection encrypts the traffic, which plain VNC does not, and reaches desktops only that server can reach. Enter the desktop's address as that server sees it."
+                                )
+                            )
                         }
                     }
                     desktopOptions
@@ -552,14 +739,35 @@ struct ContainerSessionEditor: View {
                     let namespaceLabel = tool == .ssm ? "Region" : "Namespace"
                     sizedRow(namespaceLabel) { TextField(T(namespaceLabel), text: $namespace) }
                 }
-                if tool == .kubectl { sizedRow("Container in the pod") { TextField(T("Container in the pod"), text: $container) } }
-                if tool != .ssm { sizedRow("Shell") { TextField(T("Shell"), text: $shell, prompt: Text("/bin/sh")) } }
-                if tool == .docker { sizedRow("User") { TextField(T("User"), text: $user) } }
+                if
+                    tool ==
+                    .kubectl
+                {
+                    sizedRow("Container in the pod") { TextField(T("Container in the pod"), text: $container) }
+                }
+                if tool != .ssm {
+                    sizedRow("Shell") { TextField(T("Shell"), text: $shell, prompt: Text("/bin/sh")) }
+                }
+                if tool == .docker {
+                    sizedRow("User") { TextField(T("User"), text: $user) }
+                }
             }
             sizedRow("Name") { TextField(T("Name"), text: $name) }
-            if draftTab == nil { environmentPicker }
-            if let session = draft, session.tool.runsCommand { LabeledContent(T("Command")) { Text(session.commandLine).appFont(.system(size: 11, design: .monospaced)).textSelection(.enabled) } }
-            if let error { Text(T(error)).foregroundStyle(.red).appFont(.callout) }
+            if draftTab == nil {
+                environmentPicker
+            }
+            if
+                let session = draft,
+                session.tool.runsCommand
+            {
+                LabeledContent(T("Command")) { Text(session.commandLine).appFont(.system(
+                    size: 11,
+                    design: .monospaced
+                )).textSelection(.enabled) }
+            }
+            if let error {
+                Text(T(error)).foregroundStyle(.red).appFont(.callout)
+            }
             if draftTab != nil {
                 LabeledContent(T("Environment")) {
                     // One row: the picker gives up width before the buttons do. ViewThatFits measured both arrangements.
@@ -571,8 +779,13 @@ struct ContainerSessionEditor: View {
                     .padding(.vertical, 2)
                 }
             } else {
-                DialogActions(cancel: cancel, title: T(editing == nil ? "Save" : "Save changes"),
-                              enabled: !(draft == nil || Optional(name).nonEmpty == nil), returnConfirms: false, confirm: { save() }) {
+                DialogActions(
+                    cancel: cancel,
+                    title: T(editing == nil ? "Save" : "Save changes"),
+                    enabled: !(draft == nil || Optional(name).nonEmpty == nil),
+                    returnConfirms: false,
+                    confirm: { save() }
+                ) {
                     Button(T("Open")) { open() }.disabled(draft == nil)
                 }
             }
@@ -589,48 +802,78 @@ struct ContainerSessionEditor: View {
         .onChange(of: target) { _, value in draftTab?.host = value }
         .onChange(of: user) { _, value in draftTab?.username = value }
         .onChange(of: tool) { previous, current in
-            if draftTab != nil { NewConnectionType.lastOtherTool = current }
+            if draftTab != nil {
+                NewConnectionType.lastOtherTool = current
+            }
             choices = []
-            if previous.opensDesktop, Int(port) == previous.defaultPort { port = "" }
+            if previous.opensDesktop, Int(port) == previous.defaultPort {
+                port = ""
+            }
         }
     }
 
     /// Display and sharing for a desktop: RDP's size, Retina scaling, and quality, and the clipboard for both.
-    @ViewBuilder private var desktopOptions: some View {
+    @ViewBuilder
+    private var desktopOptions: some View {
         if tool == .rdp {
             sizedRow("Resolution", width: 270) {
                 HStack(spacing: 8) {
-                    AppPicker(T("Resolution"), selection: $resolution, current: resolution?.title ?? T("Fit to window"), fills: draftTab != nil) {
+                    AppPicker(
+                        T("Resolution"),
+                        selection: $resolution,
+                        current: resolution?.title ?? T("Fit to window"),
+                        fills: draftTab != nil
+                    ) {
                         Text(T("Fit to window")).tag(DesktopResolution?.none)
                         ForEach(DesktopResolution.presets, id: \.self) { Text($0.title).tag(Optional($0)) }
                     }
-                    InfoButton(T("Fit to window follows the window as you resize it. A fixed size stays the same and is scaled to fit the window."))
+                    InfoButton(
+                        T(
+                            "Fit to window follows the window as you resize it. A fixed size stays the same and is scaled to fit the window."
+                        )
+                    )
                 }
             }
-            checkRow("Display", "Optimize for Retina displays", isOn: $retina,
-                     info: "Asks the desktop for twice the pixels at 200% scaling, so text is sharp on a Retina display. Uses more bandwidth. Works with Fit to window.")
-                .disabled(resolution != nil)
+            checkRow(
+                "Display",
+                "Optimize for Retina displays",
+                isOn: $retina,
+                info: "Asks the desktop for twice the pixels at 200% scaling, so text is sharp on a Retina display. Uses more bandwidth. Works with Fit to window."
+            )
+            .disabled(resolution != nil)
             sizedRow("Connection quality", width: 270) {
                 HStack(spacing: 8) {
                     AppPicker(T("Connection quality"), selection: $quality, current: T(quality.title), fills: draftTab != nil) {
                         ForEach(DesktopQuality.allCases, id: \.self) { Text(T($0.title)).tag($0) }
                     }
-                    InfoButton(T("Best quality shows the wallpaper, smooth fonts, and visual effects. Balanced hides the wallpaper. Fastest also turns off themes, animations, and font smoothing for a slow network."))
+                    InfoButton(
+                        T(
+                            "Best quality shows the wallpaper, smooth fonts, and visual effects. Balanced hides the wallpaper. Fastest also turns off themes, animations, and font smoothing for a slow network."
+                        )
+                    )
                 }
             }
         }
-        checkRow("Clipboard", "Share clipboard", isOn: $sharesClipboard,
-                 info: "Text you copy on this Mac goes to the remote desktop when you click into it, and text copied there comes back to this Mac.")
+        checkRow(
+            "Clipboard",
+            "Share clipboard",
+            isOn: $sharesClipboard,
+            info: "Text you copy on this Mac goes to the remote desktop when you click into it, and text copied there comes back to this Mac."
+        )
     }
 
     /// A checkbox with its own title: in the new-connection form it sits in the field column under a row label.
-    @ViewBuilder private func checkRow(_ title: String, _ label: String, isOn: Binding<Bool>, info: String) -> some View {
+    @ViewBuilder
+    private func checkRow(_ title: String, _ label: String, isOn: Binding<Bool>, info: String) -> some View {
         let toggle = HStack(spacing: 6) {
             Toggle(T(label), isOn: isOn)
             InfoButton(T(info))
         }
         if draftTab != nil {
-            LabeledContent(T(title)) { toggle.toggleStyle(.checkbox).padding(.vertical, 2).frame(maxWidth: .infinity, alignment: .leading) }
+            LabeledContent(T(title)) { toggle.toggleStyle(.checkbox).padding(.vertical, 2).frame(
+                maxWidth: .infinity,
+                alignment: .leading
+            ) }
         } else {
             toggle
         }
@@ -652,8 +895,12 @@ struct ContainerSessionEditor: View {
         .fixedSize()
     }
 
-    @ViewBuilder private func sizedRow<Content: View>(_ title: String, width: CGFloat = 400,
-                                                      @ViewBuilder content: () -> Content) -> some View {
+    @ViewBuilder
+    private func sizedRow<Content: View>(
+        _ title: String,
+        width: CGFloat = 400,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         if draftTab != nil {
             LabeledContent(T(title)) {
                 content()
@@ -670,13 +917,31 @@ struct ContainerSessionEditor: View {
     private var draft: ContainerSession? {
         let remote = tool.usesHost, serial = tool == .serial
         let portNumber = port.trimmingCharacters(in: .whitespaces)
-        if remote, !portNumber.isEmpty, Int(portNumber) == nil { return nil }
-        var session = ContainerSession(tool: tool, target: target, context: remote || serial ? nil : context,
-                                       namespace: remote || serial ? nil : namespace, container: tool == .kubectl ? container : nil,
-                                       shell: remote || serial || tool == .ssm ? nil : shell, user: tool == .docker || tool == .mosh || tool == .rdp ? user : nil,
-                                       port: remote ? Int(portNumber) : nil, baud: serial ? baud : nil, format: serial ? format : nil,
-                                       flow: serial && flow != .none ? flow.rawValue : nil)
-        if serial, encoding != .utf8 { session.encoding = encoding }
+        if remote, !portNumber.isEmpty, Int(portNumber) == nil {
+            return nil
+        }
+        var session = ContainerSession(
+            tool: tool,
+            target: target,
+            context: remote || serial ? nil : context,
+            namespace: remote || serial ? nil : namespace,
+            container: tool == .kubectl
+                ? container
+                : nil,
+            shell: remote || serial || tool == .ssm ? nil : shell,
+            user: tool == .docker || tool == .mosh || tool == .rdp
+                ? user
+                : nil,
+            port: remote ? Int(portNumber) : nil,
+            baud: serial ? baud : nil,
+            format: serial
+                ? format
+                : nil,
+            flow: serial && flow != .none ? flow.rawValue : nil
+        )
+        if serial, encoding != .utf8 {
+            session.encoding = encoding
+        }
         if session.tool.opensDesktop {
             session.gatewaySessionID = gateway
             session.sharesClipboard = sharesClipboard == RemoteDesktopSession.sharesClipboard ? nil : sharesClipboard
@@ -686,8 +951,10 @@ struct ContainerSessionEditor: View {
             session.desktopRetina = retina && resolution == nil ? true : nil
             session.desktopQuality = quality == .lan ? nil : quality
         }
-        if session.tool == .rdp, let previous = editing?.container, previous.tool == .rdp,
-           previous.target == session.target, previous.effectivePort == session.effectivePort {
+        if
+            session.tool == .rdp, let previous = editing?.container, previous.tool == .rdp,
+            previous.target == session.target, previous.effectivePort == session.effectivePort
+        {
             session.rdpFingerprint = previous.rdpFingerprint
         }
         return (try? session.validate()) == nil ? nil : session
@@ -721,18 +988,29 @@ struct ContainerSessionEditor: View {
         case .docker: return "Container"
         case .kubectl: return "Pod"
         case .ssm: return "Instance ID"
-        case .mosh, .telnet, .rdp, .vnc: return "Host"
+        case .mosh,
+             .telnet,
+             .rdp,
+             .vnc: return "Host"
         case .serial: return "Device"
         }
     }
 
     private func load() {
         guard let editing, let session = editing.container else { return }
-        name = editing.name; tool = session.tool; target = session.target; context = session.context ?? ""
-        namespace = session.namespace ?? ""; container = session.container ?? ""; shell = session.shell ?? ""; user = session.user ?? ""
+        name = editing.name
+        tool = session.tool
+        target = session.target
+        context = session.context ?? ""
+        namespace = session.namespace ?? ""
+        container = session.container ?? ""
+        shell = session.shell ?? ""
+        user = session.user ?? ""
         port = session.port.map(String.init) ?? ""
         let settings = session.serialSettings
-        baud = settings.baud; format = settings.format; flow = settings.flow
+        baud = settings.baud
+        format = settings.format
+        flow = settings.flow
         encoding = session.encoding ?? .utf8
         environment = editing.environment
         gateway = session.gatewaySessionID
@@ -744,26 +1022,43 @@ struct ContainerSessionEditor: View {
 
     private func refreshSerialDevices() {
         let devices = SerialDevice.connected()
-        if serialDevices != devices { serialDevices = devices }
+        if serialDevices != devices {
+            serialDevices = devices
+        }
         if editing == nil, let path = SerialDevice.suggestedPath(in: devices, current: target) {
             target = path
-            if name.isEmpty { name = (path as NSString).lastPathComponent }
+            if name.isEmpty {
+                name = (path as NSString).lastPathComponent
+            }
         }
     }
 
     /// Lists running containers, pods, or managed instances for the menu.
     private func list() {
         guard !listing else { return }
-        if tool == .serial { refreshSerialDevices(); return }
+        if tool == .serial {
+            refreshSerialDevices()
+            return
+        }
         guard tool.runsCommand, tool != .mosh else { return }
         listing = true
         let q = ShellIntegration.quote
         let command: String
         switch tool {
-        case .docker: command = "docker" + (Optional(context).nonEmpty.map { " --context " + q($0) } ?? "") + " ps --format '{{.Names}}'"
-        case .kubectl: command = "kubectl" + (Optional(context).nonEmpty.map { " --context " + q($0) } ?? "") + (Optional(namespace).nonEmpty.map { " -n " + q($0) } ?? "") + " get pods -o name"
-        case .ssm: command = "aws" + (Optional(context).nonEmpty.map { " --profile " + q($0) } ?? "") + (Optional(namespace).nonEmpty.map { " --region " + q($0) } ?? "") + " ssm describe-instance-information --query 'InstanceInformationList[].InstanceId' --output text"
-        case .mosh, .telnet, .serial, .rdp, .vnc: return
+        case .docker: command = "docker" + (Optional(context).nonEmpty.map { " --context " + q(
+                $0
+            ) } ?? "") + " ps --format '{{.Names}}'"
+        case .kubectl: command = "kubectl" + (Optional(context).nonEmpty.map { " --context " + q($0) } ?? "") +
+            (Optional(namespace).nonEmpty.map { " -n " + q($0) } ?? "") + " get pods -o name"
+        case .ssm: command = "aws" + (Optional(context).nonEmpty.map { " --profile " + q($0) } ?? "") +
+            (Optional(namespace).nonEmpty.map { " --region " + q(
+                $0
+            ) } ?? "") + " ssm describe-instance-information --query 'InstanceInformationList[].InstanceId' --output text"
+        case .mosh,
+             .telnet,
+             .serial,
+             .rdp,
+             .vnc: return
         }
         Task {
             do {
@@ -779,13 +1074,20 @@ struct ContainerSessionEditor: View {
     private func open() {
         guard let session = draft else { return }
         let node = SessionTreeNode(name: Optional(name).nonEmpty ?? session.summary, environment: environment, container: session)
-        if let draftTab { model.openDraft(draftTab, node, session) }
-        else { model.openTransient(node); onClose() }
+        if let draftTab {
+            model.openDraft(draftTab, node, session)
+        } else {
+            model.openTransient(node)
+            onClose()
+        }
     }
 
     private func cancel() {
-        if let draftTab { Task { await model.disconnectAndClose(draftTab) } }
-        else { onClose() }
+        if let draftTab {
+            Task { await model.disconnectAndClose(draftTab) }
+        } else {
+            onClose()
+        }
     }
 
     private func save() {
@@ -853,7 +1155,11 @@ extension WorkspaceModel {
             reveal(tab: openDesktop(node, container).id)
             return
         }
-        let tab = addLocalTab(launch: container.tool.runsCommand ? .command(container.commandLine) : nil, title: node.name, container: container)
+        let tab = addLocalTab(
+            launch: container.tool.runsCommand ? .command(container.commandLine) : nil,
+            title: node.name,
+            container: container
+        )
         tab.environment = node.environment
         reveal(tab: tab.id)
     }
@@ -861,8 +1167,15 @@ extension WorkspaceModel {
     /// Opens what the new-connection form describes: a desktop in the form's own tab, or a serial line in a terminal
     /// tab that takes the form's place.
     func openDraft(_ draft: SessionTab, _ node: SessionTreeNode, _ session: ContainerSession) {
-        if session.tool.opensDesktop { configureDesktop(draft, node, session); return }
-        if sessionTree.node(node.id) != nil { openSaved(node) } else { openTransient(node) }
+        if session.tool.opensDesktop {
+            configureDesktop(draft, node, session)
+            return
+        }
+        if sessionTree.node(node.id) != nil {
+            openSaved(node)
+        } else {
+            openTransient(node)
+        }
         Task { await closeTab(draft) }
     }
 
@@ -872,6 +1185,7 @@ extension WorkspaceModel {
         let content = ContainerSessionEditor(model: self, editing: node) { [weak self] in self?.toolWindows[kind]?.close() }
         let window = ToolWindow(model: self, kind: kind, content: AnyView(content))
         toolWindows[kind] = window
-        window.showWindow(nil); window.window?.makeKeyAndOrderFront(nil)
+        window.showWindow(nil)
+        window.window?.makeKeyAndOrderFront(nil)
     }
 }

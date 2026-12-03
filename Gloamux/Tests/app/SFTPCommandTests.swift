@@ -1,5 +1,5 @@
-import XCTest
 @testable import App
+import XCTest
 
 final class SFTPCommandTests: XCTestCase {
     private let key = "12345678exampleKEYexampleKEY0123"
@@ -39,19 +39,40 @@ final class SFTPCommandTests: XCTestCase {
         XCTAssertNil(plain.connection.signIn)
         XCTAssertEqual(plain.remotePath, "/srv/files")
         let address = try SFTPCommand.parse("sftp://deploy@example.com:2022/srv")
-        XCTAssertEqual([address.connection.username, address.connection.host, address.remotePath], ["deploy", "example.com", "/srv"])
+        XCTAssertEqual(
+            [address.connection.username, address.connection.host, address.remotePath],
+            ["deploy", "example.com", "/srv"]
+        )
         XCTAssertEqual(address.connection.port, 2022)
         let gateway = try SFTPCommand.parse("sftp admin@target@gateway.example.com")
         XCTAssertEqual([gateway.connection.username, gateway.connection.host], ["admin@target", "gateway.example.com"])
         XCTAssertEqual(try SFTPCommand.parse("sftp u@[2001:db8::1]:/x").connection.host, "2001:db8::1")
-        XCTAssertEqual(try SFTPCommand.parse("$ sftp u@h\nsftp> get “/a b.csv”").transfers, [.get(remote: "/a b.csv", local: nil, recursive: false)])
-        XCTAssertEqual(try SFTPCommand.parse("sftp u@h\nget -r /logs out\nput a\\ b.txt /in/\nget *.csv\n!rm -rf x\nbye").ignored, ["get *.csv", "!rm -rf x"])
+        XCTAssertEqual(
+            try SFTPCommand.parse("$ sftp u@h\nsftp> get “/a b.csv”").transfers,
+            [.get(remote: "/a b.csv", local: nil, recursive: false)]
+        )
+        XCTAssertEqual(
+            try SFTPCommand.parse("sftp u@h\nget -r /logs out\nput a\\ b.txt /in/\nget *.csv\n!rm -rf x\nbye").ignored,
+            ["get *.csv", "!rm -rf x"]
+        )
     }
 
     /// Options that change where the connection goes or run a program are refused, not dropped.
     func testRefusesWhatItCannotFollow() {
-        for text in ["sftp -J jump u@h", "sftp -o ProxyCommand=evil u@h", "sftp -oProxyJump=x u@h", "sftp -F /tmp/config u@h", "sftp -S /bin/x u@h",
-                     "sftp -o 'LocalCommand x' u@h", "sftp", "sftp -P 99999 u@h", "sftp u@-oProxyCommand=x", "sftp \"u@h", "ssh u@h", "rm -rf /"] {
+        for text in [
+            "sftp -J jump u@h",
+            "sftp -o ProxyCommand=evil u@h",
+            "sftp -oProxyJump=x u@h",
+            "sftp -F /tmp/config u@h",
+            "sftp -S /bin/x u@h",
+            "sftp -o 'LocalCommand x' u@h",
+            "sftp",
+            "sftp -P 99999 u@h",
+            "sftp u@-oProxyCommand=x",
+            "sftp \"u@h",
+            "ssh u@h",
+            "rm -rf /",
+        ] {
             XCTAssertThrowsError(try SFTPCommand.parse(text), text)
         }
         XCTAssertFalse(SFTPCommand.looksLike("sftpserver"))
@@ -59,11 +80,16 @@ final class SFTPCommandTests: XCTestCase {
     }
 
     func testReadingASessionKey() throws {
-        func read(_ text: String) throws -> String { try SessionKey.read(text, host: "192.0.2.10", port: 4997).key }
+        func read(_ text: String) throws -> String {
+            try SessionKey.read(text, host: "192.0.2.10", port: 4997).key
+        }
         XCTAssertEqual(try read(" \(key)\n"), key)
         XCTAssertEqual(try read("\(key)@192.0.2.10"), key)
         XCTAssertEqual(try read(pasted), key)
-        XCTAssertEqual(try SessionKey.read(pasted.replacingOccurrences(of: "\n", with: ""), host: "192.0.2.10", port: 4997).key, key)
+        XCTAssertEqual(
+            try SessionKey.read(pasted.replacingOccurrences(of: "\n", with: ""), host: "192.0.2.10", port: 4997).key,
+            key
+        )
         XCTAssertEqual(try SessionKey.read(pasted, host: "192.0.2.10", port: 4997).command?.transfers.count, 1)
         // A command for another server does not send its key to this one.
         XCTAssertThrowsError(try SessionKey.read(pasted, host: "192.0.2.11", port: 4997))
@@ -73,7 +99,10 @@ final class SFTPCommandTests: XCTestCase {
 
     func testMasking() {
         XCTAssertEqual(SessionKey.masked(key), "1234••••")
-        for name in ["root", "deploy", "firstname.lastname.department", "admin@target.example.com1234"] { XCTAssertEqual(SessionKey.masked(name), name) }
+        for name in ["root", "deploy", "firstname.lastname.department", "admin@target.example.com1234"] { XCTAssertEqual(
+            SessionKey.masked(name),
+            name
+        ) }
     }
 
     func testSessionKeySettings() throws {

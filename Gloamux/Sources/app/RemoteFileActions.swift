@@ -7,19 +7,33 @@ import UniformTypeIdentifiers
 
 extension RemoteFileDrag {
     /// Where files dragged out of a server are copied before Finder takes them.
-    static var dragFolder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-Drag", isDirectory: true) }
+    static var dragFolder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-Drag", isDirectory: true)
+    }
 
     /// A drag of a remote file or folder. Gloamux's own panes read the path; Finder and other apps get a file that is
     /// copied from the server when the drop lands.
-    @MainActor static func provider(path: String, isDirectory: Bool, payload: String, tab: SessionTab, model: WorkspaceModel) -> NSItemProvider {
+    @MainActor
+    static func provider(
+        path: String,
+        isDirectory: Bool,
+        payload: String,
+        tab: SessionTab,
+        model: WorkspaceModel
+    ) -> NSItemProvider {
         let provider = NSItemProvider(object: payload as NSString)
         let name = (path as NSString).lastPathComponent
         provider.suggestedName = name
         let type = isDirectory ? UTType.folder : (UTType(filenameExtension: (name as NSString).pathExtension) ?? .data)
-        provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { [weak tab, weak model] done in
+        provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { [
+            weak tab,
+            weak model
+        ] done in
             let progress = Progress(totalUnitCount: 1)
             Task { @MainActor in
-                guard let tab, let model else { done(nil, false, WorkspaceError.disconnected); return }
+                guard let tab, let model else { done(nil, false, WorkspaceError.disconnected)
+                    return
+                }
                 do {
                     let copy = try await fetch(path, isDirectory: isDirectory, tab: tab, model: model)
                     progress.completedUnitCount = 1
@@ -35,9 +49,14 @@ extension RemoteFileDrag {
     }
 
     /// Copies a remote file or folder into a new private folder and returns the copy.
-    @MainActor static func fetch(_ path: String, isDirectory: Bool, tab: SessionTab, model: WorkspaceModel) async throws -> URL {
+    @MainActor
+    static func fetch(_ path: String, isDirectory: Bool, tab: SessionTab, model: WorkspaceModel) async throws -> URL {
         let folder = dragFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         let transfer = try await model.sftp(for: tab)
         let name = (path as NSString).lastPathComponent
         let target = folder.appendingPathComponent(name.isEmpty ? "file" : name, isDirectory: isDirectory)
@@ -46,14 +65,27 @@ extension RemoteFileDrag {
         return target
     }
 
-    private static func copy(_ path: String, isDirectory: Bool, to target: URL, _ transfer: any RemoteFileSystem, depth: Int) async throws {
-        guard isDirectory else { try await transfer.download(remotePath: path, to: target); return }
+    private static func copy(
+        _ path: String,
+        isDirectory: Bool,
+        to target: URL,
+        _ transfer: any RemoteFileSystem,
+        depth: Int
+    ) async throws {
+        guard isDirectory else { try await transfer.download(remotePath: path, to: target)
+            return
+        }
         guard depth < 32 else { throw WorkspaceError.invalid("The folder is nested too deeply to copy.") }
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         for entry in try await transfer.listDirectory(path) {
             try Task.checkCancellation()
-            try await copy(RemoteTreeState.child(path, entry.name), isDirectory: entry.isDirectory,
-                           to: target.appendingPathComponent(entry.name, isDirectory: entry.isDirectory), transfer, depth: depth + 1)
+            try await copy(
+                RemoteTreeState.child(path, entry.name),
+                isDirectory: entry.isDirectory,
+                to: target.appendingPathComponent(entry.name, isDirectory: entry.isDirectory),
+                transfer,
+                depth: depth + 1
+            )
         }
     }
 
@@ -62,7 +94,9 @@ extension RemoteFileDrag {
         url.standardizedFileURL.path.hasPrefix(dragFolder.standardizedFileURL.path + "/")
     }
 
-    nonisolated static func removeAll() { try? FileManager.default.removeItem(at: dragFolder) }
+    nonisolated static func removeAll() {
+        try? FileManager.default.removeItem(at: dragFolder)
+    }
 }
 
 // MARK: - Permissions
@@ -83,7 +117,8 @@ struct PermissionsSheet: View {
     @State private var octal: String
 
     init(request: PermissionsRequest, apply: @escaping (UInt32) -> Void) {
-        self.request = request; self.apply = apply
+        self.request = request
+        self.apply = apply
         let bits = request.mode & 0o777
         _bits = State(initialValue: bits)
         _octal = State(initialValue: String(format: "%03o", bits))
@@ -114,10 +149,16 @@ struct PermissionsSheet: View {
             HStack(spacing: 6) {
                 Text(T("Octal"))
                 TextField("", text: $octal).appFont(.system(.body, design: .monospaced)).frame(width: 60)
-                    .onChange(of: octal) { _, text in if let value = UInt32(text, radix: 8), value <= 0o777, text.count == 3 { bits = value } }
+                    .onChange(of: octal) { _, text in
+                        if let value = UInt32(text, radix: 8), value <= 0o777, text.count == 3 {
+                            bits = value
+                        }
+                    }
                 Text(PermissionsSheet.symbolic(bits)).appFont(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
             }
-            DialogActions(cancel: { dismiss() }, title: T("Apply")) { apply(bits); dismiss() }
+            DialogActions(cancel: { dismiss() }, title: T("Apply")) { apply(bits)
+                dismiss()
+            }
         }
         .padding(22).frame(width: 340)
     }
@@ -136,7 +177,9 @@ struct PermissionsSheet: View {
     }
 
     /// The mode to set: the chosen bits, keeping the setuid, setgid, and sticky bits the item already has.
-    static func mode(_ chosen: UInt32, keeping current: UInt32?) -> UInt32 { (current ?? 0) & 0o7000 | chosen & 0o777 }
+    static func mode(_ chosen: UInt32, keeping current: UInt32?) -> UInt32 {
+        (current ?? 0) & 0o7000 | chosen & 0o777
+    }
 }
 
 extension WorkspaceModel {
@@ -155,7 +198,8 @@ extension WorkspaceModel {
 
 /// A remote file opened in a Mac app. Saving it there marks it changed; Gloamux uploads it only when asked, after
 /// checking that nobody changed the server's copy in the meantime.
-@MainActor final class RemoteEdit: ObservableObject, Identifiable {
+@MainActor
+final class RemoteEdit: ObservableObject, Identifiable {
     let id = UUID()
     let remotePath: String
     let localURL: URL
@@ -172,12 +216,19 @@ extension WorkspaceModel {
     @Published var error: String?
 
     init(remotePath: String, localURL: URL, tab: SessionTab, entry: RemoteEntry?) {
-        self.remotePath = remotePath; self.localURL = localURL; self.tab = tab; host = tab.host
-        remoteSize = entry?.size; remoteModified = entry?.modified; permissions = entry?.permissions
+        self.remotePath = remotePath
+        self.localURL = localURL
+        self.tab = tab
+        host = tab.host
+        remoteSize = entry?.size
+        remoteModified = entry?.modified
+        permissions = entry?.permissions
         syncedAt = Self.modified(localURL)
     }
 
-    var name: String { localURL.lastPathComponent }
+    var name: String {
+        localURL.lastPathComponent
+    }
 
     nonisolated static func modified(_ url: URL) -> Date? {
         (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
@@ -190,28 +241,47 @@ extension WorkspaceModel {
     }
 }
 
-@MainActor final class RemoteEditor: ObservableObject {
+@MainActor
+final class RemoteEditor: ObservableObject {
     static let shared = RemoteEditor()
     @Published private(set) var edits: [RemoteEdit] = []
     private var watcher: Timer?
 
-    static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-Edit", isDirectory: true) }
+    static var folder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Gloamux-Edit", isDirectory: true)
+    }
+
     /// Larger files are not opened for editing.
     static let limit: UInt64 = 100 * 1024 * 1024
 
     /// Downloads a remote file and opens it in the Mac's default app for its type, or TextEdit when there is none.
     func open(_ path: String, size: UInt64?, in tab: SessionTab, model: WorkspaceModel, launches: Bool = true) async {
         if let edit = edits.first(where: { $0.remotePath == path && $0.tab === tab }) {
-            if launches { NSWorkspace.shared.open(edit.localURL) }
+            if launches {
+                NSWorkspace.shared.open(edit.localURL)
+            }
             return
         }
-        if let size, size > Self.limit { model.error = "Files up to 100 MB can be edited. Download larger files instead."; return }
+        if let size, size > Self.limit {
+            model.error = "Files up to 100 MB can be edited. Download larger files instead."
+            return
+        }
         do {
             let transfer = try await model.sftp(for: tab)
             let entry = try await transfer.entry(at: path)
-            if let size = entry?.size, size > Self.limit { throw WorkspaceError.invalid("Files up to 100 MB can be edited. Download larger files instead.") }
+            if
+                let size = entry?.size,
+                size > Self
+                    .limit
+            {
+                throw WorkspaceError.invalid("Files up to 100 MB can be edited. Download larger files instead.")
+            }
             let folder = Self.folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: folder,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             let name = (path as NSString).lastPathComponent
             let local = folder.appendingPathComponent(name.isEmpty ? "file" : name)
             try await transfer.download(remotePath: path, to: local)
@@ -220,12 +290,17 @@ extension WorkspaceModel {
             let edit = RemoteEdit(remotePath: path, localURL: local, tab: tab, entry: entry)
             edits.append(edit)
             watch()
-            if launches { Self.launch(local) }
+            if launches {
+                Self.launch(local)
+            }
         } catch { model.error = message(for: error) }
     }
 
     private static func launch(_ url: URL) {
-        if NSWorkspace.shared.urlForApplication(toOpen: url) != nil { NSWorkspace.shared.open(url); return }
+        if NSWorkspace.shared.urlForApplication(toOpen: url) != nil {
+            NSWorkspace.shared.open(url)
+            return
+        }
         guard let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else { return }
         NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
     }
@@ -241,16 +316,22 @@ extension WorkspaceModel {
     func check() {
         for edit in edits where !edit.uploading {
             let now = RemoteEdit.modified(edit.localURL)
-            if now != nil, now != edit.syncedAt, !edit.changed { edit.changed = true }
+            if now != nil, now != edit.syncedAt, !edit.changed {
+                edit.changed = true
+            }
         }
-        if edits.isEmpty { watcher?.invalidate(); watcher = nil }
+        if edits.isEmpty {
+            watcher?.invalidate()
+            watcher = nil
+        }
     }
 
     /// Uploads the edited copy. When the server's file changed since it was opened, `confirm` decides whether to
     /// replace it anyway.
     func upload(_ edit: RemoteEdit, model: WorkspaceModel, confirm: @MainActor (RemoteEdit) async -> Bool) async {
         guard let tab = edit.tab, !edit.uploading else { return }
-        edit.uploading = true; edit.error = nil
+        edit.uploading = true
+        edit.error = nil
         defer { edit.uploading = false }
         do {
             let transfer = try await model.sftp(for: tab)
@@ -260,11 +341,16 @@ extension WorkspaceModel {
             }
             let stamp = RemoteEdit.modified(edit.localURL)
             let folder = (edit.remotePath as NSString).deletingLastPathComponent
-            let partial = RemoteTreeState.child(folder.isEmpty ? "/" : folder, ".\(edit.name).gloamux-edit-\(edit.id.uuidString.prefix(8).lowercased()).partial")
+            let partial = RemoteTreeState.child(
+                folder.isEmpty ? "/" : folder,
+                ".\(edit.name).gloamux-edit-\(edit.id.uuidString.prefix(8).lowercased()).partial"
+            )
             do {
                 try await transfer.upload(localURL: edit.localURL, to: partial)
                 // The new copy keeps the permissions of the file it replaces, such as a script's execute bit.
-                if let mode = current?.permissions ?? edit.permissions { try? await transfer.setPermissions(partial, mode: mode) }
+                if let mode = current?.permissions ?? edit.permissions {
+                    try? await transfer.setPermissions(partial, mode: mode)
+                }
                 try await transfer.commitUpload(partial, to: edit.remotePath, replacing: current != nil)
             } catch {
                 try? await transfer.removeFile(partial)
@@ -272,7 +358,9 @@ extension WorkspaceModel {
             }
             model.noteHistory(tab, .uploaded, detail: edit.remotePath)
             let after = try? await transfer.entry(at: edit.remotePath)
-            edit.remoteSize = after?.size; edit.remoteModified = after?.modified; edit.permissions = after?.permissions ?? edit.permissions
+            edit.remoteSize = after?.size
+            edit.remoteModified = after?.modified
+            edit.permissions = after?.permissions ?? edit.permissions
             edit.syncedAt = stamp
             edit.changed = RemoteEdit.modified(edit.localURL) != stamp
             model.transfers.noteChange()
@@ -288,7 +376,8 @@ extension WorkspaceModel {
 
     /// Removes the Mac copies that have nothing left to upload, at quit.
     func removeSynced() {
-        for edit in edits where !edit.changed { try? FileManager.default.removeItem(at: edit.localURL.deletingLastPathComponent()) }
+        for edit in edits
+            where !edit.changed { try? FileManager.default.removeItem(at: edit.localURL.deletingLastPathComponent()) }
     }
 }
 
@@ -319,17 +408,28 @@ private struct RemoteEditRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(systemName: edit.changed ? "pencil.circle.fill" : "pencil.circle").foregroundStyle(edit.changed ? Color.orange : .secondary)
+                Image(systemName: edit.changed ? "pencil.circle.fill" : "pencil.circle").foregroundStyle(edit.changed
+                    ? Color.orange
+                    : .secondary)
                 Text(edit.name).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                if edit.uploading { ProgressView().controlSize(.mini) }
-                else if edit.changed {
+                if edit.uploading {
+                    ProgressView().controlSize(.mini)
+                } else if edit.changed {
                     Button(T("Upload")) { upload() }.controlSize(.small)
                 }
                 Button { NSWorkspace.shared.open(edit.localURL) } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.borderless).help(T("Open in editor"))
-                Button { if edit.changed { discarding = true } else { RemoteEditor.shared.close(edit) } } label: { Image(systemName: "xmark.circle") }
-                    .buttonStyle(.borderless).help(T("Stop editing"))
+                Button {
+                    if edit.changed {
+                        discarding = true
+                    } else {
+                        RemoteEditor.shared.close(edit)
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle")
+                }
+                .buttonStyle(.borderless).help(T("Stop editing"))
             }
             .appFont(.system(size: 11))
             Text(edit.error.map { T($0) } ?? T(edit.changed ? "Saved on this Mac, not uploaded" : "Same as on the server"))
@@ -339,7 +439,7 @@ private struct RemoteEditRow: View {
         .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
         .help(edit.remotePath)
         .alert(T("Discard changes?"), isPresented: $discarding) {
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
             Button(T("Discard"), role: .destructive) { RemoteEditor.shared.close(edit) }
         } message: { Text(String(format: T("The changes to %@ have not been uploaded."), edit.name)) }
     }
@@ -349,7 +449,10 @@ private struct RemoteEditRow: View {
             await RemoteEditor.shared.upload(edit, model: model) { edit in
                 let alert = NSAlert()
                 alert.messageText = T("The file changed on the server")
-                alert.informativeText = String(format: T("%@ changed on the server after you opened it. Uploading replaces those changes."), edit.remotePath)
+                alert.informativeText = String(
+                    format: T("%@ changed on the server after you opened it. Uploading replaces those changes."),
+                    edit.remotePath
+                )
                 alert.addButton(withTitle: T("Replace"))
                 alert.addButton(withTitle: T("Cancel"))
                 return alert.runModal() == .alertFirstButtonReturn

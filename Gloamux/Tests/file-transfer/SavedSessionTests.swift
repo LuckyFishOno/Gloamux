@@ -1,44 +1,70 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
-@MainActor final class SavedSessionTests: XCTestCase {
+@MainActor
+final class SavedSessionTests: XCTestCase {
     private func workspace() throws -> (WorkspaceModel, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("saved-session-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         return (try WorkspaceModel(storage: root), root)
     }
+
     private func saved(_ model: WorkspaceModel, port: Int, username: String = "tester") throws -> SessionTreeNode {
-        let id = try model.sessionTree.add(name: "Loopback", parent: nil,
-            connection: SavedConnection(host: "127.0.0.1", port: port, username: username))
+        let id = try model.sessionTree.add(
+            name: "Loopback",
+            parent: nil,
+            connection: SavedConnection(host: "127.0.0.1", port: port, username: username)
+        )
         return try XCTUnwrap(model.sessionTree.node(id))
     }
+
     private func approve(_ model: WorkspaceModel, tab: SessionTab) async throws {
         for _ in 0..<300 {
-            if tab.hostKeyPrompt != nil { model.answerHostKey(tab, approve: true); return }
-            if tab.error != nil { break }
+            if tab.hostKeyPrompt != nil {
+                model.answerHostKey(tab, approve: true)
+                return
+            }
+            if tab.error != nil {
+                break
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTFail("Expected a loopback host-key prompt")
     }
+
     func testSavedSessionReusesSuccessfulLoginAndStartsIndependentTerminals() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let (model, root) = try self.workspace(), original = model.tabs[0]
-            original.host = "127.0.0.1"; original.port = String(port); original.username = "tester"; original.password = "secret"
+            original.host = "127.0.0.1"
+            original.port = String(port)
+            original.username = "tester"
+            original.password = "secret"
             let login = Task { await model.connect(original) }
-            try await self.approve(model, tab: original); await login.value
-            XCTAssertTrue(original.connected); XCTAssertEqual(original.password, "")
+            try await self.approve(model, tab: original)
+            await login.value
+            XCTAssertTrue(original.connected)
+            XCTAssertEqual(original.password, "")
             await model.startTerminal(original)
             let item = try self.saved(model, port: port)
             let first = try XCTUnwrap(model.openSaved(item)), second = try XCTUnwrap(model.openSaved(item))
-            await first.savedConnectionTask?.value; await second.savedConnectionTask?.value
-            XCTAssertTrue(first.connected); XCTAssertTrue(first.terminalReady); XCTAssertNil(first.error)
-            XCTAssertTrue(second.connected); XCTAssertTrue(second.terminalReady); XCTAssertNil(second.error)
-            XCTAssertNotEqual(first.id, second.id); XCTAssertEqual(first.password, ""); XCTAssertNil(first.hostKeyPrompt)
+            await first.savedConnectionTask?.value
+            await second.savedConnectionTask?.value
+            XCTAssertTrue(first.connected)
+            XCTAssertTrue(first.terminalReady)
+            XCTAssertNil(first.error)
+            XCTAssertTrue(second.connected)
+            XCTAssertTrue(second.terminalReady)
+            XCTAssertNil(second.error)
+            XCTAssertNotEqual(first.id, second.id)
+            XCTAssertEqual(first.password, "")
+            XCTAssertNil(first.hostKeyPrompt)
             await model.disconnect(first)
-            XCTAssertTrue(original.terminalReady); XCTAssertTrue(second.terminalReady)
+            XCTAssertTrue(original.terminalReady)
+            XCTAssertTrue(second.terminalReady)
             XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("password-vault.json").path))
-            XCTAssertFalse(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8).contains("secret"))
+            XCTAssertFalse(try String(contentsOf: root.appendingPathComponent("sessions.json"), encoding: .utf8)
+                .contains("secret"))
             try await model.vault.create(password: "fixture-master", iterations: 100)
             await model.savePassword(original)
             XCTAssertNil(original.error)
@@ -49,15 +75,23 @@ import AppKit
             await model.closeAll()
         }
     }
+
     func testLoggingOutOfTheRemoteShellClosesTheTabButAChannelDropKeepsIt() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let (model, _) = try self.workspace()
             var trusted = false
-            @MainActor func open() async throws -> SessionTab {
+            @MainActor
+            func open() async throws -> SessionTab {
                 let tab = model.addTab()
-                tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+                tab.host = "127.0.0.1"
+                tab.port = String(port)
+                tab.username = "tester"
+                tab.password = "secret"
                 let login = Task { await model.connect(tab) }
-                if !trusted { try await self.approve(model, tab: tab); trusted = true }
+                if !trusted {
+                    try await self.approve(model, tab: tab)
+                    trusted = true
+                }
                 await login.value
                 await model.startTerminal(tab)
                 XCTAssertTrue(tab.terminalReady)
@@ -79,6 +113,7 @@ import AppKit
             await model.closeAll()
         }
     }
+
     func testReloadedSavedSessionUsesUnlockedEncryptedVaultWithoutPasswordForm() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let (initial, root) = try self.workspace(), item = try self.saved(initial, port: port)
@@ -89,10 +124,14 @@ import AppKit
             let tab = try XCTUnwrap(model.openSaved(item))
             try await self.approve(model, tab: tab)
             await tab.savedConnectionTask?.value
-            XCTAssertTrue(tab.connected); XCTAssertTrue(tab.terminalReady); XCTAssertNil(tab.error); XCTAssertEqual(tab.password, "")
+            XCTAssertTrue(tab.connected)
+            XCTAssertTrue(tab.terminalReady)
+            XCTAssertNil(tab.error)
+            XCTAssertEqual(tab.password, "")
             await model.closeAll()
         }
     }
+
     func testSavedSFTPProfileBrowsesWithoutRequestingATerminal() async throws {
         try await OpenSSHFixture.withServer(interactive: true, rejectPTY: true) { port, directory in
             let (model, _) = try self.workspace()
@@ -100,7 +139,10 @@ import AppKit
             try await model.vault.create(password: "fixture-master", iterations: 100)
             try await model.vault.save(id: "tester@[127.0.0.1]:\(port)", password: "secret")
             let id = try model.sessionTree.add(name: "SFTP", parent: nil, connection: SavedConnection(
-                host: "127.0.0.1", port: port, username: "tester", opensFiles: true
+                host: "127.0.0.1",
+                port: port,
+                username: "tester",
+                opensFiles: true
             ))
             let item = try XCTUnwrap(model.sessionTree.node(id))
             let tab = try XCTUnwrap(model.openSaved(item))
@@ -128,20 +170,32 @@ import AppKit
             let tab = try XCTUnwrap(model.openSaved(item, inNewWindow: true))
             let controller = try XCTUnwrap(model.sessionWindows[tab.id])
             XCTAssertTrue(controller.window?.isVisible == true)
-            XCTAssertEqual(model.tabs.count, count); XCTAssertEqual(model.selection, selected)
-            try await self.approve(model, tab: tab); await tab.savedConnectionTask?.value
-            XCTAssertTrue(tab.connected); XCTAssertTrue(tab.terminalReady)
+            XCTAssertEqual(model.tabs.count, count)
+            XCTAssertEqual(model.selection, selected)
+            try await self.approve(model, tab: tab)
+            await tab.savedConnectionTask?.value
+            XCTAssertTrue(tab.connected)
+            XCTAssertTrue(tab.terminalReady)
             // Closing the main workspace must not disconnect a separate session window.
             await model.closeWorkspaceTabs()
-            XCTAssertTrue(tab.connected); XCTAssertTrue(tab.terminalReady)
+            XCTAssertTrue(tab.connected)
+            XCTAssertTrue(tab.terminalReady)
             let otherLocal = model.addLocalTab()
             controller.close()
-            for _ in 0..<100 { if !tab.connected { break }; try await Task.sleep(nanoseconds: 10_000_000) }
-            XCTAssertNil(model.sessionWindows[tab.id]); XCTAssertFalse(tab.connected)
-            XCTAssertFalse(local.connected); XCTAssertTrue(otherLocal.terminalReady)
+            for _ in 0..<100 {
+                if !tab.connected {
+                    break
+                }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            XCTAssertNil(model.sessionWindows[tab.id])
+            XCTAssertFalse(tab.connected)
+            XCTAssertFalse(local.connected)
+            XCTAssertTrue(otherLocal.terminalReady)
             await model.closeAll()
         }
     }
+
     func testClosingWindowBeforeAutoConnectStartsCancelsPendingLogin() async throws {
         _ = NSApplication.shared
         let (model, _) = try workspace(), item = try saved(model, port: 22)
@@ -149,10 +203,13 @@ import AppKit
         let pending = tab.savedConnectionTask
         model.sessionWindows[tab.id]?.close()
         await pending?.value
-        XCTAssertFalse(tab.connected); XCTAssertFalse(tab.busy); XCTAssertNil(tab.hostKeyPrompt)
+        XCTAssertFalse(tab.connected)
+        XCTAssertFalse(tab.busy)
+        XCTAssertNil(tab.hostKeyPrompt)
         XCTAssertTrue(model.sessionWindows.isEmpty)
         await model.closeAll()
     }
+
     func testClosingSavedConnectionWindowKeepsItsSuccessfulPasswordForReopening() async throws {
         _ = NSApplication.shared
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
@@ -170,13 +227,18 @@ import AppKit
             let controller = try XCTUnwrap(model.sessionWindows[first.id])
             controller.close()
             for _ in 0..<100 {
-                if !first.connected { break }
+                if !first.connected {
+                    break
+                }
                 try await Task.sleep(nanoseconds: 10_000_000)
             }
             XCTAssertFalse(first.connected)
 
             let failed = model.addTab()
-            failed.host = "127.0.0.1"; failed.port = String(port); failed.username = "tester"; failed.password = "wrong"
+            failed.host = "127.0.0.1"
+            failed.port = String(port)
+            failed.username = "tester"
+            failed.password = "wrong"
             await model.connect(failed)
             XCTAssertFalse(failed.connected)
 
@@ -191,6 +253,7 @@ import AppKit
             await model.closeAll()
         }
     }
+
     func testLockedVaultDoesNotReusePreviousCredentialsOrConnect() async throws {
         let (model, _) = try workspace(), item = try saved(model, port: 22)
         try await model.vault.create(password: "fixture-master", iterations: 100)
@@ -198,21 +261,34 @@ import AppKit
         await model.lockVault()
         let tab = try XCTUnwrap(model.openSaved(item))
         await tab.savedConnectionTask?.value
-        XCTAssertFalse(tab.connected); XCTAssertFalse(tab.busy); XCTAssertNotNil(tab.error); XCTAssertNil(tab.hostKeyPrompt)
+        XCTAssertFalse(tab.connected)
+        XCTAssertFalse(tab.busy)
+        XCTAssertNotNil(tab.error)
+        XCTAssertNil(tab.hostKeyPrompt)
         await model.closeAll()
     }
+
     func testTerminalCommandRunsTheSavedSessionShellAndReturnsItsExitStatus() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let (model, _) = try self.workspace(), item = try self.saved(model, port: port)
             let tab = model.tabs[0]
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let login = Task { await model.connect(tab) }
             try await self.approve(model, tab: tab)
             await login.value
             await model.disconnect(tab)
 
-            let (text, status) = try await model.withTerminalConnection(item, secret: "secret", access: FileCommandAccess(),
-                                                                       rows: 30, columns: 100, term: "xterm-256color") { shell in
+            let (text, status) = try await model.withTerminalConnection(
+                item,
+                secret: "secret",
+                access: FileCommandAccess(),
+                rows: 30,
+                columns: 100,
+                term: "xterm-256color"
+            ) { shell in
                 try await shell.send(Array("echo from-gloamux-ssh\rexit\r".utf8))
                 var output: [UInt8] = []
                 for try await bytes in shell.output { output += bytes }
@@ -230,7 +306,10 @@ import AppKit
         try await OpenSSHFixture.withServer { port, _ in
             let (model, root) = try self.workspace(), item = try self.saved(model, port: port)
             let tab = model.tabs[0]
-            tab.host = "127.0.0.1"; tab.port = String(port); tab.username = "tester"; tab.password = "secret"
+            tab.host = "127.0.0.1"
+            tab.port = String(port)
+            tab.username = "tester"
+            tab.password = "secret"
             let login = Task { await model.connect(tab) }
             try await self.approve(model, tab: tab)
             await login.value
@@ -243,8 +322,13 @@ import AppKit
             await model.vault.rememberWorking(id: id, secret: wrongPassword, generation: await model.vault.sessionGeneration)
             let fileWorkspace = savedOnMac ? try WorkspaceModel(storage: root) : model
             do {
-                try await fileWorkspace.withFileConnection(item, protocol: nil, secret: nil, allowPlainFTP: false,
-                                                          access: FileCommandAccess()) { _ in
+                try await fileWorkspace.withFileConnection(
+                    item,
+                    protocol: nil,
+                    secret: nil,
+                    allowPlainFTP: false,
+                    access: FileCommandAccess()
+                ) { _ in
                     XCTFail("Expected SSH to reject the remembered password")
                 }
             } catch WorkspaceError.invalid(let message) {
@@ -260,6 +344,7 @@ import AppKit
             await model.closeAll()
         }
     }
+
     func testAutomaticLoginWithChangedHostKeyRequiresReviewBeforeRetryingSavedPassword() async throws {
         try await OpenSSHFixture.withServer(interactive: true) { port, _ in
             let (model, root) = try self.workspace(), item = try self.saved(model, port: port)
@@ -270,7 +355,9 @@ import AppKit
             await model.vault.rememberForSession(id: "tester@\(endpoint)", password: "secret", generation: generation)
             let tab = try XCTUnwrap(model.openSaved(item))
             await tab.savedConnectionTask?.value
-            XCTAssertFalse(tab.connected); XCTAssertNotNil(tab.error); XCTAssertNil(tab.hostKeyPrompt)
+            XCTAssertFalse(tab.connected)
+            XCTAssertNotNil(tab.error)
+            XCTAssertNil(tab.hostKeyPrompt)
             XCTAssertTrue(tab.error?.contains("has changed") == true)
 
             let change = try XCTUnwrap(tab.hostKeyChange)
@@ -280,8 +367,11 @@ import AppKit
             XCTAssertTrue(try model.knownHosts.isTrusted(endpoint: endpoint, key: oldKey))
 
             await model.updateHostKeyAndReconnect(tab, change: change)
-            XCTAssertTrue(tab.connected); XCTAssertEqual(tab.password, ""); XCTAssertNil(tab.error)
-            XCTAssertNil(tab.hostKeyPrompt); XCTAssertNil(tab.hostKeyChange)
+            XCTAssertTrue(tab.connected)
+            XCTAssertEqual(tab.password, "")
+            XCTAssertNil(tab.error)
+            XCTAssertNil(tab.hostKeyPrompt)
+            XCTAssertNil(tab.hostKeyChange)
             let reloaded = try WorkspaceModel(storage: root)
             XCTAssertTrue(try reloaded.knownHosts.isTrusted(endpoint: endpoint, key: change.receivedKey))
             XCTAssertThrowsError(try reloaded.knownHosts.isTrusted(endpoint: endpoint, key: oldKey))

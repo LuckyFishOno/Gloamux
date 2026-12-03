@@ -8,7 +8,8 @@ enum ManagementCommands {
         return [.workspace, .xserver, .completion].contains(runner)
     }
 
-    @MainActor static func run(_ command: String, _ arguments: [String]) async throws {
+    @MainActor
+    static func run(_ command: String, _ arguments: [String]) async throws {
         if command == "completion" {
             try completion(arguments)
             return
@@ -24,15 +25,27 @@ enum ManagementCommands {
             return
         }
         let entry = CLICatalog.command(command)
-        let args = try CLIArguments(arguments, values: Set(["--workspace"]).union(entry?.valueOptions ?? []),
-                                    switches: Set(["--json"]).union(entry?.switches ?? []))
+        let args = try CLIArguments(
+            arguments,
+            values: Set(["--workspace"]).union(entry?.valueOptions ?? []),
+            switches: Set(["--json"]).union(entry?.switches ?? [])
+        )
         // The command's own options go after its arguments, so the positions of local paths stay the same.
         var options: [String] = []
-        for option in (entry?.valueOptions ?? []).sorted() { if let value = args.option(option) { options += [option, value] } }
+        for option in (entry?.valueOptions ?? []).sorted() {
+            if let value = args.option(option) {
+                options += [option, value]
+            }
+        }
         for option in (entry?.switches ?? []).sorted() where args.has(option) { options.append(option) }
         // Paths are resolved here, since the running app has its own working directory.
-        let request = CLICatalog.resolvingLocalPaths([command] + args.operands + options,
-                                                     from: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true))
+        let request = CLICatalog.resolvingLocalPaths(
+            [command] + args.operands + options,
+            from: URL(
+                fileURLWithPath: FileManager.default.currentDirectoryPath,
+                isDirectory: true
+            )
+        )
         let channel = try WorkspaceCommandChannel(workspace: args.workspace ?? WorkspaceModel.defaultStorage)
         if try !channel.claim(), let reply = try await channel.send(request) {
             switch reply.code {
@@ -50,17 +63,24 @@ enum ManagementCommands {
     private static func xserver(_ arguments: [String]) async throws {
         // XQuartz is per Mac, not per workspace; the shared options are accepted like every other group's.
         let args = try CLIArguments(arguments, values: ["--workspace"], switches: ["--json"])
-        guard args.operands.count == 1, let action = args.operands.first,
-              CLICatalog.command("xserver")?.operations.contains(action) == true else {
+        guard
+            args.operands.count == 1, let action = args.operands.first,
+            CLICatalog.command("xserver")?.operations.contains(action) == true
+        else {
             throw CLIUsageError(CLICatalog.choice("xserver"))
         }
-        if action == "start" { try await XQuartz.start() }
+        if action == "start" {
+            try await XQuartz.start()
+        }
         try ProductCLI.json(["installed": XQuartz.installedURL != nil, "running": XQuartz.isRunning])
     }
 
     private static func completion(_ args: [String]) throws {
         let usage = CLICatalog.choice("completion")
-        if CLICatalog.asksForHelp(args) { print(usage); return }
+        if CLICatalog.asksForHelp(args) {
+            print(usage)
+            return
+        }
         guard args.count == 1, let shell = args.first, CLICatalog.command("completion")?.operations.contains(shell) == true else {
             throw CLIUsageError(usage)
         }

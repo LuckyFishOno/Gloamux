@@ -6,10 +6,14 @@ import WebKit
 private struct WebViewHost: NSViewRepresentable {
     let webView: WKWebView?
 
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func makeNSView(context: Context) -> NSView {
+        NSView()
+    }
 
     func updateNSView(_ container: NSView, context: Context) {
-        guard let webView else { container.subviews.forEach { $0.removeFromSuperview() }; return }
+        guard let webView else { container.subviews.forEach { $0.removeFromSuperview() }
+            return
+        }
         guard webView.superview !== container else { return }
         container.subviews.forEach { $0.removeFromSuperview() }
         webView.removeFromSuperview()
@@ -37,7 +41,11 @@ struct WebBrowserPanel: View {
         .onAppear { browser.currentPage() }
         // A hidden panel keeps its pages, but not their sound.
         .onDisappear { browser.pauseMedia() }
-        .onChange(of: browser.pages.isEmpty) { _, empty in if empty { browser.newPage() } }
+        .onChange(of: browser.pages.isEmpty) {
+            _, empty in if empty {
+                browser.newPage()
+            }
+        }
     }
 
     /// The pages as tabs drawn like the session tabs: they share the bar evenly and shrink down to an icon
@@ -46,12 +54,20 @@ struct WebBrowserPanel: View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
                 let buttons: CGFloat = 32 + 32
-                let width = max(StripTab.minimumWidth, min(StripTab.maximumWidth,
-                                                           (proxy.size.width - buttons) / CGFloat(max(browser.pages.count, 1))))
+                let width = max(StripTab.minimumWidth, min(
+                    StripTab.maximumWidth,
+                    (proxy.size.width - buttons) / CGFloat(max(browser.pages.count, 1))
+                ))
                 HStack(spacing: 0) {
                     ForEach(browser.pages) { page in
-                        WebPageTab(page: page, width: width, selected: page.id == browser.selected?.id, theme: model.theme,
-                                   select: { browser.select(page.id) }, close: { browser.close(page.id) })
+                        WebPageTab(
+                            page: page,
+                            width: width,
+                            selected: page.id == browser.selected?.id,
+                            theme: model.theme,
+                            select: { browser.select(page.id) },
+                            close: { browser.close(page.id) }
+                        )
                     }
                     stripButton("plus", help: "New page") { browser.newPage() }
                         .accessibilityIdentifier("browserNewPage")
@@ -87,11 +103,19 @@ private struct WebPageTab: View {
     let close: () -> Void
 
     var body: some View {
-        StripTab(title: page.tabTitle.isEmpty ? T("New page") : page.tabTitle,
-                 symbol: page.loading ? "arrow.triangle.2.circlepath" : "globe", connected: true, width: width,
-                 selected: selected, theme: theme, showsConnection: false, closeHelp: "Close page",
-                 select: select, close: close)
-            .accessibilityAction(named: T("Close page"), close)
+        StripTab(
+            title: page.tabTitle.isEmpty ? T("New page") : page.tabTitle,
+            symbol: page.loading ? "arrow.triangle.2.circlepath" : "globe",
+            connected: true,
+            width: width,
+            selected: selected,
+            theme: theme,
+            showsConnection: false,
+            closeHelp: "Close page",
+            select: select,
+            close: close
+        )
+        .accessibilityAction(named: T("Close page"), close)
     }
 }
 
@@ -113,18 +137,28 @@ struct WebPageView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let download = page.download { downloadBar(download) }
+            if let download = page.download {
+                downloadBar(download)
+            }
         }
         .sheet(item: Binding(get: { page.signIn }, set: { _ in })) { prompt in
             WebSignInSheet(prompt: prompt) { page.answerSignIn($0) }
-                .onDisappear { if page.signIn?.id == prompt.id { page.answerSignIn(nil) } }
+                .onDisappear {
+                    if page.signIn?.id == prompt.id {
+                        page.answerSignIn(nil)
+                    }
+                }
         }
         .onAppear {
             address = (page.url ?? page.pendingURL)?.absoluteString ?? ""
-            if address.isEmpty { addressFocused = true }
+            if address.isEmpty {
+                addressFocused = true
+            }
         }
         .onChange(of: page.url) { _, url in
-            if !addressFocused, let url { address = url.absoluteString }
+            if !addressFocused, let url {
+                address = url.absoluteString
+            }
         }
     }
 
@@ -160,13 +194,18 @@ struct WebPageView: View {
             .textFieldStyle(.plain)
             .focused($addressFocused)
             .onSubmit {
-                if page.go(address) { addressFocused = false }
+                if page.go(address) {
+                    addressFocused = false
+                }
             }
             .accessibilityIdentifier("webAddressField")
             .appFont(.callout)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(addressFocused ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
+                addressFocused ? Color.accentColor.opacity(0.6) : .clear,
+                lineWidth: 1
+            ))
     }
 
     private var menu: some View {
@@ -196,7 +235,8 @@ struct WebPageView: View {
 
     // MARK: Page
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder
+    private var content: some View {
         ZStack {
             WebViewHost(webView: page.webView).id(page.viewGeneration)
             if let prompt = page.certificate {
@@ -206,10 +246,13 @@ struct WebPageView: View {
                     Image(systemName: "globe").appFont(.system(size: 28)).foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         Text(T("Search or enter a web address")).appFont(.headline)
-                        InfoButton(T("Pages in this panel keep their sign-ins and cookies only until Gloamux quits, apart from Safari."))
+                        InfoButton(
+                            T("Pages in this panel keep their sign-ins and cookies only until Gloamux quits, apart from Safari.")
+                        )
                     }
                     if let error = page.error {
-                        Text(T(error)).appFont(.callout).foregroundStyle(.red).multilineTextAlignment(.center).frame(maxWidth: 360)
+                        Text(T(error)).appFont(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                            .frame(maxWidth: 360)
                     }
                 }
                 .padding(13)
@@ -265,20 +308,32 @@ private struct WebCertificateCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(T(prompt.changed ? "This site's certificate changed" : "This site's certificate is not trusted"),
-                  systemImage: "exclamationmark.shield").appFont(.title3.weight(.semibold))
+            Label(
+                T(prompt.changed ? "This site's certificate changed" : "This site's certificate is not trusted"),
+                systemImage: "exclamationmark.shield"
+            ).appFont(.title3.weight(.semibold))
                 .foregroundStyle(prompt.changed ? .red : .primary)
             HStack(spacing: 6) {
                 Text(prompt.endpoint).appFont(.headline)
-                InfoButton(T("Devices often use a certificate they made themselves. Compare this fingerprint with the one the device shows before trusting it. Gloamux then trusts this certificate for this address until it quits."))
+                InfoButton(
+                    T(
+                        "Devices often use a certificate they made themselves. Compare this fingerprint with the one the device shows before trusting it. Gloamux then trusts this certificate for this address until it quits."
+                    )
+                )
             }
             if !prompt.reason.isEmpty {
                 Text(prompt.reason).appFont(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
             Text("SHA-256").appFont(.caption).foregroundStyle(.secondary)
             Text(prompt.fingerprint).appFont(.caption.monospaced()).textSelection(.enabled)
-            DialogActions(cancel: refuse, title: T("Trust this certificate"), warns: prompt.changed, returnConfirms: false,
-                          identifier: "webTrustCertificate", confirm: trust)
+            DialogActions(
+                cancel: refuse,
+                title: T("Trust this certificate"),
+                warns: prompt.changed,
+                returnConfirms: false,
+                identifier: "webTrustCertificate",
+                confirm: trust
+            )
         }
         .padding(20)
         .frame(maxWidth: 480)
@@ -299,7 +354,8 @@ private struct WebSignInSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(String(format: T("Sign in to %@"), prompt.host), systemImage: "person.badge.key").appFont(.title2.weight(.semibold))
+            Label(String(format: T("Sign in to %@"), prompt.host), systemImage: "person.badge.key")
+                .appFont(.title2.weight(.semibold))
             if let realm = prompt.realm, !realm.isEmpty {
                 Text(realm).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -311,7 +367,11 @@ private struct WebSignInSheet: View {
             if prompt.unencrypted {
                 HStack(spacing: 6) {
                     Label(T("Not encrypted"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    InfoButton(T("This page uses http, so the password crosses the network as plain text. Open it with https to protect it."))
+                    InfoButton(
+                        T(
+                            "This page uses http, so the password crosses the network as plain text. Open it with https to protect it."
+                        )
+                    )
                 }
                 .appFont(.callout)
             }

@@ -15,7 +15,9 @@ struct ConnectionHistoryView: View {
     @State private var confirmsClear = false
     @State private var error: String?
 
-    private var shown: [ConnectionRecord] { history.matching(history.search) }
+    private var shown: [ConnectionRecord] {
+        history.matching(history.search)
+    }
 
     /// The list's and the details' least widths side by side. Below it, as when the browser panel leaves the log little
     /// room, one shows at a time, so neither is pushed under the panels around the log.
@@ -40,16 +42,29 @@ struct ConnectionHistoryView: View {
             }
         }
         .clipped()
-        .onAppear { history.reload(); if selection == nil { selection = shown.first?.id } }
+        .onAppear { history.reload()
+            if selection == nil {
+                selection = shown.first?.id
+            }
+        }
         .onChange(of: history.search) { _, _ in
             let records = shown
-            if !records.contains(where: { $0.id == selection }) { selection = records.first?.id }
+            if !records.contains(where: { $0.id == selection }) {
+                selection = records.first?.id
+            }
         }
         .alert(T("Clear the connection history?"), isPresented: $confirmsClear) {
             Button(T("Clear"), role: .destructive) { perform { try history.clear() } }
-            Button(T("Cancel"), role: .cancel) {}
+            Button(T("Cancel"), role: .cancel) { }
         } message: { Text(T("Terminal logs stay in their folder. This cannot be undone.")) }
-        .alert(T("The history could not be changed."), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(
+            T("The history could not be changed."),
+            isPresented: Binding(get: { error != nil }, set: {
+                if !$0 {
+                    error = nil
+                }
+            })
+        ) {
             Button(T("OK")) { error = nil }
         } message: { Text(error.map(T) ?? "") }
     }
@@ -58,7 +73,11 @@ struct ConnectionHistoryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(T("Session Log")).appFont(.headline).lineLimit(1)
-                InfoButton(T("Each connection is saved as one record: when, where, through which jump hosts or proxy, how it ended, the commands run in it, and the files copied or changed and ports forwarded. Passwords, session keys, and command output are not part of it. Records are kept for a year, up to 2,000."))
+                InfoButton(
+                    T(
+                        "Each connection is saved as one record: when, where, through which jump hosts or proxy, how it ended, the commands run in it, and the files copied or changed and ports forwarded. Passwords, session keys, and command output are not part of it. Records are kept for a year, up to 2,000."
+                    )
+                )
                 Spacer(minLength: 0)
                 Menu {
                     Button(T("Export as CSV")) { export(csv: true) }.disabled(records.isEmpty)
@@ -74,16 +93,24 @@ struct ConnectionHistoryView: View {
                     .accessibilityLabel(T("History options"))
             }
             .padding(12)
-            TextField(T("Search"), text: $history.search).textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 10)
+            TextField(T("Search"), text: $history.search).textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(
+                .bottom,
+                10
+            )
             Divider()
             if records.isEmpty {
-                ContentUnavailableView(T(history.search.isEmpty ? "No connections yet" : "No matches"), systemImage: "clock.arrow.circlepath")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView(
+                    T(history.search.isEmpty ? "No connections yet" : "No matches"),
+                    systemImage: "clock.arrow.circlepath"
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // Narrow, choosing a connection opens its details; side by side, it only selects it.
                 List(records, selection: Binding(get: { selection }, set: { id in
                     selection = id
-                    if compact, id != nil { showsDetail = true }
+                    if compact, id != nil {
+                        showsDetail = true
+                    }
                 })) { record in
                     row(record).tag(record.id)
                         .contextMenu {
@@ -98,7 +125,8 @@ struct ConnectionHistoryView: View {
         }
     }
 
-    @ViewBuilder private func detail(compact: Bool) -> some View {
+    @ViewBuilder
+    private func detail(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if compact {
                 Button { showsDetail = false } label: {
@@ -124,7 +152,8 @@ struct ConnectionHistoryView: View {
             Image(systemName: state.symbol).foregroundStyle(state.color).frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.name).lineLimit(1).truncationMode(.middle)
-                Text(verbatim: "\(record.kind.uppercased())  \(record.address)").appFont(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: "\(record.kind.uppercased())  \(record.address)").appFont(.caption.monospaced())
+                    .foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(record.started, format: .dateTime.year().month().day().hour().minute())
                     Text(T(state.title))
@@ -138,7 +167,8 @@ struct ConnectionHistoryView: View {
     private func download(_ record: ConnectionRecord) {
         let panel = NSSavePanel()
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"; formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         let safe = String(record.name.map { "/:\\".contains($0) ? "_" : $0 }.prefix(60))
         panel.nameFieldStringValue = "\(formatter.string(from: record.started)) \(safe).txt"
         panel.allowedContentTypes = [.plainText]
@@ -157,7 +187,9 @@ struct ConnectionHistoryView: View {
 
     private func remove(_ record: ConnectionRecord) {
         perform { try history.remove([record.id]) }
-        if selection == record.id { selection = history.records.first?.id }
+        if selection == record.id {
+            selection = history.records.first?.id
+        }
     }
 
     private func perform(_ action: () throws -> Void) {
@@ -177,7 +209,10 @@ extension ConnectionHistory {
     }
 
     func exportJSON(_ records: [ConnectionRecord]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: records.map { json($0, events: true) }, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try JSONSerialization.data(
+            withJSONObject: records.map { json($0, events: true) },
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        )
     }
 }
 
@@ -192,6 +227,7 @@ extension ConnectionRecord.State {
         case .unknown: return "Ended unexpectedly"
         }
     }
+
     var symbol: String {
         switch self {
         case .connecting: return "circle.dotted"
@@ -202,6 +238,7 @@ extension ConnectionRecord.State {
         case .unknown: return "questionmark.circle"
         }
     }
+
     var color: Color {
         switch self {
         case .connected: return .green
@@ -217,6 +254,7 @@ extension ConnectionRecord.Event.Kind {
     var isFileEvent: Bool {
         [.downloaded, .uploaded, .transferFailed, .skipped, .folderCreated, .renamed, .deleted, .permissions].contains(self)
     }
+
     var title: String {
         switch self {
         case .opened: return "Connection started"
@@ -255,7 +293,10 @@ private struct ConnectionRecordView: View {
 
     /// Which events are listed.
     private enum Shows: String, CaseIterable {
-        case all = "All", commands = "Commands", files = "Files", connection = "Connection"
+        case all = "All"
+        case commands = "Commands"
+        case files = "Files"
+        case connection = "Connection"
 
         func includes(_ kind: ConnectionRecord.Event.Kind) -> Bool {
             switch self {
@@ -295,12 +336,26 @@ private struct ConnectionRecordView: View {
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 7) {
-                    if shows.includes(.opened) { event(record.started, "Connection started", nil, nil) }
-                    ForEach(Array(record.events.enumerated()).filter { shows.includes($0.element.kind) }, id: \.offset) { _, entry in
-                        if entry.kind == .command, let command = entry.detail { commandRow(entry.time, command) }
-                        else if entry.kind == .sshConnected || entry.kind == .sshFailed { sshRow(entry) }
-                        else {
-                            event(entry.time, entry.kind.title, entry.kind == .log ? entry.detail.map { ($0 as NSString).lastPathComponent } : entry.detail, entry.bytes)
+                    if shows.includes(.opened) {
+                        event(record.started, "Connection started", nil, nil)
+                    }
+                    ForEach(
+                        Array(record.events.enumerated()).filter { shows.includes($0.element.kind) },
+                        id: \.offset
+                    ) { _, entry in
+                        if entry.kind == .command, let command = entry.detail {
+                            commandRow(entry.time, command)
+                        } else if entry.kind == .sshConnected || entry.kind == .sshFailed {
+                            sshRow(entry)
+                        } else {
+                            event(
+                                entry.time,
+                                entry.kind.title,
+                                entry.kind == .log
+                                    ? entry.detail.map { ($0 as NSString).lastPathComponent }
+                                    : entry.detail,
+                                entry.bytes
+                            )
                         }
                     }
                     if shows == .all, let log {
@@ -342,7 +397,8 @@ private struct ConnectionRecordView: View {
         Picker(T("Show"), selection: $shows) {
             ForEach(Shows.allCases, id: \.self) { choice in
                 let count = record.events.filter { choice.includes($0.kind) }.count
-                Text(verbatim: choice == .commands || choice == .files ? "\(T(choice.rawValue)) (\(count))" : T(choice.rawValue)).tag(choice)
+                Text(verbatim: choice == .commands || choice == .files ? "\(T(choice.rawValue)) (\(count))" : T(choice.rawValue))
+                    .tag(choice)
             }
         }
         .labelsHidden()
@@ -391,7 +447,8 @@ private struct ConnectionRecordView: View {
                 HStack(spacing: 6) {
                     Text(T(title))
                     if let bytes {
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)).foregroundStyle(.secondary)
+                        Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 if let detail {

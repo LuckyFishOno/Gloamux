@@ -1,15 +1,22 @@
-import XCTest
 import GloamuxShared
 @testable import Terminal
+import XCTest
 
 final class TerminalFeatureTests: XCTestCase {
-    func testDeclaresPlannedInterface() { XCTAssertEqual(TerminalFeature.id, "terminal"); XCTAssertEqual(TerminalFeature.contractSha256, "cb3383995fe3330e86edffddb98ee6ba98bb58c7d2cfb9c708b35e8d0f231431") }
+    func testDeclaresPlannedInterface() {
+        XCTAssertEqual(TerminalFeature.id, "terminal")
+        XCTAssertEqual(TerminalFeature.contractSha256, "cb3383995fe3330e86edffddb98ee6ba98bb58c7d2cfb9c708b35e8d0f231431")
+    }
 }
 
 final class TerminalScreenTests: XCTestCase {
     func screen(_ rows: Int = 5, _ cols: Int = 10, _ input: String) -> TerminalScreen {
-        var o = TerminalOptions(); o.rows = rows; o.cols = cols
-        let s = TerminalScreen(options: o); s.feed(input); return s
+        var o = TerminalOptions()
+        o.rows = rows
+        o.cols = cols
+        let s = TerminalScreen(options: o)
+        s.feed(input)
+        return s
     }
 
     func testTextWrapAndScrollback() {
@@ -17,12 +24,14 @@ final class TerminalScreenTests: XCTestCase {
         // "hello world" wraps as "hello" / " worl" / "d".
         XCTAssertEqual(s.lines, ["d", "line3", "line4"])
         XCTAssertEqual(s.scrollback.count, 2)
-        XCTAssertEqual(s.cursorRow, 2); XCTAssertEqual(s.cursorCol, 4)
+        XCTAssertEqual(s.cursorRow, 2)
+        XCTAssertEqual(s.cursorCol, 4)
     }
 
     func testDeferredWrapAtLastColumn() {
         let s = screen(3, 5, "abcde")
-        XCTAssertEqual(s.cursorRow, 0); XCTAssertEqual(s.cursorCol, 4)
+        XCTAssertEqual(s.cursorRow, 0)
+        XCTAssertEqual(s.cursorCol, 4)
         s.feed("\r\nx")
         XCTAssertEqual(s.lines, ["abcde", "x", ""])
     }
@@ -73,8 +82,12 @@ final class TerminalScreenTests: XCTestCase {
         let s = screen(1, 6, "中文a")
         XCTAssertEqual(s.lineText(0), "中文a")
         XCTAssertEqual(s.cursorCol, 5)
-        var o = TerminalOptions(); o.rows = 1; o.cols = 6; o.cjkAmbiguousAsWide = true
-        let w = TerminalScreen(options: o); w.feed("αb")
+        var o = TerminalOptions()
+        o.rows = 1
+        o.cols = 6
+        o.cjkAmbiguousAsWide = true
+        let w = TerminalScreen(options: o)
+        w.feed("αb")
         XCTAssertEqual(w.cursorCol, 3)
         let wrap = screen(2, 3, "ab中")
         XCTAssertEqual(wrap.lines, ["ab", "中"], "a wide char that does not fit wraps")
@@ -104,7 +117,9 @@ final class TerminalScreenTests: XCTestCase {
     }
 
     func testCursorKeysBackspaceAndLineDrawing() {
-        var o = TerminalOptions(); o.applicationCursorKeys = true; o.backspaceSendsDelete = false
+        var o = TerminalOptions()
+        o.applicationCursorKeys = true
+        o.backspaceSendsDelete = false
         let s = TerminalScreen(options: o)
         XCTAssertEqual(s.cursorKey("A"), Array("\u{1B}OA".utf8))
         XCTAssertEqual(s.backspaceBytes, [0x08])
@@ -118,11 +133,17 @@ final class TerminalScreenTests: XCTestCase {
         s.resize(rows: 2, cols: 3)
         XCTAssertEqual(s.lines, ["c", "d"])
         XCTAssertEqual(s.cursorRow, 1)
-        XCTAssertEqual(s.scrollback.map { $0.map { String($0.character) }.joined().trimmingCharacters(in: .whitespaces) }, ["a", "b"])
+        XCTAssertEqual(
+            s.scrollback.map { $0.map { String($0.character) }.joined().trimmingCharacters(in: .whitespaces) },
+            ["a", "b"]
+        )
     }
 
     func testFeatureEntry() throws {
-        let r = try TerminalFeature.run(FeatureRequest(payload: #"{"rows":2,"cols":8,"input":"hi\r\n\u001b[1mthere"}"#), dependencies: FeatureOutputs([:]))
+        let r = try TerminalFeature.run(
+            FeatureRequest(payload: #"{"rows":2,"cols":8,"input":"hi\r\n\u001b[1mthere"}"#),
+            dependencies: FeatureOutputs([:])
+        )
         XCTAssertTrue(r.payload.contains(#""lines":["hi","there"]"#), r.payload)
     }
 }

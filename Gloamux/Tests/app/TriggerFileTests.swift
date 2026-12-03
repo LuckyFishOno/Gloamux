@@ -1,16 +1,19 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// `gloamux triggers` on a workspace whose triggers.json is damaged: the damage is reported, the file is never
 /// replaced, and a repaired file works again without reopening Gloamux.
-@MainActor final class TriggerFileTests: XCTestCase {
+@MainActor
+final class TriggerFileTests: XCTestCase {
     private func workspace(damaged: Bool = true) throws -> (WorkspaceModel, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-triggers-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("triggers.json")
-        if damaged { try Data("[{\"id\": \"not finished".utf8).write(to: file) }
+        if damaged {
+            try Data("[{\"id\": \"not finished".utf8).write(to: file)
+        }
         return (try WorkspaceModel(storage: root), file)
     }
 
@@ -24,10 +27,12 @@ import AppKit
         let (model, file) = try workspace()
         let damaged = try Data(contentsOf: file)
 
-        do { try await run(["triggers", "list"], model); XCTFail("A damaged file listed as no triggers") }
-        catch WorkspaceError.invalid(let reason) { XCTAssertTrue(reason.contains("damaged"), reason) }
-        do { try await run(["triggers", "add", "Errors", "ERROR"], model); XCTFail("A damaged file was replaced") }
-        catch WorkspaceError.invalid {}
+        do { try await run(["triggers", "list"], model)
+            XCTFail("A damaged file listed as no triggers")
+        } catch WorkspaceError.invalid(let reason) { XCTAssertTrue(reason.contains("damaged"), reason) }
+        do { try await run(["triggers", "add", "Errors", "ERROR"], model)
+            XCTFail("A damaged file was replaced")
+        } catch WorkspaceError.invalid { }
         XCTAssertEqual(try Data(contentsOf: file), damaged, "The damaged file is left for the user to repair")
 
         // Repaired on disk: the next command reads it again.

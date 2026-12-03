@@ -1,8 +1,8 @@
-import XCTest
-import Crypto
 import _CryptoExtras
+import Crypto
 import NIOSSH
 @testable import Ssh
+import XCTest
 
 /// Signs in to a loopback OpenSSH server with each supported key format.
 final class KeyFormatTests: XCTestCase {
@@ -12,18 +12,30 @@ final class KeyFormatTests: XCTestCase {
         try XCTSkipUnless(LocalSSHD.available, "OpenSSH is not installed")
         server = try LocalSSHD()
     }
-    override func tearDown() { server?.stop() }
+
+    override func tearDown() {
+        server?.stop()
+    }
 
     private func signIn(with key: URL, passphrase: String = "") async throws -> String {
         let credential = try SSHCredential.privateKeyFile(at: key, passphrase: passphrase)
-        let session = try await SSHSession.connect(settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
-                                                   credential: credential, connectTimeoutSeconds: 15)
+        let session = try await SSHSession.connect(
+            settings: SSHConnectionSettings(host: "127.0.0.1", port: server.port, username: server.user),
+            credential: credential,
+            connectTimeoutSeconds: 15
+        )
         defer { Task { try? await session.close() } }
         return try await session.runCommand("echo signed-in").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func testOpenSSHKeysOfEveryTypeSignIn() async throws {
-        for (name, type, bits) in [("ed", "ed25519", nil), ("p256", "ecdsa", 256), ("p384", "ecdsa", 384), ("p521", "ecdsa", 521), ("rsa", "rsa", 3072)] as [(String, String, Int?)] {
+        for (name, type, bits) in [
+            ("ed", "ed25519", nil),
+            ("p256", "ecdsa", 256),
+            ("p384", "ecdsa", 384),
+            ("p521", "ecdsa", 521),
+            ("rsa", "rsa", 3072),
+        ] as [(String, String, Int?)] {
             let key = try server.addKey(name, type: type, bits: bits)
             let output = try await signIn(with: key)
             XCTAssertEqual(output, "signed-in", name)
@@ -32,8 +44,14 @@ final class KeyFormatTests: XCTestCase {
 
     func testEncryptedOpenSSHKeysNeedTheirPassphrase() async throws {
         let key = try server.addKey("rsa-locked", type: "rsa", bits: 2048, passphrase: "correct horse")
-        XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: key, passphrase: "")) { XCTAssertEqual($0 as? SSHKeyFileError, .passphraseRequired) }
-        XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: key, passphrase: "wrong")) { XCTAssertEqual($0 as? SSHKeyFileError, .cannotUnlock) }
+        XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: key, passphrase: "")) { XCTAssertEqual(
+            $0 as? SSHKeyFileError,
+            .passphraseRequired
+        ) }
+        XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: key, passphrase: "wrong")) { XCTAssertEqual(
+            $0 as? SSHKeyFileError,
+            .cannotUnlock
+        ) }
         let output = try await signIn(with: key, passphrase: "correct horse")
         XCTAssertEqual(output, "signed-in")
         let ecdsa = try server.addKey("p256-locked", type: "ecdsa", bits: 256, passphrase: "pw")
@@ -42,7 +60,12 @@ final class KeyFormatTests: XCTestCase {
     }
 
     func testPEMAndPKCS8KeysSignIn() async throws {
-        for (name, type, bits, format) in [("rsa-pem", "rsa", 2048, "PEM"), ("ec-pem", "ecdsa", 256, "PEM"), ("rsa-pkcs8", "rsa", 2048, "PKCS8"), ("ec-pkcs8", "ecdsa", 384, "PKCS8")] {
+        for (name, type, bits, format) in [
+            ("rsa-pem", "rsa", 2048, "PEM"),
+            ("ec-pem", "ecdsa", 256, "PEM"),
+            ("rsa-pkcs8", "rsa", 2048, "PKCS8"),
+            ("ec-pkcs8", "ecdsa", 384, "PKCS8"),
+        ] {
             let key = try server.addKey(name, type: type, bits: bits, format: format)
             let output = try await signIn(with: key)
             XCTAssertEqual(output, "signed-in", name)
@@ -55,28 +78,41 @@ final class KeyFormatTests: XCTestCase {
     func testECKeysWithAShortScalarLoad() throws {
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: "/usr/bin/openssl"), "OpenSSL is not installed")
         func shortKey<Key>(_ make: () -> Key, raw: (Key) -> Data) -> Key {
-            while true { let key = make(); if raw(key).first == 0 { return key } }
+            while true { let key = make()
+                if raw(key).first == 0 {
+                    return key
+                }
+            }
         }
         let p256 = shortKey({ P256.Signing.PrivateKey() }) { $0.rawRepresentation }
         let p384 = shortKey({ P384.Signing.PrivateKey() }) { $0.rawRepresentation }
         let p521 = shortKey({ P521.Signing.PrivateKey() }) { $0.rawRepresentation }
-        let keys: [(String, String, Int, KeyMaterial)] = [("p256", p256.pemRepresentation, 32, .p256(p256)),
-                                                         ("p384", p384.pemRepresentation, 48, .p384(p384)),
-                                                         ("p521", p521.pemRepresentation, 66, .p521(p521))]
+        let keys: [(String, String, Int, KeyMaterial)] = [
+            ("p256", p256.pemRepresentation, 32, .p256(p256)),
+            ("p384", p384.pemRepresentation, 48, .p384(p384)),
+            ("p521", p521.pemRepresentation, 66, .p521(p521)),
+        ]
         for (name, pem, width, material) in keys {
-            let named = server.path("\(name)-named.pem"), sec1 = server.path("\(name)-sec1.pem"), pkcs8 = server.path("\(name)-pkcs8.pem")
+            let named = server.path("\(name)-named.pem"), sec1 = server.path("\(name)-sec1.pem"),
+                pkcs8 = server.path("\(name)-pkcs8.pem")
             try pem.write(toFile: named, atomically: true, encoding: .utf8)
             try Self.openssl(["ec", "-in", named, "-param_enc", "explicit", "-out", sec1])
             try Self.openssl(["pkcs8", "-topk8", "-nocrypt", "-in", sec1, "-out", pkcs8])
             let expected = try SSHPrivateKeyFile(material).publicKeyLine
             for path in [sec1, pkcs8] {
                 let text = try String(contentsOfFile: path, encoding: .utf8)
-                let der = Array(Data(base64Encoded: text.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined())!)
+                let der =
+                    Array(Data(base64Encoded: text.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }
+                            .joined())!)
                 // The SEC1 key starts INTEGER 1, OCTET STRING scalar. In PKCS#8 it comes last, after the curve's
                 // parameters, whose cofactor can be followed by the same bytes.
                 let start = try XCTUnwrap((0..<der.count - 5).last { Array(der[$0..<$0 + 4]) == [0x02, 0x01, 0x01, 0x04] }, path)
                 XCTAssertLessThan(Int(der[start + 4]), width, "\(path) has a short scalar")
-                XCTAssertEqual(try SSHPrivateKeyFile.load(at: URL(fileURLWithPath: path), passphrase: "").publicKeyLine, expected, path)
+                XCTAssertEqual(
+                    try SSHPrivateKeyFile.load(at: URL(fileURLWithPath: path), passphrase: "").publicKeyLine,
+                    expected,
+                    path
+                )
             }
         }
     }
@@ -86,14 +122,16 @@ final class KeyFormatTests: XCTestCase {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
         process.arguments = arguments
         process.standardError = FileHandle.nullDevice
-        try process.run(); process.waitUntilExit()
+        try process.run()
+        process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 
     func testPublicKeyLineMatchesSSHKeygen() throws {
         for (name, type, bits) in [("ed", "ed25519", 256), ("p521", "ecdsa", 521), ("rsa", "rsa", 2048)] {
             let key = try server.addKey(name, type: type, bits: bits)
-            let expected = try String(contentsOf: key.appendingPathExtension("pub"), encoding: .utf8).split(separator: " ").prefix(2).joined(separator: " ")
+            let expected = try String(contentsOf: key.appendingPathExtension("pub"), encoding: .utf8).split(separator: " ")
+                .prefix(2).joined(separator: " ")
             XCTAssertEqual(try SSHPrivateKeyFile.load(at: key, passphrase: "").publicKeyLine, expected, name)
         }
     }
@@ -109,15 +147,24 @@ final class KeyFormatTests: XCTestCase {
                 let output = try await signIn(with: url, passphrase: passphrase)
                 XCTAssertEqual(output, "signed-in", "\(name) v\(version)")
                 if !passphrase.isEmpty {
-                    XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: url, passphrase: "nope")) { XCTAssertEqual($0 as? SSHKeyFileError, .cannotUnlock) }
+                    XCTAssertThrowsError(try SSHPrivateKeyFile.load(at: url, passphrase: "nope")) { XCTAssertEqual(
+                        $0 as? SSHKeyFileError,
+                        .cannotUnlock
+                    ) }
                 }
             }
         }
     }
 
     func testUnsupportedFilesExplainWhatToDo() throws {
-        XCTAssertThrowsError(try SSHPrivateKeyFile.parse("hello", passphrase: "")) { XCTAssertEqual($0 as? SSHKeyFileError, .invalid) }
-        XCTAssertThrowsError(try SSHPrivateKeyFile.parse("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAA==\n-----END ENCRYPTED PRIVATE KEY-----", passphrase: "")) {
+        XCTAssertThrowsError(try SSHPrivateKeyFile.parse("hello", passphrase: "")) { XCTAssertEqual(
+            $0 as? SSHKeyFileError,
+            .invalid
+        ) }
+        XCTAssertThrowsError(try SSHPrivateKeyFile.parse(
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAA==\n-----END ENCRYPTED PRIVATE KEY-----",
+            passphrase: ""
+        )) {
             guard case .unsupported = $0 as? SSHKeyFileError else { return XCTFail("\($0)") }
         }
         let v3 = "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: aes256-cbc\nComment: x\nPublic-Lines: 1\nAAAA\nKey-Derivation: Argon2id\nPrivate-Lines: 1\nAAAA\nPrivate-MAC: 00"
@@ -137,17 +184,33 @@ enum PPKWriter {
         var priv = SSHWireWriter()
         let body = openSSH.split(whereSeparator: \.isNewline).dropFirst().dropLast().joined()
         var envelope = SSHWireReader(Array(Data(base64Encoded: body)!))
-        _ = try envelope.take(15); _ = try envelope.string(); _ = try envelope.string(); _ = try envelope.string(); _ = try envelope.uint32(); _ = try envelope.string()
+        _ = try envelope.take(15)
+        _ = try envelope.string()
+        _ = try envelope.string()
+        _ = try envelope.string()
+        _ = try envelope.uint32()
+        _ = try envelope.string()
         var secret = SSHWireReader(try envelope.string())
-        _ = try secret.uint32(); _ = try secret.uint32(); _ = try secret.text()
+        _ = try secret.uint32()
+        _ = try secret.uint32()
+        _ = try secret.text()
         switch type {
         case "ssh-ed25519":
-            _ = try secret.string(); let both = try secret.string(); priv.string(Array(both[..<32]))
+            _ = try secret.string()
+            let both = try secret.string()
+            priv.string(Array(both[..<32]))
         case let t where t.hasPrefix("ecdsa"):
-            _ = try secret.string(); _ = try secret.string(); priv.mpint(try secret.mpint())
+            _ = try secret.string()
+            _ = try secret.string()
+            priv.mpint(try secret.mpint())
         default:
-            _ = try secret.mpint(); _ = try secret.mpint(); let d = try secret.mpint(), iqmp = try secret.mpint(), p = try secret.mpint(), q = try secret.mpint()
-            priv.mpint(d); priv.mpint(p); priv.mpint(q); priv.mpint(iqmp)
+            _ = try secret.mpint()
+            _ = try secret.mpint()
+            let d = try secret.mpint(), iqmp = try secret.mpint(), p = try secret.mpint(), q = try secret.mpint()
+            priv.mpint(d)
+            priv.mpint(p)
+            priv.mpint(q)
+            priv.mpint(iqmp)
         }
         var privateBlob = priv.bytes
         let encryption = passphrase.isEmpty ? "none" : "aes256-cbc"
@@ -156,7 +219,11 @@ enum PPKWriter {
             privateBlob += Array(Insecure.SHA1.hash(data: privateBlob)).prefix(padding)
         }
         var signed = SSHWireWriter()
-        signed.string(type); signed.string(encryption); signed.string(comment); signed.string(publicBlob); signed.string(privateBlob)
+        signed.string(type)
+        signed.string(encryption)
+        signed.string(comment)
+        signed.string(publicBlob)
+        signed.string(privateBlob)
         let pass = Array(passphrase.utf8)
         let mac: [UInt8]
         if version == 2 {
@@ -166,7 +233,9 @@ enum PPKWriter {
             mac = Array(HMAC<SHA256>.authenticationCode(for: signed.bytes, using: SymmetricKey(data: [UInt8]())))
         }
         if !passphrase.isEmpty {
-            let key = Array((Array(Insecure.SHA1.hash(data: [0, 0, 0, 0] + pass)) + Array(Insecure.SHA1.hash(data: [0, 0, 0, 1] + pass))).prefix(32))
+            let key =
+                Array((Array(Insecure.SHA1.hash(data: [0, 0, 0, 0] + pass)) +
+                        Array(Insecure.SHA1.hash(data: [0, 0, 0, 1] + pass))).prefix(32))
             privateBlob = try encrypt(privateBlob, key: key)
         }
         func lines(_ bytes: [UInt8]) -> [String] {
@@ -174,13 +243,23 @@ enum PPKWriter {
             return stride(from: 0, to: text.count, by: 64).map { String(Array(text)[$0..<min($0 + 64, text.count)]) }
         }
         let pubLines = lines(publicBlob), privLines = lines(privateBlob)
-        return (["PuTTY-User-Key-File-\(version): \(type)", "Encryption: \(encryption)", "Comment: \(comment)", "Public-Lines: \(pubLines.count)"]
-                + pubLines + ["Private-Lines: \(privLines.count)"] + privLines
-                + ["Private-MAC: " + mac.map { String(format: "%02x", $0) }.joined()]).joined(separator: "\n") + "\n"
+        return ([
+            "PuTTY-User-Key-File-\(version): \(type)",
+            "Encryption: \(encryption)",
+            "Comment: \(comment)",
+            "Public-Lines: \(pubLines.count)",
+        ]
+            + pubLines + ["Private-Lines: \(privLines.count)"] + privLines
+            + ["Private-MAC: " + mac.map { String(format: "%02x", $0) }.joined()]).joined(separator: "\n") + "\n"
     }
 
     private static func encrypt(_ data: [UInt8], key: [UInt8]) throws -> [UInt8] {
-        let sealed = try AES._CBC.encrypt(data, using: SymmetricKey(data: key), iv: AES._CBC.IV(ivBytes: [UInt8](repeating: 0, count: 16)), noPadding: true)
+        let sealed = try AES._CBC.encrypt(
+            data,
+            using: SymmetricKey(data: key),
+            iv: AES._CBC.IV(ivBytes: [UInt8](repeating: 0, count: 16)),
+            noPadding: true
+        )
         return Array(sealed)
     }
 }

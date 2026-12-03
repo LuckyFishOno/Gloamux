@@ -17,7 +17,7 @@ These are protection targets. The current-storage table records what the impleme
 | Class | Meaning | Required protection |
 |---|---|---|
 | **S1 · Secret** | Grants access to systems or other secrets. | Encrypted at rest with authenticated encryption and a key that never leaves Gloamux in plaintext. Never written to logs, recordings, macros, crash reports, exports, sync, the CLI, or MCP. Kept in memory only while needed and cleared on lock. |
-| **S2 · Sensitive content** | Can reveal secrets or private infrastructure, but does not authenticate by itself. | Encrypted at rest by default or by a clear user setting. Secret redaction before it leaves the app. Explicit user action before it is shared. |
+| **S2 · Sensitive content** | Can reveal secrets or private infrastructure, but does not authenticate by itself. | Stored in files only the user can read (`0600` in `0700` folders). Secret redaction before it leaves the app. Explicit user action before it is shared. |
 | **I · Integrity critical** | Tampering would weaken security, for example by redirecting a connection or approving a host. | Tamper detection with a key held by Gloamux. Refuse or flag modified data. |
 | **L · Low** | Preferences with no security impact. | Private file permissions. |
 
@@ -61,6 +61,10 @@ Gloamux stores working files in `~/Library/Application Support/Gloamux`. The dir
 | Language | `UserDefaults` | L | System defaults. | None. |
 | Update preferences and last check time | `UserDefaults` (`SUEnableAutomaticChecks`, `SULastCheckTime`) | L | System defaults. The app's `Info.plist` turns the daily check on without asking; a user who turns it off keeps that choice in `UserDefaults`. Sparkle downloads the feed and the DMG from GitHub over HTTPS and installs only a DMG whose EdDSA signature matches `SUPublicEDKey`. The request User-Agent includes the app and Sparkle versions. GitHub receives the request and source IP. System profiling is disabled by default. The feed and release notes use HTTPS. The DMG carries the EdDSA signature. See [Sparkle settings](https://sparkle-project.org/documentation/customization/). | Builds are ad hoc signed, not notarized. The signing key lives in the release maintainer's login Keychain; losing it means users must reinstall by hand. |
 
+### Explicit feedback submission
+
+`gloamux feedback`, new in 1.9 (build 25) and checked on December 3, 2026, sends only explicitly supplied feedback, an optional contact email, rating/problem area, source (`cli`) and app version to the project's HTTPS feedback service. `--dry-run` is local only. The shared client attaches no terminal output, host list, credentials or logs and persists no submission history locally. Network requests use an ephemeral URLSession. Submitted reports are retained in Cloudflare D1 and notification emails go to the owner's verified mailbox; neither is an end-to-end encrypted vault, and users should review text before sending. The service uses the network address for approximate rate limiting without inserting it into the feedback table; Cloudflare platform logs follow account settings. The schema migration applied on December 3 kept the previous table as a backup, to be dropped after a grace period. There is no automatic deletion/retention schedule or notification retry queue. The App's **Send Feedback** and **Report Problem** windows use the same client and send the same fields with source `menu`, `palette`, or `prompt`; general feedback from the App carries no email. A draft stays in memory until it is sent or cancelled and is not written to disk. The feedback reminder keeps only dates and counts in `UserDefaults` (`Gloamux.feedback.*`) and sends nothing; no background telemetry is introduced. The current rollout uses the owner's existing free plan; paid services are deferred.
+
 ### Other findings
 
 - `writePrivate` creates its temporary file as `0600` with `O_EXCL | O_NOFOLLOW` and renames it into place, so no file is ever readable by other users. Folders are created as `0700`, but an existing folder with wider permissions is not corrected. Verify directory permissions on launch.
@@ -79,10 +83,10 @@ Key generation, agent forwarding, keyboard-interactive sign-in, alternate protoc
 | FTP, FTPS, RDP, VNC, Telnet, and gateway credentials | Passwords | S1 | Use the same vault. Warn before sending a password over plain FTP or Telnet. |
 | Cloud discovery (AWS, Tailscale) and S3 | Access keys, tokens | S1 | Prefer the provider's own credential source. Store any key in the vault. |
 | CLI | Session operations | S1 boundary | The CLI never prints or accepts secrets as arguments. Use the running app or an interactive prompt for secrets. |
-| Local MCP server | Approved session access, terminal excerpts | S1 boundary and S2 | Credentials never cross the MCP boundary. Excerpts are chosen by the user and redacted with the recording rules before they are kept or sent, including a secret that wraps or is partly selected. A secret in a form the rules do not know still passes. Through 1.3.1 (build 7), excerpts were not redacted. Permissions are per session and revocable. |
-| Session logs and recordings | Terminal output and input | S2 | Encrypt at rest with the workspace key. Redact passwords typed at prompts. Exclude no-echo input. |
-| Macros, runbooks, and startup commands | Command text | S2 | Encrypt at rest. Exclude authentication input from recordings. Reference vault entries instead of embedding secrets. |
-| Connection history, audit history, and session restoration | Hosts, times, approvals | S2 and I | Encrypt at rest. Sign the audit history so entries cannot be removed silently. |
+| Local MCP server | Approved session access, terminal excerpts | S1 boundary and S2 | Credentials never cross the MCP boundary. Excerpts are chosen by the user and redacted with the recording rules before they are kept or sent, including a secret that wraps or is partly selected. Output from `run_command` is redacted the same way before an agent receives it; only the first 64 KB is kept, so a secret cut at that point can pass in part. A secret in a form the rules do not know still passes. Command output is held in memory only; the activity history keeps commands and exit statuses, not output. Through 1.3.1 (build 7), excerpts were not redacted. Permissions are per session and revocable. |
+| Session logs and recordings | Terminal output and input | S2 | Redact passwords typed at prompts. Exclude no-echo input. |
+| Macros, runbooks, and startup commands | Command text | S2 | Exclude authentication input from recordings. Reference vault entries instead of embedding secrets. |
+| Connection history, audit history, and session restoration | Hosts, times, approvals | S2 and I | Sign the audit history so entries cannot be removed silently. |
 | iCloud sync | Profiles, folders, commands, appearance | S2 | End-to-end encryption with a key that Apple cannot read. Never sync S1 data or host trust decisions unless the user enables an end-to-end encrypted vault sync. |
 | Backup, restore, and team export | Workspace | S2 | Encrypt backups with a user-chosen password. Team exports contain no credentials or host trust. |
 | Crash reports and diagnostics | Memory, state | S1 risk | Strip terminal buffers, secrets, and file paths. Ask before sending. |
@@ -91,23 +95,23 @@ Key generation, agent forwarding, keyboard-interactive sign-in, alternate protoc
 ## Recommended design
 
 1. **Vault version 2.** Generate a random 256-bit data key. Wrap it with a key derived from the master password and, optionally, with a Keychain item that requires Touch ID. Use Argon2id, or PBKDF2-HMAC-SHA256 with at least 600,000 iterations if a dependency is not acceptable. Bind each entry's ID as AES-GCM associated data. Add a MAC over the entry list and a version counter. Migrate version 1 vaults on the first unlock.
-2. **Encrypted workspace store.** Encrypt S2 files with keys derived from the vault data key: the session catalog, quick commands, logs, recordings, runbooks, and history. Keep a plaintext index only when it is needed before unlock, and make it contain no host or user names.
-3. **Host trust integrity.** Add an HMAC to `known-hosts.json` with a key stored in the Keychain. Treat a failed check as an untrusted host and prompt again with a clear warning.
-4. **Lock policy.** Lock after a configurable idle time, on sleep, on screen lock, and on quit. Clear remembered session passwords on lock.
-5. **Memory handling.** Keep secrets in `Data` or byte buffers where possible and overwrite them after use. Do not place secrets in view-state restoration, undo stacks, or diagnostics.
-6. **File handling.** Private files are already created as `0600` directly. Verify `0700` on the workspace directory at launch. Create SFTP partial files with `0600`.
+2. **Host trust integrity.** Add an HMAC to `known-hosts.json` with a key stored in the Keychain. Treat a failed check as an untrusted host and prompt again with a clear warning.
+3. **Lock policy.** Lock after a configurable idle time, on sleep, on screen lock, and on quit. Clear remembered session passwords on lock.
+4. **Memory handling.** Keep secrets in `Data` or byte buffers where possible and overwrite them after use. Do not place secrets in view-state restoration, undo stacks, or diagnostics.
+5. **File handling.** Private files are already created as `0600` directly. Verify `0700` on the workspace directory at launch. Create SFTP partial files with `0600`.
 
 ## Verification
 
-The checks below describe verification for the proposed protection changes. Vault version 2, encrypted workspace storage, and tamper protection are still open.
+The checks below describe verification for the proposed protection changes. Vault version 2 and tamper protection are still open.
 
 - Unit tests: vault version 2 round trip, entry swap and rollback detection, wrong password, migration from version 1, and lock on each trigger.
 - Tamper tests for `known-hosts.json` and the session catalog.
 - A scan of logs, recordings, crash output, CLI output, and MCP responses for test secrets after each feature that adds a new output path. Window videos are pictures and cannot be scanned this way; they are kept out of every automatic path and made only on request.
-- Manual check that workspace files are unreadable without unlocking and that Time Machine copies contain no plaintext S1 or S2 data.
+- Manual check that Time Machine copies contain no plaintext S1 data.
 
 ## Decisions needed
 
+- **Decided 2026-12-02: no encrypted workspace store in the current plan.** The session catalog, quick commands, logs, recordings, runbooks and history stay in files only the user can read (`0600` in `0700` folders), without encryption. Passwords and keys stay in the vault or `saved-sign-ins.json` as described above.
 - **Decided 2026-11-21: the vault is optional and outranks the per-session check.** Without a vault, a password that signs in is remembered in `saved-sign-ins.json` and connects again without a prompt, also after a restart; a session with **Confirm each connection with Touch ID** (on for new sessions) asks each time. The original plan moved remembered passwords into the vault and deleted `saved-sign-ins.json`. The revised decision below supersedes that storage behavior. While the vault is unlocked, sessions skip the per-connection confirmation.
 - **Decided 2026-11-21 (revised): a locked vault brings back the per-session check, and `saved-sign-ins.json` stays.** Creating the vault no longer moves remembered passwords into it. While the vault is locked, a session set to ask on every connection asks (Touch ID or the Mac password), and other sessions connect with the copy on this Mac, so locking the vault does not protect those copies. A password that only the locked vault holds is read with Touch ID for that connection; the vault stays locked.
 

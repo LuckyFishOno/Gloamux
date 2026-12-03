@@ -1,14 +1,16 @@
-import XCTest
-import AppKit
 @testable import App
+import AppKit
+import XCTest
 
 /// Native menus take the theme's menu color and light or dark look; their items stay the system's.
-@MainActor final class MenuTintTests: XCTestCase {
+@MainActor
+final class MenuTintTests: XCTestCase {
     func testMenusFollowTheAppTextSizeAndDrawLatinSymbols() throws {
         let menu = NSMenu()
         let font = NSMenu()
         let symbol = try XCTUnwrap(NSImage(systemSymbolName: "textformat", accessibilityDescription: nil))
-        font.addItem(withTitle: "Show Fonts", action: #selector(NSFontManager.orderFrontFontPanel(_:)), keyEquivalent: "").image = symbol
+        font.addItem(withTitle: "Show Fonts", action: #selector(NSFontManager.orderFrontFontPanel(_:)), keyEquivalent: "")
+            .image = symbol
         let parent = menu.addItem(withTitle: "Font", action: nil, keyEquivalent: "")
         parent.image = symbol
         parent.submenu = font
@@ -26,7 +28,12 @@ import AppKit
     }
 
     func testAnOpenMenuTakesTheThemeAndKeepsItsItems() throws {
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 200, y: 200, width: 300, height: 200),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
         window.isReleasedWhenClosed = false
         addTeardownBlock { window.close() }
         window.orderFrontRegardless()
@@ -45,7 +52,8 @@ import AppKit
                 MainActor.assumeIsolated {
                     MenuTint.apply(style)
                     let open = NSApp.windows.filter(\.isVisible)
-                    appearances = open.filter { String(describing: type(of: $0)).contains("Menu") }.compactMap { $0.appearance?.name }
+                    appearances = open.filter { String(describing: type(of: $0)).contains("Menu") }
+                        .compactMap { $0.appearance?.name }
                     if #available(macOS 26, *) {
                         tints = open.filter { String(describing: type(of: $0)).contains("GlassEffectWindow") }
                             .flatMap { Self.glass(in: $0.contentView?.superview) }.map(\.tintColor)

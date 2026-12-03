@@ -1,9 +1,10 @@
-import XCTest
 @testable import App
+import XCTest
 
 /// Large work that used to run on the main actor: saving a recording and listing a folder on this Mac. The windows
 /// keep answering meanwhile, and the results are the same as before.
-@MainActor final class BackgroundWorkTests: XCTestCase {
+@MainActor
+final class BackgroundWorkTests: XCTestCase {
     private func folder() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gloamux-background-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -17,7 +18,8 @@ import XCTest
         let ticker = Task { @MainActor in
             while !Task.isCancelled {
                 let now = DispatchTime.now().uptimeNanoseconds
-                longest = max(longest, now - last); last = now
+                longest = max(longest, now - last)
+                last = now
                 try? await Task.sleep(nanoseconds: 5_000_000)
             }
         }
@@ -36,7 +38,8 @@ import XCTest
         while written < bytes {
             let text = n % 16 == 0 ? chunk + "export TOKEN=abcdef\(n)\r\n" : chunk
             recordings.output(tab, bytes: Array(text.utf8))
-            written += text.utf8.count; n += 1
+            written += text.utf8.count
+            n += 1
         }
     }
 
@@ -73,7 +76,11 @@ import XCTest
         recordings.output(second, bytes: Array("short\r\n".utf8))
         var finished: [String] = []
         let one = recordings.stop(first), two = recordings.stop(second)
-        let watchers = [Task { _ = await one.value; finished.append("first") }, Task { _ = await two.value; finished.append("second") }]
+        let watchers = [Task { _ = await one.value
+            finished.append("first")
+        }, Task { _ = await two.value
+            finished.append("second")
+        }]
         for watcher in watchers { await watcher.value }
         XCTAssertEqual(finished, ["first", "second"])
         XCTAssertEqual(recordings.saved.count, 2, "Same title and second: both files are kept")
@@ -107,7 +114,10 @@ import XCTest
 
     func testListingALargeFolderLeavesTheWindowsFree() async throws {
         let big = try folder()
-        for i in 0..<20_000 { FileManager.default.createFile(atPath: big.appendingPathComponent("file-\(i).txt").path, contents: nil) }
+        for i in 0..<20_000 { FileManager.default.createFile(
+            atPath: big.appendingPathComponent("file-\(i).txt").path,
+            contents: nil
+        ) }
         let state = LocalBrowserState()
         var called = 0.0
         let stall = await longestStall {
@@ -126,8 +136,14 @@ import XCTest
 
     func testOnlyTheLatestFolderIsShown() async throws {
         let big = try folder(), small = try folder()
-        for i in 0..<20_000 { FileManager.default.createFile(atPath: big.appendingPathComponent("file-\(i).txt").path, contents: nil) }
-        for name in ["a", "b", "c"] { FileManager.default.createFile(atPath: small.appendingPathComponent(name).path, contents: nil) }
+        for i in 0..<20_000 { FileManager.default.createFile(
+            atPath: big.appendingPathComponent("file-\(i).txt").path,
+            contents: nil
+        ) }
+        for name in ["a", "b", "c"] { FileManager.default.createFile(
+            atPath: small.appendingPathComponent(name).path,
+            contents: nil
+        ) }
         let state = LocalBrowserState()
         let slow = state.load(big)
         let fast = state.load(small)
