@@ -6,11 +6,11 @@ What was tested for each release, newest first. The [development guide](DEVELOPM
 
 ## Current state
 
-As of Gloamux 1.9.4 (build 29):
+As of Gloamux 1.9.5 (build 30):
 
 | Check | Result |
 |---|---|
-| Swift suite | 696 tests: 688 passed, 8 skipped, 0 failures |
+| Swift suite | 705 tests: 697 passed, 8 skipped, 0 failures |
 | Rust remote desktop engine | 18/18 passed |
 | Packaged app | Signature, arm64 binaries, and self-test 9/9 passed |
 | Feature check | 60/60: every `gloamux` command group against the packaged app |
@@ -28,6 +28,7 @@ Not yet verified by hand: real kitty image programs such as `kitten icat`, ligat
 
 | Version | Date | What was tested | Result |
 |---|---|---|---|
+| 1.9.5 | Dec 5, 2026 | A dead connection after typing, a network change, and a server killed under a quick connection, which reconnects by itself; cancelling Touch ID stops reconnecting; Restart session against a server that stopped answering starts at once; closing such a tab does not hang; in a packaged copy, the lost-connection form with jump hosts, the warning and the shortened output, and the spinning button during Restart session | Swift 705 (697 passed, 8 skipped), Rust 18/18, self-test 9/9, feature check 60/60 |
 | 1.9.4 | Dec 4, 2026 | Reset terminal leaves a garbled terminal (alternate screen, modes, scroll region, line-drawing set) like new and keeps its text in the scrollback; Clear scrollback; Break and SIGTERM sent to a local OpenSSH server's shell, which keeps its tab, then Restart session signs in again; the same through `gloamux tabs` in a packaged copy, and the menus in the app | Swift 696 (688 passed, 8 skipped), Rust 18/18, self-test 9/9, feature check 60/60 |
 | 1.9.3 | Dec 4, 2026 | Duplicate tab on a quick connection shares its connection (one TCP connection for both tabs, kept until the last closes) and opens a filled-in form after it ends; Refresh ends a connection that stopped answering within 8 seconds and the sidebar offers Reconnect; checked against a local OpenSSH server in tests and in a packaged copy (command line and app) | Swift 692 (684 passed, 8 skipped), Rust 18/18, self-test 9/9 |
 | 1.9.2 | Dec 4, 2026 | AI agents with a real MCP client: review limits, focus, concurrent calls, read-only rules; dialog buttons in narrow places | Swift 689 (681 passed, 8 skipped), Rust 18/18, self-test 9/9, feature check 59/59 |
