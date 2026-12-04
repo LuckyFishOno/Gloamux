@@ -6,11 +6,11 @@ What was tested for each release, newest first. The [development guide](DEVELOPM
 
 ## Current state
 
-As of Gloamux 1.9.2 (build 27):
+As of Gloamux 1.9.3 (build 28):
 
 | Check | Result |
 |---|---|
-| Swift suite | 689 tests: 681 passed, 8 skipped, 0 failures |
+| Swift suite | 692 tests: 684 passed, 8 skipped, 0 failures |
 | Rust remote desktop engine | 18/18 passed |
 | Packaged app | Signature, arm64 binaries, and self-test 9/9 passed |
 | Feature check | 59/59: every `gloamux` command group against the packaged app |
@@ -28,6 +28,7 @@ Not yet verified by hand: real kitty image programs such as `kitten icat`, ligat
 
 | Version | Date | What was tested | Result |
 |---|---|---|---|
+| 1.9.3 | Dec 4, 2026 | Duplicate tab on a quick connection shares its connection (one TCP connection for both tabs, kept until the last closes) and opens a filled-in form after it ends; Refresh ends a connection that stopped answering within 8 seconds and the sidebar offers Reconnect; checked against a local OpenSSH server in tests and in a packaged copy (command line and app) | Swift 692 (684 passed, 8 skipped), Rust 18/18, self-test 9/9 |
 | 1.9.2 | Dec 4, 2026 | AI agents with a real MCP client: review limits, focus, concurrent calls, read-only rules; dialog buttons in narrow places | Swift 689 (681 passed, 8 skipped), Rust 18/18, self-test 9/9, feature check 59/59 |
 | 1.9.1 | Dec 3, 2026 | Confirmation after sending feedback | Swift 687 (678 passed, 9 skipped), Rust 18/18, self-test 9/9 |
 | 1.9 | Dec 3, 2026 | `run_command`, feedback windows and `gloamux feedback`, every window and setting against the command line, command cursor, vttest, Vim and tmux, parser fuzzing | Swift 687 (679 passed, 8 skipped), feature check 59/59, stress 19/19 |
