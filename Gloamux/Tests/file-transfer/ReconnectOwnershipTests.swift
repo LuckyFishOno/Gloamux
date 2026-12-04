@@ -1,5 +1,6 @@
 @testable import App
 import AppKit
+import NIOCore
 import XCTest
 
 /// An automatic reconnect belongs to its tab's connection: disconnecting or closing the tab while an attempt is under
@@ -125,6 +126,14 @@ final class ReconnectOwnershipTests: XCTestCase {
             XCTAssertFalse(other.connected)
             XCTAssertNil(other.session)
         }
+    }
+}
+
+/// A connection that broke under SwiftNIO reads as disconnected, not as "NIOSSH.NIOSSHError error 1".
+final class BrokenConnectionMessageTests: XCTestCase {
+    func testSwiftNIOErrorsReadAsDisconnected() {
+        XCTAssertEqual(message(for: ChannelError.ioOnClosedChannel), "The session is disconnected.")
+        XCTAssertEqual(message(for: WorkspaceError.invalid("Other text")), "Other text")
     }
 }
 

@@ -869,9 +869,10 @@
 "Check idle SSH connections" = "檢查閒置的 SSH 連線";
 "After this long without output, Gloamux asks the server for a reply. Routers then keep the connection open, and a dead connection is noticed instead of freezing. The check runs no command on the server." = "超過這段時間沒有輸出時，Gloamux 會請伺服器回應一次。路由器因此不會切斷連線，斷掉的連線也會被發現，不會卡住。檢查不會在伺服器上執行任何命令。";
 "Reconnect automatically" = "自動重新連線";
-"When a saved session loses its connection, Gloamux connects again after 2, 5, 10, 30, and 60 seconds. Sessions set to ask before each connection wait for you. After the Mac wakes, every connection is checked at once." = "已儲存的連線中斷後，Gloamux 會在 2、5、10、30、60 秒後重新連線。設定為每次連線前詢問的連線會等你操作。Mac 從睡眠喚醒時，會立刻檢查所有連線。";
+"When a connection drops, Gloamux connects again after 1, 5, 10, 15, and 30 seconds, saved or not. Sessions set to ask before each connection wait for you. After the Mac wakes or its network changes, every connection is checked at once." = "連線中斷後，不論是否已儲存，Gloamux 都會在 1、5、10、15、30 秒後重新連線。設定為每次連線前詢問的連線會等你操作。Mac 從睡眠喚醒或網路變動時，會立刻檢查所有連線。";
 "Stopped reconnecting. Use Reconnect to try again." = "已停止自動重連。按「重新連線」再試一次。";
 "Reconnecting in %d seconds…" = "%d 秒後重新連線";
+"Reconnecting in 1 second…" = "1 秒後重新連線";
 "Reconnecting" = "重新連線中";
 "Show a notification" = "顯示通知";
 "Play a sound" = "播放聲音";

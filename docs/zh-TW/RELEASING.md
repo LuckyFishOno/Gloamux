@@ -19,12 +19,13 @@
 | Gloamux 1.9.2 (build 27) | `v1.9.2` | `1.9.2` | `27` |
 | Gloamux 1.9.3 (build 28) | `v1.9.3` | `1.9.3` | `28` |
 | Gloamux 1.9.4 (build 29) | `v1.9.4` | `1.9.4` | `29` |
-| **下一個修正版範例：Gloamux 1.9.5 (build 30)** | `v1.9.5` | `1.9.5` | `30` |
+| Gloamux 1.9.5 (build 30) | `v1.9.5` | `1.9.5` | `30` |
+| **下一個修正版範例：Gloamux 1.9.6 (build 31)** | `v1.9.6` | `1.9.6` | `31` |
 
 - 版本是使用者看到的號碼。一般發布提高第二個數字（1.1、1.2），重大改版提高第一個數字（2.0）。第三個數字只用在已發布版本的純修正版（1.1.1）。
-- Build 號碼每發布一次就加一，不論版本為何，且絕不重複使用。Tag 也不重複使用，所以替換壞掉的 DMG 時，要發一個修正版並用下一個 build 號碼，例如 1.9.5 (build 30)。
+- Build 號碼每發布一次就加一，不論版本為何，且絕不重複使用。Tag 也不重複使用，所以替換壞掉的 DMG 時，要發一個修正版並用下一個 build 號碼，例如 1.9.6 (build 31)。
 - Release 標題固定是 `Gloamux 版本 (build 號碼)`，tag 固定是 `v版本`。
-- 本機建置使用和最新 release 相同的版號，也就是 `Gloamux/scripts/package-app.sh` 裡的預設值（目前是 `version=${GLOAMUX_VERSION:-1.9.4}` 和 `build_number=${GLOAMUX_BUILD:-29}`）。發布的 commit 要把它們調成新版號，否則 `release.sh` 不會建置。
+- 本機建置使用和最新 release 相同的版號，也就是 `Gloamux/scripts/package-app.sh` 裡的預設值（目前是 `version=${GLOAMUX_VERSION:-1.9.5}` 和 `build_number=${GLOAMUX_BUILD:-30}`）。發布的 commit 要把它們調成新版號，否則 `release.sh` 不會建置。
 
 ## 開始之前
 
@@ -175,4 +176,4 @@ Gloamux 1.0 沒有更新功能，使用者需要手動安裝新版一次；1.1 �
 | `the update feed at ... does not offer build N` | GitHub 可能要一分鐘才會提供新的附檔，稍候再開一次網址。如果 release 裡沒有 `appcast.xml`，用 `gh release upload v版本 檔案 -R LuckyFishOno/Gloamux` 上傳 `build/release/版本-號碼/appcast.xml`。 |
 | `gh` 要求登入 | 執行 `gh auth login` 並選 GitHub.com。 |
 | `release.sh build` 時某個測試失敗 | 單獨執行那個測試，例如 `swift test --package-path Gloamux --filter SshTests.KeyFormatTests/testPEMAndPKCS8KeysSignIn`。少數會啟動程序或伺服器的測試，在整套同時執行時可能失敗、單獨執行則通過；單獨通過的話，重新執行 `release.sh build`。單獨也失敗就是真的 bug，請在新的 commit 修正。 |
-| 已發布的 DMG 有問題 | 不要替換附檔或移動 tag。修正後發一個修正版並用下一個 build 號碼，例如 1.9.5 (build 30)，並在說明中註明它取代哪個 build。 |
+| 已發布的 DMG 有問題 | 不要替換附檔或移動 tag。修正後發一個修正版並用下一個 build 號碼，例如 1.9.6 (build 31)，並在說明中註明它取代哪個 build。 |

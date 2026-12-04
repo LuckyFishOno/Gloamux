@@ -70,6 +70,12 @@ public final class SessionTab: ObservableObject, Identifiable {
     var disconnectWatcher: Task<Void, Never>?
     /// Checks the connection while it is idle, so a dead network is noticed and a NAT does not drop it.
     var keepAliveTask: Task<Void, Never>?
+    /// Waits briefly after input for the server to answer; see `watchForEcho`.
+    var echoWatch: Task<Void, Never>?
+    /// The latest input still waiting for output: how much had been received then, and when.
+    var awaitingEcho: (received: Int, at: Date)?
+    /// When typing last led to a connection check that the server answered.
+    var lastEchoCheck: Date?
     var triggerMatcher: OutputTriggerMatcher?
     /// The shell that already ran this session's startup commands.
     var startupTerminal: UUID?
@@ -586,6 +592,7 @@ public final class WorkspaceModel: ObservableObject {
         runbooks = source?.runbooks ?? RunbookLibrary(folder: storage.appendingPathComponent("runbooks", isDirectory: true))
         selection = tabs[0].id
         observeWake()
+        observeNetwork()
         // Published before the change lands, so the new list is passed along.
         savedSessionsObserver = sessionTree.$nodes.dropFirst().sink { [weak self] nodes in
             MainActor.assumeIsolated {
@@ -595,6 +602,8 @@ public final class WorkspaceModel: ObservableObject {
     }
 
     private var savedSessionsObserver: AnyCancellable?
+    /// Watches for network changes, such as a VPN going down or coming up; see `observeNetwork`.
+    var networkWatch: NetworkWatch?
     /// Gives open desktop tabs that are not connected their saved session's edited settings, from the form or the
     /// CLI, so Connect uses the new host and port instead of the ones the tab opened with.
     func applySavedDesktops(_ nodes: [SessionTreeNode]) {
@@ -1028,11 +1037,14 @@ public final class WorkspaceModel: ObservableObject {
         await closeTab(tab)
     }
 
-    public func disconnect(_ tab: SessionTab) async {
-        await endConnection(tab, lost: false)
+    /// Ends the tab's connection. With `waitsForServer` false the tab is ready again at once and the old connection
+    /// finishes closing in the background, as Restart session needs: after a VPN or Wi-Fi change the server may never
+    /// answer the goodbye, and the new connection should not wait seconds for it.
+    public func disconnect(_ tab: SessionTab, waitsForServer: Bool = true) async {
+        await endConnection(tab, lost: false, waitsForServer: waitsForServer)
     }
 
-    private func endConnection(_ tab: SessionTab, lost: Bool) async {
+    private func endConnection(_ tab: SessionTab, lost: Bool, waitsForServer: Bool = true) async {
         tab.savedConnectionTask?.cancel()
         tab.savedConnectionTask = nil
         tab.desktop?.disconnect()
@@ -1051,6 +1063,9 @@ public final class WorkspaceModel: ObservableObject {
         tab.disconnectWatcher = nil
         tab.keepAliveTask?.cancel()
         tab.keepAliveTask = nil
+        tab.echoWatch?.cancel()
+        tab.echoWatch = nil
+        tab.awaitingEcho = nil
         if !lost {
             tab.reconnectTask?.cancel()
             tab.reconnectTask = nil
@@ -1099,14 +1114,43 @@ public final class WorkspaceModel: ObservableObject {
             tab.error = nil
             tab.feed(T("Connection lost") + "\n")
         }
-        for forward in forwards { await forward.handle.close() }
-        await shell?.close()
-        try? await transfer?.close()
         // A duplicate's shell runs on the same connection; the connection closes with the last tab that uses it.
-        if let ssh, !allTabs.contains(where: { $0 !== tab && $0.session === ssh }) {
-            try? await ssh.close()
+        let closesConnection = ssh.map { ssh in !allTabs.contains { $0 !== tab && $0.session === ssh } } ?? false
+        let closing = Task {
+            for forward in forwards { await forward.handle.close() }
+            // Closing a channel waits for the server to confirm, which a server that stopped answering never does,
+            // for example after a VPN went down. The tab is done with it either way; closing the connection ends it.
+            await Self.giveUpAfter(Self.channelCloseSeconds) {
+                await shell?.close()
+                try? await transfer?.close()
+            }
+            if closesConnection {
+                try? await ssh?.close()
+            }
+            try? await jump?.close()
         }
-        try? await jump?.close()
+        if waitsForServer {
+            await closing.value
+        }
+    }
+
+    /// How long closing a shell or file channel waits for the server before the tab moves on.
+    static let channelCloseSeconds = 2.0
+
+    /// Runs `work`, returning when it finishes or after `seconds`, whichever comes first; `work` keeps running after
+    /// that. (A task group would wait for it.)
+    static func giveUpAfter(_ seconds: Double, _ work: @escaping @Sendable () async -> Void) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let once = ResumeOnce(continuation)
+            Task {
+                await work()
+                once.resume()
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                once.resume()
+            }
+        }
     }
 
     /// A new tab with another shell on `original`'s signed-in SSH connection, next to it. Nothing is asked again and
@@ -1324,6 +1368,10 @@ public final class WorkspaceModel: ObservableObject {
             answerLogin(tab, answers: nil)
             tab.status = "Connection failed"
             tab.error = ConnectionService.failureText(error, reported: tab.error)
+            // Cancelling Touch ID ends automatic reconnecting, as cancelling the server's questions does.
+            if error is OwnerNotConfirmed {
+                tab.loginCancelled = true
+            }
             endHistory(tab, .failed, detail: tab.error)
             // A key that did not work is asked for again next time.
             if let id = tab.savedSessionID, tab.signIn == .sessionKey {
@@ -1515,6 +1563,14 @@ public final class WorkspaceModel: ObservableObject {
                         self?.terminalReceived(tab, bytes: bytes)
                     }
                 } catch {
+                    // A dropped connection breaks the shell's stream first. The lost connection says what happened
+                    // and ends this shell, so its raw stream error and Open terminal are not shown before it.
+                    if
+                        let session = tab?.session,
+                        await !session.checkAlive(timeoutSeconds: WorkspaceModel.refreshCheckSeconds)
+                    {
+                        return
+                    }
                     if let tab, tab.epoch == epoch, !Task.isCancelled {
                         tab.error = message(for: error)
                     }
@@ -1733,6 +1789,7 @@ public final class WorkspaceModel: ObservableObject {
         }
         tab.pendingInput.append(bytes)
         tab.pendingInputBytes += bytes.count
+        watchForEcho(tab)
         guard tab.inputTask == nil else { return true }
         let epoch = tab.epoch
         let terminalID = tab.terminalID
@@ -2483,6 +2540,11 @@ func message(for error: Error) -> String {
         case .notConnected: return "The session is disconnected."
         }
     }
+    // SwiftNIO's own errors read as "The operation couldn't be completed. (NIOSSH.NIOSSHError error 1.)". They come
+    // from a connection that broke under it, so they say that instead.
+    if String(reflecting: type(of: error)).hasPrefix("NIO") {
+        return "The session is disconnected."
+    }
     return error.localizedDescription
 }
 
@@ -2490,4 +2552,22 @@ func message(for error: Error) -> String {
 struct FilesRequest: Equatable {
     let tab: UUID
     let nonce = UUID()
+}
+
+/// Resumes a continuation the first time it is asked to, for waits that end on whichever of two things happens first.
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    init(_ continuation: CheckedContinuation<Void, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume() {
+        let waiting = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        waiting?.resume()
+    }
 }

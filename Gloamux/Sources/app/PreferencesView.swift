@@ -494,7 +494,7 @@ private struct TerminalSettings: View {
                     label(
                         T("Reconnect automatically"),
                         T(
-                            "When a saved session loses its connection, Gloamux connects again after 2, 5, 10, 30, and 60 seconds. Sessions set to ask before each connection wait for you. After the Mac wakes, every connection is checked at once."
+                            "When a connection drops, Gloamux connects again after 1, 5, 10, 15, and 30 seconds, saved or not. Sessions set to ask before each connection wait for you. After the Mac wakes or its network changes, every connection is checked at once."
                         )
                     )
                 }

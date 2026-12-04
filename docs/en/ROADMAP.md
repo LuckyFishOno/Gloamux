@@ -2,12 +2,13 @@
 
 [English](ROADMAP.md) · [繁體中文](../zh-TW/ROADMAP.md) · [Back to README](../../README.md)
 
-Current release: **Gloamux 1.9.4 (build 29)**. The app and the command line ship together, and Gloamux updates itself from 1.1. The [verification record](VERIFICATION.md) has what was tested for each release.
+Current release: **Gloamux 1.9.5 (build 30)**. The app and the command line ship together, and Gloamux updates itself from 1.1. The [verification record](VERIFICATION.md) has what was tested for each release.
 
 ## Releases
 
 | Version | What it added |
 |---|---|
+| 1.9.5 | Dropped connections are noticed after typing or a network change and reconnect by themselves, quick connections too; Restart session starts at once |
 | 1.9.4 | PuTTY's session controls: Reset terminal, Clear scrollback, Send signal, and Restart session; tab menus say "session" |
 | 1.9.3 | Duplicate tab for quick connections, sharing their signed-in connection, and a Refresh that notices a dead connection at once |
 | 1.9.2 | AI agent review fixes found with a real MCP client, and dialog buttons that fit narrow places |
@@ -53,7 +54,7 @@ Current release: **Gloamux 1.9.4 (build 29)**. The app and the command line ship
 - [x] Verify keyboard-interactive sign-in against a real OpenSSH server with PAM and a one-time code. The SSH client and packaged CLI passed password + TOTP authentication, invalid-code refusal, and cancellation coverage; see the verification record.
 - [x] Per-session SSH agent forwarding and Ed25519 key file generation.
 - [x] A per-session **SSH algorithms** choice: Modern (elliptic-curve key exchanges only) or Compatible, which adds `diffie-hellman-group16-sha512` and `diffie-hellman-group14-sha256` for older servers and network devices.
-- [x] Connection recovery: a configurable keepalive, a check after the Mac wakes, and optional automatic reconnect for saved sessions.
+- [x] Connection recovery: a configurable keepalive, a check after the Mac wakes or its network changes, a check when typing gets no answer, and optional automatic reconnect for saved sessions and quick connections.
 - [x] Multi-pane workspace: split any pane side by side or stacked without a pane limit, drag dividers, maximize and restore a pane, and type into all panes at once.
 - [x] Reopen the last launch's tabs, select tabs by number, reorder and rename tabs, confirm before closing, lock the workspace, and run startup commands per session.
 - [x] Tab duplication, and moving a tab to its own window and back to the tab bar.

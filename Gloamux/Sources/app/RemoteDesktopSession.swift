@@ -206,7 +206,7 @@ final class RemoteDesktopSession: ObservableObject {
         profile.tool == .rdp && profile.desktopRetina == true && profile.desktopResolution == nil
     }
 
-    static let reconnectDelays = [2, 5, 10, 30, 60]
+    static let reconnectDelays = [1, 5, 10, 15, 30]
 
     enum Phase { case idle, connecting, connected }
 
@@ -418,7 +418,7 @@ final class RemoteDesktopSession: ObservableObject {
         }
         let delay = Self.reconnectDelays[reconnectAttempts]
         reconnectAttempts += 1
-        error = T(reason) + " " + String(format: T("Reconnecting in %d seconds…"), delay)
+        error = T(reason) + " " + WorkspaceModel.reconnectingText(delay)
         reconnectTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self, self.phase == .idle else { return }

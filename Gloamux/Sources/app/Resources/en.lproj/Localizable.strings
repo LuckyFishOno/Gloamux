@@ -869,9 +869,10 @@
 "Check idle SSH connections" = "Check idle SSH connections";
 "After this long without output, Gloamux asks the server for a reply. Routers then keep the connection open, and a dead connection is noticed instead of freezing. The check runs no command on the server." = "After this long without output, Gloamux asks the server for a reply. Routers then keep the connection open, and a dead connection is noticed instead of freezing. The check runs no command on the server.";
 "Reconnect automatically" = "Reconnect automatically";
-"When a saved session loses its connection, Gloamux connects again after 2, 5, 10, 30, and 60 seconds. Sessions set to ask before each connection wait for you. After the Mac wakes, every connection is checked at once." = "When a saved session loses its connection, Gloamux connects again after 2, 5, 10, 30, and 60 seconds. Sessions set to ask before each connection wait for you. After the Mac wakes, every connection is checked at once.";
+"When a connection drops, Gloamux connects again after 1, 5, 10, 15, and 30 seconds, saved or not. Sessions set to ask before each connection wait for you. After the Mac wakes or its network changes, every connection is checked at once." = "When a connection drops, Gloamux connects again after 1, 5, 10, 15, and 30 seconds, saved or not. Sessions set to ask before each connection wait for you. After the Mac wakes or its network changes, every connection is checked at once.";
 "Stopped reconnecting. Use Reconnect to try again." = "Stopped reconnecting. Use Reconnect to try again.";
 "Reconnecting in %d seconds…" = "Reconnecting in %d seconds";
+"Reconnecting in 1 second…" = "Reconnecting in 1 second";
 "Reconnecting" = "Reconnecting";
 "Show a notification" = "Show a notification";
 "Play a sound" = "Play a sound";

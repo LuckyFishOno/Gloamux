@@ -57,15 +57,15 @@ extension WorkspaceModel {
     }
 
     /// Restart session: ends this tab's connection, if it still has one, and connects again with the same settings.
-    /// A key or a password kept in the vault signs in by itself; a password typed for a quick connection is asked
-    /// again, since Gloamux never keeps it. A connection a duplicate shares stays open for the duplicate.
+    /// A key, or a password or passphrase the vault kept after it worked, signs in by itself; anything else is asked
+    /// again. A connection a duplicate shares stays open for the duplicate.
     @discardableResult
     func restartSession(_ tab: SessionTab? = nil) -> Task<Void, Never>? {
         guard let tab = tab ?? selected, canRestartSession(tab) else { return nil }
         return Task { @MainActor [weak self, weak tab] in
             guard let self, let tab else { return }
             if tab.connected || tab.transportLost {
-                await self.disconnect(tab)
+                await self.disconnect(tab, waitsForServer: false)
             }
             await self.connect(tab)
             if tab.connected, !tab.showsFiles, tab.ftpSecurity == nil {

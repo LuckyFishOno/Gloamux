@@ -2,8 +2,9 @@
 import Foundation
 import XCTest
 
-/// Duplicating a connection that was not saved, Refresh on a connection that stopped answering, and the session
-/// controls (Send signal, Restart session), against a local OpenSSH server.
+/// Duplicating a connection that was not saved, Refresh on a connection that stopped answering, the session controls
+/// (Send signal, Restart session), and noticing a dead connection after typing or a network change, against a local
+/// OpenSSH server.
 @MainActor
 final class SharedConnectionTests: XCTestCase {
     private func model() throws -> WorkspaceModel {
@@ -43,6 +44,12 @@ final class SharedConnectionTests: XCTestCase {
     /// Sends a signal to every process under `pid`: sshd hands each connection to a child of a child.
     private func signalDescendants(of pid: pid_t, _ signal: String) throws {
         let script = "walk() { for c in $(/usr/bin/pgrep -P $1); do kill -\(signal) $c; walk $c; done; }; walk \(pid)"
+        try LocalSSHD.run("/bin/sh", ["-c", script])
+    }
+
+    /// Kills every process under `pid` at once, so none is left holding the connection.
+    private func killDescendants(of pid: pid_t) throws {
+        let script = "walk() { for c in $(/usr/bin/pgrep -P $1); do echo $c; walk $c; done; }; kill -KILL $(walk \(pid))"
         try LocalSSHD.run("/bin/sh", ["-c", script])
     }
 
@@ -174,5 +181,160 @@ final class SharedConnectionTests: XCTestCase {
         model.clearScrollback(local)
         XCTAssertTrue(local.screen.scrollback.isEmpty)
         for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    /// Shortens the waits for one test.
+    private func quickChecks() {
+        let saved = (WorkspaceModel.refreshCheckSeconds, WorkspaceModel.echoWaitSeconds, WorkspaceModel.echoCheckCooldown)
+        WorkspaceModel.refreshCheckSeconds = 2
+        WorkspaceModel.echoWaitSeconds = 0.5
+        WorkspaceModel.echoCheckCooldown = 30
+        addTeardownBlock { @MainActor in
+            (WorkspaceModel.refreshCheckSeconds, WorkspaceModel.echoWaitSeconds, WorkspaceModel.echoCheckCooldown) = saved
+        }
+    }
+
+    /// Waits until the shell has printed its prompt and gone quiet.
+    private func waitForQuiet(_ tab: SessionTab) async throws {
+        try await waitUntil { tab.terminalReady && tab.bytesReceived > 0 }
+        var last = -1
+        while tab.bytesReceived != last {
+            last = tab.bytesReceived
+            try await Task.sleep(for: .milliseconds(700))
+        }
+    }
+
+    func testTypingIntoADeadConnectionShowsItLostWithinSeconds() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        quickChecks()
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitForQuiet(tab)
+
+        // The network under the connection goes away, as when a VPN goes down: nothing answers and nothing is refused.
+        let listener = sshd.processIdentifier
+        try signalDescendants(of: listener, "STOP")
+        let typed = Date()
+        model.sendTerminal(tab, bytes: [0x0D])
+        try await waitUntil(seconds: 10) { tab.transportLost }
+        XCTAssertLessThan(Date().timeIntervalSince(typed), 5, "the echo wait and the check, not the keep-alive round")
+        XCTAssertFalse(tab.connected)
+        try signalDescendants(of: listener, "CONT")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testTypingOnAWorkingConnectionChecksOnlyWhenNothingComesBack() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        quickChecks()
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitForQuiet(tab)
+
+        model.sendTerminal(tab, bytes: Array("echo typed-$((2+2))\r".utf8))
+        try await waitUntil { model.outputText(tab).contains("typed-4") }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertNil(tab.lastEchoCheck, "output answered the input, so nothing was checked")
+
+        // Input that never echoes, like a password, checks once and then waits out the cooldown.
+        model.sendTerminal(tab, bytes: Array("read -s secret\r".utf8))
+        try await Task.sleep(for: .seconds(1))
+        model.sendTerminal(tab, bytes: Array("x".utf8))
+        try await waitUntil { tab.lastEchoCheck != nil }
+        XCTAssertTrue(tab.connected)
+        XCTAssertNil(tab.echoWatch)
+        model.sendTerminal(tab, bytes: Array("y".utf8))
+        XCTAssertNil(tab.echoWatch, "no second check during the cooldown")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testANetworkChangeChecksEveryConnection() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        quickChecks()
+        let tab = try await connectedTab(model, sshd, key: key)
+        let listener = sshd.processIdentifier
+        try signalDescendants(of: listener, "STOP")
+        let changed = Date()
+        model.networkChanged()
+        try await waitUntil(seconds: 10) { tab.transportLost }
+        XCTAssertLessThan(Date().timeIntervalSince(changed), 5)
+        try signalDescendants(of: listener, "CONT")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testAQuickConnectionReconnectsByItself() async throws {
+        guard TerminalPreferences.reconnects else { throw XCTSkip("Automatic reconnect is turned off in this account") }
+        let (sshd, key) = try server()
+        let model = try model()
+        let delays = WorkspaceModel.reconnectDelays
+        WorkspaceModel.reconnectDelays = [0, 0, 0, 0, 0]
+        defer { WorkspaceModel.reconnectDelays = delays }
+        let tab = try await connectedTab(model, sshd, key: key)
+        XCTAssertNil(tab.savedSessionID)
+        let first = try XCTUnwrap(tab.session)
+
+        // The connection's server process ends; the server itself still takes new connections.
+        try killDescendants(of: sshd.processIdentifier)
+        try await waitUntil { tab.connected && tab.session !== first }
+        XCTAssertFalse(tab.transportLost)
+        XCTAssertNil(tab.hostKeyPrompt, "the host key was trusted the first time")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testADroppedConnectionShowsAsLostWithoutTheShellsOwnError() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        let delays = WorkspaceModel.reconnectDelays
+        WorkspaceModel.reconnectDelays = [60]
+        defer { WorkspaceModel.reconnectDelays = delays }
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitForQuiet(tab)
+        var errors: [String] = []
+        let watch = tab.$error.sink {
+            if let text = $0 {
+                errors.append(text)
+            }
+        }
+        defer { watch.cancel() }
+        try killDescendants(of: sshd.processIdentifier)
+        try await waitUntil { tab.transportLost }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(tab.transportLost)
+        XCTAssertEqual(errors, [], "the lost connection explains itself; the broken shell stream adds nothing")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testRestartDoesNotWaitForAConnectionThatStoppedAnswering() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitForQuiet(tab)
+        let first = try XCTUnwrap(tab.session)
+        // The old connection's server process stops answering, as after a VPN change; the server takes new ones.
+        let listener = sshd.processIdentifier
+        try signalDescendants(of: listener, "STOP")
+        let started = Date()
+        let restart = try XCTUnwrap(model.restartSession(tab))
+        try await waitUntil { tab.busy || tab.connected && tab.session !== first }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1, "the new connection starts at once")
+        await restart.value
+        XCTAssertTrue(tab.connected, tab.error ?? "")
+        XCTAssertFalse(tab.session === first)
+        try signalDescendants(of: listener, "CONT")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testClosingATabWhoseServerStoppedAnsweringDoesNotWaitForIt() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitForQuiet(tab)
+        let listener = sshd.processIdentifier
+        try signalDescendants(of: listener, "STOP")
+        let started = Date()
+        await model.closeTab(tab)
+        XCTAssertFalse(model.tabs.contains { $0 === tab })
+        XCTAssertLessThan(Date().timeIntervalSince(started), 6, "closing gives up on a server that does not confirm")
+        try signalDescendants(of: listener, "CONT")
     }
 }

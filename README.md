@@ -4,7 +4,7 @@
 
 **A native macOS workspace for SSH, file transfer, and remote desktops.**
 
-Current release: **Gloamux 1.9.4 (build 29)**.
+Current release: **Gloamux 1.9.5 (build 30)**.
 
 Gloamux keeps your servers in one window: saved connections in folders, terminals side by side, the server's files next to the shell, and Windows or Mac desktops in a tab. It is a native Mac app built with Swift, keeps everything on your Mac, and comes with the `gloamux` command line.
 

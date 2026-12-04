@@ -129,6 +129,44 @@ final class DeviceSecretsTests: XCTestCase {
         XCTAssertEqual(entries.map(\.place), [.vault], "Unlocking does not move vault entries out of the vault.")
     }
 
+    /// Cancelling Touch ID during an automatic reconnect stops the reconnecting instead of asking again and again.
+    func testCancellingTouchIDStopsReconnecting() async throws {
+        guard TerminalPreferences.reconnects else { throw XCTSkip("Automatic reconnect is turned off in this account") }
+        let delays = WorkspaceModel.reconnectDelays
+        WorkspaceModel.reconnectDelays = [0, 0, 0, 0, 0]
+        defer { WorkspaceModel.reconnectDelays = delays }
+        let model = try WorkspaceModel(storage: directory())
+        var asked = 0
+        model.confirmOwner = { _ in
+            asked += 1
+            throw CancellationError()
+        }
+        let tab = model.addTab()
+        tab.host = "127.0.0.1"
+        tab.port = "1"
+        tab.username = "bob"
+        tab.identityPath = "/keys/id_ed25519"
+        tab.confirmsEachConnection = true
+        // The connection was up and was lost: the tab reconnects by itself, and the key login asks first.
+        tab.connected = true
+        tab.transportLost = true
+        model.scheduleReconnect(tab)
+        for _ in 0..<200 where asked == 0 { try await Task.sleep(nanoseconds: 5_000_000) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(asked, 1, "One cancel ends the attempts")
+        XCTAssertTrue(tab.loginCancelled)
+        XCTAssertFalse(tab.connected)
+        XCTAssertEqual(tab.error, "This session asks for Touch ID or the Mac password before it connects.")
+
+        // A network change does not ask again either; Reconnect does.
+        model.networkChanged()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(asked, 1)
+        await model.connect(tab)
+        XCTAssertEqual(asked, 2, "Reconnect asks again")
+        await model.closeAll()
+    }
+
     func testASessionMarkedToAskConfirmsTheOwnerBeforeUsingSavedSecrets() async throws {
         let model = try WorkspaceModel(storage: directory())
         var reasons: [String] = []

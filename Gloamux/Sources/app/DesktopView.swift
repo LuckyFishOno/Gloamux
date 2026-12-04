@@ -503,7 +503,6 @@ public struct DesktopView: View {
                 Toggle(T("Read-only"), isOn: Binding(get: { tab.readOnly }, set: { _ in model.toggleReadOnly(tab) }))
                 Divider()
                 Button(T("Restart session")) { model.restartSession(tab) }.disabled(!model.canRestartSession(tab))
-                Button(T("Reset terminal")) { model.resetTerminal(tab) }.disabled(!model.canResetTerminal(tab))
                 Button(T("Clear scrollback")) { model.clearScrollback(tab) }.disabled(tab.desktop != nil)
                 SendSignalMenu(model: model, tab: tab).disabled(!model.canSendSignal(tab))
                 Divider()
@@ -1397,6 +1396,14 @@ struct SessionPane: View {
         }
     }
 
+    private var signInForm: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            connectionForm
+            status
+        }
+        .padding(1)
+    }
+
     private var terminalPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showsHeader || !live || tab.busy {
@@ -1405,20 +1412,22 @@ struct SessionPane: View {
             VStack(alignment: .leading, spacing: 10) {
                 if live {
                     status
-                } else {
-                    // A split pane can be short and narrow: the sign-in form scrolls rather than being cut off, and
-                    // the terminal below only appears when it still holds output from before the connection dropped.
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
-                            connectionForm
-                            status
-                        }
-                        .padding(1)
+                } else if tab.transportLost {
+                    // Above the output from before the connection dropped, the form shows in full and the terminal
+                    // below takes the height left, so adding a jump host shortens the terminal. Only a pane too short
+                    // for the form alone, as in a split, scrolls it.
+                    ViewThatFits(in: .vertical) {
+                        connectionForm.padding(1)
+                        ScrollView { connectionForm.padding(1) }.scrollBounceBehavior(.basedOnSize)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: tab.transportLost ? 260 : .infinity, alignment: .top)
                     .layoutPriority(1)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    // Outside the form, so a long form cannot hide why the connection failed.
+                    status
+                } else {
+                    // A split pane can be short and narrow: the sign-in form scrolls rather than being cut off.
+                    ScrollView { signInForm }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .layoutPriority(1)
                 }
                 if live || tab.transportLost {
                     content
@@ -1426,7 +1435,8 @@ struct SessionPane: View {
             }
             .padding(flat ? (live ? 0 : 10) : compact ? 6 : 10)
         }
-        .animation(.easeOut(duration: 0.2), value: tab.connected)
+        // No animation between connected, lost and the sign-in form: the leaving layout and the arriving one would
+        // overlap while one fades out and the other slides in, and the warning would float across them.
         .overlay {
             // A tagged environment frames the pane in its color, so production stands out in a split.
             if let environment = tab.environment {
@@ -1896,22 +1906,31 @@ struct SessionPane: View {
                 addJumpHostButton
                 // The main button sits where filling in ends, as in a macOS dialog; Return does the same.
                 Spacer(minLength: 8)
-                if !tab.busy {
-                    if isNewConnection {
-                        Button(T("Save")) {
-                            connectionName = tab.host.trimmingCharacters(in: .whitespacesAndNewlines)
-                            namingConnection = true
-                        }
-                        .disabled(tab.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                            tab.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .buttonStyle(.appTinted).tint(model.theme.accent.color)
-                        .accessibilityIdentifier("saveConnectionButton")
+                if !tab.busy, isNewConnection {
+                    Button(T("Save")) {
+                        connectionName = tab.host.trimmingCharacters(in: .whitespacesAndNewlines)
+                        namingConnection = true
                     }
-                    Button(T(tab.transportLost ? "Reconnect" : "Connect")) { Task { await model.connect(tab) } }
-                        .buttonStyle(.appProminent).tint(model.theme.accent.color)
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier("connectButton")
+                    .disabled(tab.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                        tab.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .buttonStyle(.appTinted).tint(model.theme.accent.color)
+                    .accessibilityIdentifier("saveConnectionButton")
                 }
+                Button { Task { await model.connect(tab) } } label: {
+                    // While it connects the button turns and says what it waits for, such as Touch ID.
+                    if tab.busy {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text(T(tab.status))
+                        }
+                    } else {
+                        Text(T(tab.transportLost ? "Reconnect" : "Connect"))
+                    }
+                }
+                .disabled(tab.busy)
+                .buttonStyle(.appProminent).tint(model.theme.accent.color)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("connectButton")
             }
         }
         .controlSize(.large)

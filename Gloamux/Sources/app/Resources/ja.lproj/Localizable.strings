@@ -869,9 +869,10 @@
 "Check idle SSH connections" = "アイドル中の SSH 接続を確認";
 "After this long without output, Gloamux asks the server for a reply. Routers then keep the connection open, and a dead connection is noticed instead of freezing. The check runs no command on the server." = "この時間出力がないと、Gloamux はサーバに応答を求めます。これによりルータは接続を維持し、切断された接続はフリーズせずに検出されます。この確認でサーバ上のコマンドは実行されません。";
 "Reconnect automatically" = "自動的に再接続";
-"When a saved session loses its connection, Gloamux connects again after 2, 5, 10, 30, and 60 seconds. Sessions set to ask before each connection wait for you. After the Mac wakes, every connection is checked at once." = "保存済みのセッションが切断されると、Gloamux は 2、5、10、30、60 秒後に再接続を試みます。接続ごとに確認する設定のセッションは操作を待ちます。Mac がスリープから復帰すると、すべての接続をすぐに確認します。";
+"When a connection drops, Gloamux connects again after 1, 5, 10, 15, and 30 seconds, saved or not. Sessions set to ask before each connection wait for you. After the Mac wakes or its network changes, every connection is checked at once." = "接続が切れると、保存済みかどうかにかかわらず、Gloamux は 1、5、10、15、30 秒後に再接続を試みます。接続ごとに確認する設定のセッションは操作を待ちます。Mac がスリープから復帰したときやネットワークが変わったときは、すべての接続をすぐに確認します。";
 "Stopped reconnecting. Use Reconnect to try again." = "再接続を停止しました。「再接続」でもう一度試してください。";
 "Reconnecting in %d seconds…" = "%d 秒後に再接続";
+"Reconnecting in 1 second…" = "1 秒後に再接続";
 "Reconnecting" = "再接続中";
 "Show a notification" = "通知を表示";
 "Play a sound" = "サウンドを再生";

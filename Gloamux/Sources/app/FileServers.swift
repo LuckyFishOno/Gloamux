@@ -47,6 +47,9 @@ extension WorkspaceModel {
             guard tab.epoch == epoch else { return }
             tab.status = "Connection failed"
             tab.error = message(for: error)
+            if error is OwnerNotConfirmed {
+                tab.loginCancelled = true
+            }
             endHistory(tab, .failed, detail: tab.error)
         }
     }

@@ -19,6 +19,16 @@ protocol SignInHandler: AnyObject, Sendable {
 }
 
 /// A connection that failed at a jump host rather than at the destination.
+/// Touch ID or the Mac password was not given before connecting: cancelled, or it failed. The attempt is the owner's
+/// to repeat, so an automatic reconnect stops instead of asking again.
+struct OwnerNotConfirmed: LocalizedError {
+    let message: String
+
+    var errorDescription: String? {
+        message
+    }
+}
+
 struct JumpHostFailure: Error {
     let host: String
     /// The route has more than one jump host, so the message names this one.
@@ -124,7 +134,8 @@ struct ConnectionService {
             let locked = await vault.lockedVaultIDs(needed)
             if !locked.isEmpty {
                 handler.status("Waiting for Touch ID…")
-                try await vault.readWithTouchID(ids: locked, reason: reason)
+                do { try await vault.readWithTouchID(ids: locked, reason: reason) }
+                catch { throw OwnerNotConfirmed(message: message(for: error)) }
                 guard handler.isCurrent else { throw CancellationError() }
                 confirmed = true
                 handler.status("Connecting…")
@@ -133,7 +144,7 @@ struct ConnectionService {
         if asks, !confirmed {
             handler.status("Waiting for Touch ID…")
             do { try await confirmOwner(reason) }
-            catch { throw WorkspaceError.invalid("This session asks for Touch ID or the Mac password before it connects.") }
+            catch { throw OwnerNotConfirmed(message: "This session asks for Touch ID or the Mac password before it connects.") }
             guard handler.isCurrent else { throw CancellationError() }
             handler.status("Connecting…")
         }
@@ -328,7 +339,7 @@ struct ConnectionService {
         if asksEachConnection, !vaultUnlocked, typedPassword.isEmpty, await vault.hasRemembered(id: account) {
             handler.status("Waiting for Touch ID…")
             do { try await confirmOwner(String(format: T("connect to %@"), account)) }
-            catch { throw WorkspaceError.invalid("This session asks for Touch ID or the Mac password before it connects.") }
+            catch { throw OwnerNotConfirmed(message: "This session asks for Touch ID or the Mac password before it connects.") }
             guard handler.isCurrent else { throw CancellationError() }
             handler.status("Connecting…")
         }

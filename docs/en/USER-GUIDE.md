@@ -182,10 +182,12 @@ Some access gateways allow only `sftp` and give a new session key in place of th
 
 ### Reconnecting
 
-- Typing `exit` or `logout` closes the tab.
-- If the connection drops, the tab stays open with **Reconnect**, and the tab shows a red mark. **Connection lost** appears under the last output, and whatever a full-screen program left on the terminal (its screen, colors, and modes) ends with it.
+- Typing `exit` or `logout` closes the tab. A shell ended by a signal keeps its tab for **Restart session**.
+- If the connection drops, the tab stays open with **Reconnect**, and the tab shows a red mark. **Connection lost** appears under the last output, and whatever a full-screen program left on the terminal (its screen, colors, and modes) ends with it. The connection settings appear above the earlier output, so you can change them, for example add a jump host, before you reconnect; the output below gets shorter as the settings grow. While the tab connects, its button turns and says what it waits for, such as Touch ID.
 - When the tab connects again, the screen starts clear. The earlier connection's text stays in the scrollback above it.
-- With **Reconnect automatically** on in **Settings › Terminal**, a saved session connects again after 2, 5, 10, 30, and 60 seconds. **Disconnect** or closing the tab stops it, even during an attempt. After the Mac wakes, every connection is checked at once.
+- With **Reconnect automatically** on in **Settings › Terminal**, a dropped connection connects again after 1, 5, 10, 15, and 30 seconds, saved or not. A quick connection signs in again with its key, or with the password or passphrase that worked, which Gloamux keeps at least until it quits. Saved sessions set to ask before each connection, and sessions that ask for a session key, wait for you. If a reconnect asks for Touch ID or the Mac password and you cancel, reconnecting stops until you choose **Reconnect**. **Disconnect** or closing the tab stops it, even during an attempt.
+- A dead connection is noticed without waiting for the idle check: when what you type gets no answer for 3 seconds, the connection is checked, and a server that does not reply within 8 seconds ends it as lost. Typing that never echoes, such as a password, checks at most every 30 seconds.
+- After the Mac wakes, and when its network changes, for example a VPN goes down or comes up or Wi-Fi switches, every connection is checked at once. After a network change, connections that are waiting to reconnect, or that stopped trying, try again at once.
 
 ### Port forwarding
 
@@ -321,21 +323,21 @@ Local zsh reports each prompt, command, exit status, and folder. For bash, zsh o
 
 ### When a session gets stuck
 
-These are in the **Terminal** menu and when you right-click a tab, for the session they belong to.
+These are in the **Terminal** menu. All but **Reset terminal** are also there when you right-click a tab, for that session.
 
 | Command | What it does |
 |---|---|
 | **Reset terminal** | Starts the terminal again as a full reset leaves it: colors, modes, character sets, and the alternate screen go back to normal and the screen clears. Use it when a program left the terminal garbled or the keys stopped working as they should. The connection and the shell stay as they are, so nothing is asked again, and earlier lines stay in the scrollback. |
 | **Clear scrollback** | Forgets the lines above the screen. |
 | **Send signal** | Sends **Break** or SIGINT, SIGTERM, SIGHUP, SIGQUIT, or SIGKILL over the SSH shell's channel. The server decides what happens; OpenSSH delivers a signal to the shell itself, not to the program in front. **Break** is for serial consoles behind a console server. |
-| **Restart session** | Ends the connection, if it still has one, and connects again with the same settings. A key or a password kept in the vault signs in by itself; a password typed for a quick connection is asked again. |
+| **Restart session** | Ends the connection, if it still has one, and connects again with the same settings. A key, or a password or passphrase that already signed in, signs in by itself; anything else is asked again. It starts at once, without waiting for an old connection that stopped answering, for example after a VPN change. |
 
 ## 6. Tabs, panes, and windows
 
 ### Tabs
 
 - Tabs shrink to fit the bar, down to an icon. A tab you are not looking at shows a ring when new output arrives.
-- Right-click a tab for **Rename session**, **Duplicate session**, **Move session to new window**, **Read-only**, **Restart session**, **Reset terminal**, **Clear scrollback**, **Send signal**, **Move session left**, **Move session right**, and **Close**. See [When a session gets stuck](#when-a-session-gets-stuck).
+- Right-click a tab for **Rename session**, **Duplicate session**, **Move session to new window**, **Read-only**, **Restart session**, **Clear scrollback**, **Send signal**, **Move session left**, **Move session right**, and **Close**. See [When a session gets stuck](#when-a-session-gets-stuck).
 - **Duplicate session** opens the same session again next to it. A saved session connects again, and a local terminal starts in the same folder. A connection that was not saved, such as a quick connection, opens another shell on the same signed-in connection without asking for the password; the connection stays open until the last of its tabs closes. Once such a connection has ended, the duplicate is a New connection form with the same host and account, waiting for the password.
 - ⌘1 to ⌘8 select a tab by position, and ⌘9 selects the last. ⇧⌘] and ⇧⌘[ show the next and previous tab.
 - A tab moved to its own window keeps its connection. The button at the right of that window's title bar, or **Window › Move window to tab bar**, puts it back.
@@ -674,7 +676,7 @@ The settings are grouped under **New tabs**, **Shell integration**, **SSH connec
 | **Notify after long commands** (`notify-after-seconds`) | Notifies when a command that ran this long finishes in a tab you are not looking at, or **Off**. |
 | **Check idle SSH connections** (`ssh.keepalive-seconds`) | After this long without output, asks the server for a reply, so routers keep the connection open and a dead one is noticed. |
 | **Terminal type** (`terminal.type`) | The `TERM` value SSH sessions report. Change it only when a server lacks `xterm-256color`. |
-| **Reconnect automatically** (`ssh.reconnect`) | Reconnects dropped saved sessions after 2, 5, 10, 30, and 60 seconds. |
+| **Reconnect automatically** (`ssh.reconnect`) | Reconnects dropped connections, saved or not, after 1, 5, 10, 15, and 30 seconds. |
 | **Scrollback** (`terminal.scrollback`) | Lines kept above the screen in each terminal. |
 | **Bell** (`terminal.bell`) | **Flash**, **Sound**, or **Off**. |
 | **Bounce the Dock icon on the bell** (`terminal.bell-bounces-dock`) | While Gloamux is in the background. On by default. |
