@@ -2,12 +2,13 @@
 
 [English](ROADMAP.md) · [繁體中文](../zh-TW/ROADMAP.md) · [Back to README](../../README.md)
 
-Current release: **Gloamux 1.9.2 (build 27)**. The app and the command line ship together, and Gloamux updates itself from 1.1. The [verification record](VERIFICATION.md) has what was tested for each release.
+Current release: **Gloamux 1.9.3 (build 28)**. The app and the command line ship together, and Gloamux updates itself from 1.1. The [verification record](VERIFICATION.md) has what was tested for each release.
 
 ## Releases
 
 | Version | What it added |
 |---|---|
+| 1.9.3 | Duplicate tab for quick connections, sharing their signed-in connection, and a Refresh that notices a dead connection at once |
 | 1.9.2 | AI agent review fixes found with a real MCP client, and dialog buttons that fit narrow places |
 | 1.9.1 | A simpler confirmation after sending feedback or a problem report |
 | 1.9 | AI agents run commands after review, feedback and problem reports in the app, the command cursor, and VT100/VT220 fixes |

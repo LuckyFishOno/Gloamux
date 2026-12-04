@@ -252,7 +252,8 @@ final class RemoteBrowserState: ObservableObject {
     /// Counts navigations, so only the latest one may show its folder, its error, or end the loading state.
     private var generation = 0
 
-    func load(_ path: String?, model: WorkspaceModel, tab: SessionTab) async {
+    /// Lists `path`, or the current folder again when nil. `checking` first makes sure the connection still answers.
+    func load(_ path: String?, model: WorkspaceModel, tab: SessionTab, checking: Bool = false) async {
         generation += 1
         let mine = generation
         loading = true
@@ -262,6 +263,10 @@ final class RemoteBrowserState: ObservableObject {
             }
         }
         do {
+            // Refresh first checks that the connection still answers, so a dead one ends at once instead of waiting.
+            if checking {
+                try await model.checkConnection(tab)
+            }
             let transfer = try await model.sftp(for: tab)
             // A reply from a connection that has since ended or been replaced is dropped, even after it arrives.
             let epoch = tab.epoch
@@ -757,7 +762,7 @@ private struct RemoteFilePane: View {
                 .help(T("Parent folder")).disabled(remote.folder == nil || remote.folder == "/")
                 Button { go(".") } label: { Image(systemName: "house") }.help(T("Home folder"))
                 TextField(T("Remote directory"), text: $pathDraft).textFieldStyle(.roundedBorder).onSubmit { go(pathDraft) }
-                Button { go(nil) } label: { Image(systemName: "arrow.clockwise") }.help(T("Refresh"))
+                Button { refresh() } label: { Image(systemName: "arrow.clockwise") }.help(T("Refresh"))
                 Button { nameDraft = ""
                     naming = RemoteNaming(rename: nil)
                 } label: { Image(systemName: "folder.badge.plus") }
@@ -942,6 +947,10 @@ private struct RemoteFilePane: View {
     private func quickLook(_ items: [RemoteItem]) {
         guard let item = items.first, !item.isDirectory else { return }
         Task { await QuickLookPreview.shared.show(remote: item.path, size: item.size, in: tab, model: model) }
+    }
+
+    private func refresh() {
+        Task { await remote.load(nil, model: model, tab: tab, checking: true) }
     }
 
     private func go(_ path: String?) {

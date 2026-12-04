@@ -1102,8 +1102,84 @@ public final class WorkspaceModel: ObservableObject {
         for forward in forwards { await forward.handle.close() }
         await shell?.close()
         try? await transfer?.close()
-        try? await ssh?.close()
+        // A duplicate's shell runs on the same connection; the connection closes with the last tab that uses it.
+        if let ssh, !allTabs.contains(where: { $0 !== tab && $0.session === ssh }) {
+            try? await ssh.close()
+        }
         try? await jump?.close()
+    }
+
+    /// A new tab with another shell on `original`'s signed-in SSH connection, next to it. Nothing is asked again and
+    /// no password is kept: the server already accepted the connection, and the new tab only opens a channel on it.
+    func openSharedShell(from original: SessionTab) -> SessionTab? {
+        guard let ssh = original.session, original.connected else { return nil }
+        let tab = addTab()
+        copyConnectionSettings(from: original, to: tab)
+        tab.opensAutomatically = true
+        tab.route = original.route
+        tab.routeSessions = original.routeSessions
+        let epoch = UUID()
+        tab.epoch = epoch
+        tab.session = ssh
+        tab.connected = true
+        tab.status = "Connected"
+        tab.hasConnected = true
+        beginHistory(tab, key: tab.signIn == .sessionKey ? tab.sessionKey : nil)
+        noteHistory(tab, .connected)
+        tab.feed(T("Connected to") + " \(KnownHosts.endpoint(host: tab.host, port: Int(tab.port) ?? 22))\n")
+        tab.disconnectWatcher = Task { @MainActor [weak self, weak tab] in
+            await ssh.waitForDisconnect()
+            guard !Task.isCancelled, let self, let tab, tab.epoch == epoch else { return }
+            await self.endConnection(tab, lost: true)
+            self.scheduleReconnect(tab)
+        }
+        startKeepAlive(tab, session: ssh, epoch: epoch)
+        Task { @MainActor [weak self, weak tab] in
+            guard let self, let tab, tab.epoch == epoch else { return }
+            await self.startTerminal(tab)
+        }
+        return tab
+    }
+
+    /// A new SSH form with `original`'s host, port, account and other settings filled in, for a session that was not
+    /// saved and is no longer connected. The password was never kept, so it is asked for again.
+    func openConnectionForm(from original: SessionTab) -> SessionTab {
+        let tab = newConnectionTab(.ssh)
+        copyConnectionSettings(from: original, to: tab)
+        // A plain new connection, which the form can also save.
+        tab.savedSessionID = nil
+        return tab
+    }
+
+    /// Copies what a tab connects with, never a password, passphrase or connection.
+    private func copyConnectionSettings(from original: SessionTab, to tab: SessionTab) {
+        tab.savedSessionID = original.savedSessionID
+        tab.title = original.title
+        tab.renamed = original.renamed
+        tab.environment = original.environment
+        tab.host = original.host
+        tab.port = original.port
+        tab.username = original.username
+        tab.identityPath = original.identityPath
+        tab.useAgent = original.useAgent
+        tab.agentSocket = original.agentSocket
+        tab.forwardsAgent = original.forwardsAgent
+        tab.forwardsX11 = original.forwardsX11
+        tab.confirmsEachConnection = original.confirmsEachConnection
+        tab.useProxy = original.useProxy
+        tab.proxyKind = original.proxyKind
+        tab.proxyHost = original.proxyHost
+        tab.proxyPort = original.proxyPort
+        tab.jumpPath = original.jumpPath
+        tab.sshAlgorithms = original.sshAlgorithms
+        tab.signIn = original.signIn
+        tab.sessionKey = original.sessionKey
+        tab.fileProtocol = original.fileProtocol
+        tab.remoteFolder = original.remoteFolder
+        tab.localFolder = original.localFolder
+        tab.encoding = original.encoding
+        tab.colorScheme = original.colorScheme
+        tab.highlights = original.highlights
     }
 
     public func closeWorkspaceTabs(lockingVault: Bool = true) async {
@@ -1784,6 +1860,19 @@ public final class WorkspaceModel: ObservableObject {
         }
         return try await fileSession(tab)
     }
+
+    /// Before a refresh, makes sure an SSH connection still answers. A connection that died without either side
+    /// noticing would otherwise leave each folder waiting for its request to time out; one that does not answer in
+    /// a few seconds ends as lost, so the tab offers Reconnect at once.
+    func checkConnection(_ tab: SessionTab) async throws {
+        guard let session = tab.session, tab.ftpSecurity == nil else { return }
+        let epoch = tab.epoch
+        guard await session.checkAlive(timeoutSeconds: Self.refreshCheckSeconds), tab.epoch == epoch, tab.connected
+        else { throw WorkspaceError.disconnected }
+    }
+
+    /// How long a refresh waits for the server to answer before treating the connection as lost. Tests shorten it.
+    static var refreshCheckSeconds: Int64 = 8
 
     /// Connected SSH sessions, in the main window and in their own windows.
     var remoteTabs: [SessionTab] {

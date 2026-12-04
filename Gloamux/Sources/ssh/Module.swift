@@ -771,10 +771,15 @@ public actor SSHSession {
             let child = try await openChildChannel(timeoutSeconds: timeoutSeconds) { $0.eventLoop.makeSucceededVoidFuture() }
             try? await child.close().get()
             return true
+        } catch SSHError.commandFailed(Self.channelOpenTimeout) {
+            // The timeout closes the connection, but the close may not have landed yet.
+            return false
         } catch {
             return !closed && channel.isActive
         }
     }
+
+    static let channelOpenTimeout = "channel open timed out"
 
     /// Opens a new session child channel and adds the given handlers to it (used by the file-transfer
     /// module to start the SFTP subsystem). Returns the child channel once its initializer has run.
@@ -788,7 +793,7 @@ public actor SSHSession {
         let promise = channel.eventLoop.makePromise(of: Channel.self)
         let parent = channel
         let timeout = channel.eventLoop.scheduleTask(in: .seconds(timeoutSeconds)) {
-            promise.fail(SSHError.commandFailed("channel open timed out"))
+            promise.fail(SSHError.commandFailed(Self.channelOpenTimeout))
             parent.close(promise: nil)
         }
         defer { timeout.cancel() }

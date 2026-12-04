@@ -224,7 +224,7 @@ extension WorkspaceCommand {
                 return ["id": tab.id.uuidString, "status": "connecting"]
             case "duplicate":
                 guard let copy = owner.duplicateTab(tab)
-                else { throw Usage("Only saved sessions and local terminals can be duplicated.") }
+                else { throw Usage("Only saved sessions, SSH connections and local terminals can be duplicated.") }
                 return ["id": copy.id.uuidString]
             case "window":
                 guard owner.sessionWindows[tab.id] == nil

@@ -140,9 +140,19 @@ final class RemoteTreeState: ObservableObject {
         return isFolder ? selection : parent
     }
 
-    /// Reloads the top folder and every open folder, dropping ones that no longer exist.
-    func refresh(model: WorkspaceModel, tab: SessionTab) async {
+    /// Reloads the top folder and every open folder, dropping ones that no longer exist. `checking` (the Refresh
+    /// button) first makes sure the connection still answers.
+    func refresh(model: WorkspaceModel, tab: SessionTab, checking: Bool = false) async {
         guard let root else { return await open(nil, model: model, tab: tab) }
+        if checking {
+            loading.insert(root)
+            do { try await model.checkConnection(tab) } catch {
+                loading.remove(root)
+                self.error = message(for: error)
+                return
+            }
+            loading.remove(root)
+        }
         for folder in [root] + expanded.sorted() where folder == root || children[folder] != nil || expanded.contains(folder) {
             await load(folder, model: model, tab: tab)
         }
@@ -334,6 +344,10 @@ private struct RemoteTreePanel: View {
             if !tab.connected {
                 if tab.busy {
                     SidebarLoading(title: T("Connecting…"))
+                } else if tab.transportLost {
+                    SidebarMessage(title: T("Connection lost"), symbol: "wifi.exclamationmark") {
+                        Button(T("Reconnect")) { Task { await model.connect(tab) } }
+                    }
                 } else {
                     SidebarMessage(title: T("Connect to browse files"), symbol: "network")
                 }
@@ -419,7 +433,7 @@ private struct RemoteTreePanel: View {
                 Button { open(nil) } label: { Image(systemName: "house").iconHitArea() }.help(T("Home folder"))
                 TextField(T("Remote directory"), text: $pathDraft).textFieldStyle(.roundedBorder).appFont(.system(size: 11))
                     .onSubmit { open(pathDraft) }
-                Button { Task { await tree.refresh(model: model, tab: tab) } } label: {
+                Button { Task { await tree.refresh(model: model, tab: tab, checking: true) } } label: {
                     Image(systemName: "arrow.clockwise").iconHitArea()
                 }
                 .help(T("Refresh"))
@@ -1312,22 +1326,33 @@ private struct TreeParentRow: View {
 /// A spinner and a word, centered in the files panel while a session connects or its first folder loads.
 /// A message in the middle of the file sidebar, both ways. `ContentUnavailableView` kept its own width inside the
 /// sidebar's leading stack, so it sat left of center, and its insets pushed it below the middle.
-private struct SidebarMessage: View {
+private struct SidebarMessage<Action: View>: View {
     let title: String
     let symbol: String
     var detail: String?
+    /// A button under the message, such as Reconnect.
+    @ViewBuilder var action: () -> Action
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol).appFont(.system(size: 28)).foregroundStyle(.secondary)
-            Text(title).appFont(.headline).multilineTextAlignment(.center)
-            if let detail {
-                Text(detail).appFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 10) {
+                Image(systemName: symbol).appFont(.system(size: 28)).foregroundStyle(.secondary)
+                Text(title).appFont(.headline).multilineTextAlignment(.center)
+                if let detail {
+                    Text(detail).appFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .accessibilityElement(children: .combine)
+            action()
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+extension SidebarMessage where Action == EmptyView {
+    init(title: String, symbol: String, detail: String? = nil) {
+        self.init(title: title, symbol: symbol, detail: detail) { EmptyView() }
     }
 }
 

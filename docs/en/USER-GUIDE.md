@@ -325,6 +325,7 @@ Local zsh reports each prompt, command, exit status, and folder. For bash, zsh o
 
 - Tabs shrink to fit the bar, down to an icon. A tab you are not looking at shows a ring when new output arrives.
 - Right-click a tab for **Rename tab**, **Duplicate tab**, **Move tab to new window**, **Read-only**, **Move tab left**, **Move tab right**, and **Close**.
+- **Duplicate tab** opens the same session again next to it. A saved session connects again, and a local terminal starts in the same folder. A connection that was not saved, such as a quick connection, opens another shell on the same signed-in connection without asking for the password; the connection stays open until the last of its tabs closes. Once such a connection has ended, the duplicate is a New connection form with the same host and account, waiting for the password.
 - ⌘1 to ⌘8 select a tab by position, and ⌘9 selects the last. ⇧⌘] and ⇧⌘[ show the next and previous tab.
 - A tab moved to its own window keeps its connection. The button at the right of that window's title bar, or **Window › Move window to tab bar**, puts it back.
 
@@ -352,6 +353,7 @@ Use **File › New Window** (⌘N), or right-click the Dock icon and choose **Ne
 - **Upload** in the sidebar title sends files to the selected folder. You can also drop Finder files on a folder.
 - Right-click for **Open**, **Expand** or **Collapse**, **Quick Look**, **Download**, **Rename**, **Delete**, **New folder**, **Show in Finder**, and **Copy path**.
 - **Follow terminal folder**, at the bottom, keeps the tree on the shell's current folder. It is off by default.
+- **Refresh** first checks that the connection still answers. If the server does not answer within a few seconds, for example after the network dropped, the session ends as lost at once and the sidebar shows **Connection lost** with **Reconnect**, instead of each folder waiting to time out. **Refresh** in File Transfer checks the same way.
 - Drag the sidebar's edge to resize it.
 
 ### Transfer progress

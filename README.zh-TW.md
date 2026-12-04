@@ -4,7 +4,7 @@
 
 **macOS 原生的 SSH、檔案傳輸與遠端桌面工作區。**
 
-目前版本：**Gloamux 1.9.2 (build 27)**。
+目前版本：**Gloamux 1.9.3 (build 28)**。
 
 Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可以並排，伺服器的檔案就在 shell 旁邊，Windows 或 Mac 桌面也能開在分頁裡。它是以 Swift 打造的 Mac 原生 App，資料全部留在你的 Mac 上，並附有 `gloamux` 命令列。
 

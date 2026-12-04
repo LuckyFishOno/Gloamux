@@ -56,22 +56,50 @@ extension WorkspaceModel {
         tabs = reordered
     }
 
-    /// Whether the tab can be opened again: a saved session, or a plain local terminal.
+    /// Whether the tab can be opened again: a saved session, a connected SSH session that was not saved, or a plain
+    /// local terminal.
     func canDuplicate(_ tab: SessionTab) -> Bool {
-        if let id = tab.savedSessionID {
-            return sessionTree.node(id) != nil
+        if let id = tab.savedSessionID, sessionTree.node(id) != nil {
+            return true
         }
-        return tab.isLocal && tab.container == nil
+        if sharesConnection(tab) || reopensForm(tab) {
+            return true
+        }
+        return tab.savedSessionID == nil && tab.isLocal && tab.container == nil
     }
 
-    /// Opens the same session again in a new tab next to it. A saved session connects again; a local shell starts in
-    /// the folder the original is in, and a local command runs again.
+    /// An SSH session that was not saved and is not connected now, such as a quick connection after it timed out. Its
+    /// duplicate is a new form with the same host and account, waiting for the password.
+    func reopensForm(_ tab: SessionTab) -> Bool {
+        unsavedSSH(tab) && !tab.connected && !tab.busy && !tab.host.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func unsavedSSH(_ tab: SessionTab) -> Bool {
+        !tab.isLocal && tab.ftpSecurity == nil && tab.desktop == nil && tab.container == nil && !tab.showsFiles
+            && NewConnectionType.usesSSHForm(tab.newConnectionType)
+            && (tab.savedSessionID.map { sessionTree.node($0) == nil } ?? true)
+    }
+
+    /// An SSH terminal that is signed in and has no saved session to connect from, such as a quick connection. Its
+    /// duplicate opens another shell on the same connection, so nothing is asked again and no password is kept.
+    func sharesConnection(_ tab: SessionTab) -> Bool {
+        unsavedSSH(tab) && tab.connected && tab.session != nil
+    }
+
+    /// Opens the same session again in a new tab next to it. A saved session connects again; a connected session that
+    /// was not saved opens another shell on its connection, and one no longer connected opens its form again for the
+    /// password; a local shell starts in the folder the original is in, and
+    /// a local command runs again.
     @discardableResult
     func duplicateTab(_ tab: SessionTab? = nil) -> SessionTab? {
         guard let tab = tab ?? selected, canDuplicate(tab) else { return nil }
         let copy: SessionTab?
         if let id = tab.savedSessionID, let node = sessionTree.node(id) {
             copy = openSaved(node)
+        } else if sharesConnection(tab) {
+            copy = openSharedShell(from: tab)
+        } else if reopensForm(tab) {
+            copy = openConnectionForm(from: tab)
         } else {
             let runsCommand = tab.localLaunch?.arguments.contains("-c") == true
             let launch = runsCommand
