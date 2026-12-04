@@ -2,17 +2,9 @@
 
 [English](DATA-PROTECTION.md) · [繁體中文](../zh-TW/DATA-PROTECTION.md) · [Back to README](../../README.md)
 
-The [verification record](VERIFICATION.md) includes the November 25, 2026 local serial/terminal checks and the November 24 full application stress baseline.
-
-Reviewed on November 21, 2026, against the 0.10.0 working tree, and rechecked against the 1.1 (build 2) source, including in-app updates, on November 23, 2026, and against the 1.2 (build 3) and 1.3 (build 6) changes on November 24, 2026, and against the 1.5 (build 16) changes on November 26, 2026: paste history, ZMODEM downloads, inline images, line timestamps, and the language variables offered to SSH servers. The browser panel, new in 1.6 (build 17), was checked on November 27, 2026, and adds the rows for its website data, sign-ins, and downloads. Window video, new in 1.7 (build 18), was checked on November 27, 2026, and adds its row: files in Downloads by default, listed in `videos.json`. The 1.3 jump host list stores only session IDs in `sessions.json`; secrets typed for each jump host stay in memory and are cleared when the connection starts, and the route check reads `$SSH_CONNECTION` from each server only when asked. This inventory lists the data Gloamux stores or handles and its current protection. It also covers planned features from the [roadmap](ROADMAP.md) and [feature backlog](FEATURE-BACKLOG.md).
-
-The 1.3.2 (build 8) serial-discovery change was checked against this inventory. Discovery reads local device paths and IOKit USB ancestry; it neither opens a serial port nor makes a network request. Device paths are held in memory and enter `sessions.json` only when a connection is saved, under the catalog's existing protection. A USB device path can contain the adapter's identifier.
-
-The 1.4 (build 9) changes were checked against this inventory on November 25, 2026. They add `connection-history.jsonl` and session keys held in memory; both are listed below. 1.4.1 (build 10) adds no stored data. 1.4.2 (build 11) adds commands, routes, port forwarding, and file changes to `connection-history.jsonl`, and 1.4.3 (build 12) adds how each `ssh` run in a terminal went; they are listed below.
-
 ## Protection classes
 
-These are protection targets. The current-storage table records what the implementation provides and the recorded protection gaps. Later additions and their review dates are identified above; the November 30 functional checks are not a new complete security audit.
+These are protection targets. The current-storage table records what Gloamux provides today and the gaps that remain; the protection work lists what is planned.
 
 | Class | Meaning | Required protection |
 |---|---|---|
@@ -61,22 +53,21 @@ Gloamux stores working files in `~/Library/Application Support/Gloamux`. The dir
 | Language | `UserDefaults` | L | System defaults. | None. |
 | Update preferences and last check time | `UserDefaults` (`SUEnableAutomaticChecks`, `SULastCheckTime`) | L | System defaults. The app's `Info.plist` turns the daily check on without asking; a user who turns it off keeps that choice in `UserDefaults`. Sparkle downloads the feed and the DMG from GitHub over HTTPS and installs only a DMG whose EdDSA signature matches `SUPublicEDKey`. The request User-Agent includes the app and Sparkle versions. GitHub receives the request and source IP. System profiling is disabled by default. The feed and release notes use HTTPS. The DMG carries the EdDSA signature. See [Sparkle settings](https://sparkle-project.org/documentation/customization/). | Builds are ad hoc signed, not notarized. The signing key lives in the release maintainer's login Keychain; losing it means users must reinstall by hand. |
 
-### Explicit feedback submission
+### Feedback
 
-`gloamux feedback`, new in 1.9 (build 25) and checked on December 3, 2026, sends only explicitly supplied feedback, an optional contact email, rating/problem area, source (`cli`) and app version to the project's HTTPS feedback service. `--dry-run` is local only. The shared client attaches no terminal output, host list, credentials or logs and persists no submission history locally. Network requests use an ephemeral URLSession. Submitted reports are retained in Cloudflare D1 and notification emails go to the owner's verified mailbox; neither is an end-to-end encrypted vault, and users should review text before sending. The service uses the network address for approximate rate limiting without inserting it into the feedback table; Cloudflare platform logs follow account settings. The schema migration applied on December 3 kept the previous table as a backup, to be dropped after a grace period. There is no automatic deletion/retention schedule or notification retry queue. The App's **Send Feedback** and **Report Problem** windows use the same client and send the same fields with source `menu`, `palette`, or `prompt`; general feedback from the App carries no email. A draft stays in memory until it is sent or cancelled and is not written to disk. The feedback reminder keeps only dates and counts in `UserDefaults` (`Gloamux.feedback.*`) and sends nothing; no background telemetry is introduced. The current rollout uses the owner's existing free plan; paid services are deferred.
-
-### Other findings
-
-- `writePrivate` creates its temporary file as `0600` with `O_EXCL | O_NOFOLLOW` and renames it into place, so no file is ever readable by other users. Folders are created as `0700`, but an existing folder with wider permissions is not corrected. Verify directory permissions on launch.
-- The vault salt uses `UInt8.random(in:)`, which uses the system random generator on Apple platforms. Use `SecRandomCopyBytes` or `SymmetricKey(size:)` explicitly so the source of randomness is clear in review.
-- The vault file has no version-bound integrity check over the full set of entries. An attacker who can write the file can delete or roll back individual entries.
+**Help › Send Feedback**, **Help › Report Problem**, and `gloamux feedback` send only what you type, an optional contact email (problem reports only from the app), the rating or problem area, where it was sent from, and the app version, over HTTPS to the project's feedback service. Nothing from terminals, hosts, credentials, or logs is attached, and no submission history is kept on this Mac; a draft stays in memory until it is sent or cancelled. Submissions are kept in the service's database and notify the author by email, so review the text before sending. The service uses the network address only for rate limiting and does not store it with the feedback. The feedback reminder keeps only dates and counts in `UserDefaults` (`Gloamux.feedback.*`) and sends nothing.
 
 ## Protection work
 
-Key generation, agent forwarding, keyboard-interactive sign-in, alternate protocols, cloud discovery, CLI, MCP, logs, runbooks, backup, and updates already ship. The table records proposed protection requirements and future extensions for these areas. Current behavior and remaining gaps are recorded above.
+The current gaps, and protection targets for areas that ship or are planned.
 
 | Area | Data | Class | Protection target |
 |---|---|---|---|
+| Vault format | `password-vault.json` | S1 | Version 2: a random 256-bit data key wrapped by the master password (Argon2id, or PBKDF2-HMAC-SHA256 with at least 600,000 iterations) and optionally by a Touch ID Keychain item. Bind each entry ID as AES-GCM associated data, add a MAC over the entry list and a version counter against deletion or rollback, and migrate version 1 at the first unlock. Generate the salt with `SecRandomCopyBytes`. |
+| Host trust | `known-hosts.json`, session catalog | I | Add an HMAC with a Keychain key. Treat a failed check as an untrusted host and ask again with a clear warning. |
+| Lock policy | Vault key, remembered passwords | S1 | Lock after a configurable idle time, on sleep, screen lock, and quit, and clear remembered session passwords on lock. |
+| Memory handling | Secrets in memory | S1 | Keep secrets in byte buffers and overwrite them after use. Keep them out of view-state restoration, undo stacks, and diagnostics. |
+| File handling | Workspace folder, SFTP partial files | S2 | Verify `0700` on the workspace folder at launch, correcting a wider existing folder. Create SFTP partial files as `0600`. |
 | Key manager, generation, import, and conversion | Private keys and passphrases | S1 | Write only encrypted OpenSSH keys or vault entries. Never write a temporary plaintext key to disk. |
 | SSH agent and agent forwarding | Agent socket access | S1 | Forward only per session after explicit approval. Show the active forwarding state. |
 | Keyboard-interactive, MFA, and saved login prompts | Answers, OTP seeds | S1 | Store only in the vault. Never store one-time codes. |
@@ -91,31 +82,3 @@ Key generation, agent forwarding, keyboard-interactive sign-in, alternate protoc
 | Backup, restore, and team export | Workspace | S2 | Encrypt backups with a user-chosen password. Team exports contain no credentials or host trust. |
 | Crash reports and diagnostics | Memory, state | S1 risk | Strip terminal buffers, secrets, and file paths. Ask before sending. |
 | Updates | Application code | I | Sparkle with EdDSA signatures is built in starting with Gloamux 1.1. Notarization is still planned. |
-
-## Recommended design
-
-1. **Vault version 2.** Generate a random 256-bit data key. Wrap it with a key derived from the master password and, optionally, with a Keychain item that requires Touch ID. Use Argon2id, or PBKDF2-HMAC-SHA256 with at least 600,000 iterations if a dependency is not acceptable. Bind each entry's ID as AES-GCM associated data. Add a MAC over the entry list and a version counter. Migrate version 1 vaults on the first unlock.
-2. **Host trust integrity.** Add an HMAC to `known-hosts.json` with a key stored in the Keychain. Treat a failed check as an untrusted host and prompt again with a clear warning.
-3. **Lock policy.** Lock after a configurable idle time, on sleep, on screen lock, and on quit. Clear remembered session passwords on lock.
-4. **Memory handling.** Keep secrets in `Data` or byte buffers where possible and overwrite them after use. Do not place secrets in view-state restoration, undo stacks, or diagnostics.
-5. **File handling.** Private files are already created as `0600` directly. Verify `0700` on the workspace directory at launch. Create SFTP partial files with `0600`.
-
-## Verification
-
-The checks below describe verification for the proposed protection changes. Vault version 2 and tamper protection are still open.
-
-- Unit tests: vault version 2 round trip, entry swap and rollback detection, wrong password, migration from version 1, and lock on each trigger.
-- Tamper tests for `known-hosts.json` and the session catalog.
-- A scan of logs, recordings, crash output, CLI output, and MCP responses for test secrets after each feature that adds a new output path. Window videos are pictures and cannot be scanned this way; they are kept out of every automatic path and made only on request.
-- Manual check that Time Machine copies contain no plaintext S1 data.
-
-## Decisions needed
-
-- **Decided 2026-12-02: no encrypted workspace store in the current plan.** The session catalog, quick commands, logs, recordings, runbooks and history stay in files only the user can read (`0600` in `0700` folders), without encryption. Passwords and keys stay in the vault or `saved-sign-ins.json` as described above.
-- **Decided 2026-11-21: the vault is optional and outranks the per-session check.** Without a vault, a password that signs in is remembered in `saved-sign-ins.json` and connects again without a prompt, also after a restart; a session with **Confirm each connection with Touch ID** (on for new sessions) asks each time. The original plan moved remembered passwords into the vault and deleted `saved-sign-ins.json`. The revised decision below supersedes that storage behavior. While the vault is unlocked, sessions skip the per-connection confirmation.
-- **Decided 2026-11-21 (revised): a locked vault brings back the per-session check, and `saved-sign-ins.json` stays.** Creating the vault no longer moves remembered passwords into it. While the vault is locked, a session set to ask on every connection asks (Touch ID or the Mac password), and other sessions connect with the copy on this Mac, so locking the vault does not protect those copies. A password that only the locked vault holds is read with Touch ID for that connection; the vault stays locked.
-
-- ~~Default unlock~~ **Decided 2026-11-20: both.** The master password always works and is required to create the vault and after a restart or a Touch ID failure. The local 0.10.0 build uses a Secure Enclave-protected key in memory for Touch ID during the same app launch. This works with ad hoc signing.
-- Minimum master password length. The current policy is 6 to 50 characters.
-- Whether the session catalog and quick commands are encrypted by default, which requires unlocking before the session tree appears.
-- Whether vault sync through iCloud is offered at all.

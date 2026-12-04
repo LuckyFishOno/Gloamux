@@ -6,9 +6,9 @@
 
 目前版本：**Gloamux 1.9.2 (build 27)**。
 
-Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可以並排，伺服器的檔案就在 shell 旁邊，Windows 或 Mac 桌面也能開在分頁裡。它以 Swift、SwiftUI 和 AppKit 打造，資料全部留在你的 Mac 上，並提供 `gloamux` 命令列管理連線、控制終端、傳輸檔案和設定工作區。遠端桌面的鍵盤與指標輸入使用 App，密碼庫建立、解鎖和機密顯示也由 App 處理。
+Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可以並排，伺服器的檔案就在 shell 旁邊，Windows 或 Mac 桌面也能開在分頁裡。它是以 Swift 打造的 Mac 原生 App，資料全部留在你的 Mac 上，並附有 `gloamux` 命令列。
 
-> **免費下載。** Gloamux 1.9 是免費版的最後一個功能版本，之後維持免費，並持續推出 1.9.x 修正版。原始碼公開供檢視，尚未採用開源授權。未來可能推出付費版本。[查看授權說明](#授權狀態)。
+> **免費下載。** 原始碼公開供檢視，尚未採用開源授權，[查看授權說明](#授權狀態)。
 
 <p align="center">
   <a href="https://github.com/LuckyFishOno/Gloamux/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/LuckyFishOno/Gloamux?display_name=tag"></a>
@@ -31,11 +31,7 @@ Gloamux 把伺服器收進同一個視窗：連線用資料夾整理，終端可
   ·
   <a href="#安裝">安裝</a>
   ·
-  <a href="#第一次開啟">第一次開啟</a>
-  ·
   <a href="#命令列">命令列</a>
-  ·
-  <a href="#從原始碼建置">從原始碼建置</a>
   ·
   <a href="https://github.com/LuckyFishOno/Gloamux/issues">回報問題</a>
 </p>
@@ -104,39 +100,23 @@ Claude Code 等 AI 代理只能使用你允許的連線。單純的唯讀指令�
 
 [使用手冊](docs/zh-TW/USER-GUIDE.md)逐步說明每項功能，並列出所有選單項目、快捷鍵、設定和指令。
 
-## 系統需求
-
-- macOS 14 以上
-- Apple 晶片的 Mac（M1 或更新）
-
-目前不支援 Intel Mac。
-
 ## 安裝
 
+Gloamux 需要 macOS 14 以上、Apple 晶片的 Mac（M1 或更新）。
+
 1. 下載最新的 [`Gloamux.dmg`](https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg)。
-2. 打開磁碟映像檔。
-3. 把 **Gloamux.app** 拖到 **Applications**。
-4. 從「應用程式」打開 **Gloamux**。
+2. 打開磁碟映像檔，把 **Gloamux.app** 拖到 **Applications**。
+3. 從「應用程式」打開 **Gloamux**。
 
 ## 第一次開啟
 
-可下載的版本是 ad hoc 簽署，沒有經過 Apple 公證，所以第一次開啟時 macOS 會要你確認。請依下方步驟核可這個版本。
-
-如果 macOS 顯示 **無法打開「Gloamux」**：
+下載的版本沒有經過 Apple 公證，所以第一次開啟時 macOS 會要你確認一次。如果 macOS 顯示 **無法打開「Gloamux」**：
 
 1. 按 **完成**。
-2. 打開 **系統設定**。
-3. 進入 **隱私權與安全性**。
-4. 捲到 **安全性**。
-5. 在 Gloamux 那一列按 **強制打開**。
-6. 如果 macOS 要求，就驗證身分。
-7. 按 **打開**。
+2. 打開 **系統設定 › 隱私權與安全性**，捲到 **安全性**。
+3. 在 Gloamux 那一列按 **強制打開**，如果要求就驗證身分，再按 **打開**。
 
-確認過一次之後，Gloamux 就能正常開啟。若想略過這一步，可以[從原始碼建置](#從原始碼建置)。
-
-## 更新
-
-Gloamux 1.1 以後的版本會自己更新。選 **Gloamux › 檢查更新**，或讓 Gloamux 每天檢查一次：第二次開啟時它會詢問，之後可在 **設定 › 一般** 的 **自動檢查更新** 改變選擇。Gloamux 會顯示更新內容，用它的簽署金鑰驗證下載的檔案，安裝後重新開啟。Gloamux 1.0 沒有更新功能，請用安裝時的方式，以新版 DMG 替換一次。
+之後 Gloamux 就能正常開啟，並透過 **Gloamux › 檢查更新** 自己更新。
 
 ## 開始使用
 
@@ -152,57 +132,28 @@ App 內附 `gloamux` 指令，`gloam` 是它的簡寫：
 
 ```sh
 export PATH="/Applications/Gloamux.app/Contents/Resources/bin:$PATH"
-```
 
-```sh
 gloamux sessions list
-gloamux sessions add "Work server" ssh server.example.com deploy
-gloamux sessions options "Work server" jump=Bastion x11=on
 gloamux ssh "Work server"
 gloamux files get --session "Work server" /var/log/app.log ./app.log
-gloamux files put --session "Work server" ./build.tar.gz /srv/releases/ --overwrite
-gloamux sessions from-sftp "Report gateway" 'sftp -P 4997 KEY@gateway.example.com'
-gloamux sftp "Report gateway"
-gloamux history list
-gloamux tabs list
 gloamux tabs run TAB_ID "uptime"
-gloamux tabs read TAB_ID 50
-gloamux forwards start TAB_ID local 8080 localhost 80
-gloamux web show https://192.0.2.10
-gloamux hosts discover bonjour
-gloamux settings set terminal.font-size 14
-gloamux config export ~/Gloamux.gloamuxconfig
 ```
 
-`gloamux files` 支援 SFTP、SCP、FTP，以及明確和隱含 FTPS，並沿用已存連線的登入方式、代理、跳板和主機信任。一次性的密碼用 `--password-stdin`，只為這次指令解鎖密碼庫用 `--vault-password-stdin`，第一次連的伺服器可用 `--host-key` 帶入你核對過的指紋。這些臨時提供的憑證都不會被儲存。
-
-`gloamux sftp` 登入一次後就能下 `sftp` 指令，可用已存連線、一般的 `sftp` 選項，或用 `--command` 讀入整段貼上的指令。`gloamux history` 可列出、匯出和移除連線歷史。
-
-`gloamux tabs`、`gloamux web` 和 `gloamux commands send|run` 會操作正在執行的 App；`gloamux tabs list` 列出的分頁 ID 在每個視窗都能用。管理指令回傳 JSON，檔案指令可加 `--json`。結束代碼：0 成功、1 操作失敗、2 用法錯誤、130 表示被 Ctrl-C 中止。執行 `gloamux --help`，或用 `gloamux <指令> --help` 看各指令說明。
-
-使用手冊的[命令列一覽](docs/zh-TW/USER-GUIDE.md#20-命令列一覽)列出所有指令。
-
-Shell 補全：Zsh 先執行 `autoload -Uz compinit && compinit`，再執行 `source <(gloamux completion zsh)`；Bash 把 `gloamux completion bash` 存成檔案後 `source` 它。
+執行 `gloamux --help`，或看使用手冊的[命令列一覽](docs/zh-TW/USER-GUIDE.md#20-命令列一覽)。
 
 ### AI 代理（MCP）
 
-`gloamux mcp` 讓 AI 代理透過 [Model Context Protocol](https://modelcontextprotocol.io) 使用 Gloamux。在 **設定 › AI 代理** 開啟它，選擇代理可以使用的連線，再把那裡顯示的指令加到代理，例如：
+在 **設定 › AI 代理** 開啟它，選擇代理可以使用的連線，再把那裡顯示的指令加到代理，例如：
 
 ```sh
 claude mcp add gloamux -- /Applications/Gloamux.app/Contents/Resources/bin/gloamux mcp
 ```
 
-代理可以列出和開啟允許的連線、讀取你分享的輸出，並在 SSH 連線上執行指令，拿到輸出和結束碼。指令要你在 Gloamux 裡看過才會執行，除非你讓某個連線的 `ls`、`df` 等單純唯讀指令自動執行；正式環境的連線一律要先看過。代理拿不到密碼或金鑰。`gloamux agents status|history|clear-history|review|revoke|off` 可查看及縮小權限。
+代理能做什麼、審核怎麼運作，請見使用手冊的[AI 代理](docs/zh-TW/USER-GUIDE.md#15-ai-代理mcp)。
 
 ## 從原始碼建置
 
-### 需要
-
-- 執行 macOS 14 以上的 Apple 晶片 Mac
-- 含 macOS SDK 的 Xcode
-- Rust 1.94 以上（RDP 和 VNC 引擎使用）
-
-### 建置
+需要含 macOS SDK 的 Xcode，以及 Rust 1.94 以上。
 
 ```sh
 git clone https://github.com/LuckyFishOno/Gloamux.git
@@ -211,54 +162,26 @@ cd Gloamux
 open build/Gloamux.app
 ```
 
-只建置命令列：`swift build --package-path Gloamux --product gloamux`。
+原始碼結構和測試請見[開發指南](docs/zh-TW/DEVELOPMENT.md)。
 
-### 執行測試
+## 隱私
 
-```sh
-swift test --package-path Gloamux
-cd Gloamux/RDP && cargo test --release
-```
-
-Swift 測試約有 690 項，包含本機回送的 SSH、SFTP、FTP 和轉發伺服器。少數需要指定遠端主機或 Xshell 範例檔的測試，在沒有這些條件時會略過。
-
-## 本機資料與隱私
-
-Gloamux 的資料都放在你的 Mac 上：
-
-```text
-~/Library/Application Support/Gloamux
-```
-
-已存連線、主機金鑰、快速指令、操作手冊、錄影和記錄檔都在這裡。登入成功的密碼由 Secure Enclave 金鑰保護，或放進以主密碼加密的密碼庫。匯出檔和設定備份不含這台 Mac 記住的密碼。Gloamux 不用帳號，也不送出分析或遙測；網路請求包含你開啟的伺服器、要求瀏覽的網頁、搜尋與下載，以及可選的已存主機連線檢查，這項可以在 **設定 › 安全** 關閉，以及每天向 GitHub 檢查一次新版本，這項可以在 **設定 › 一般** 關閉。完整清單請見[資料保護](docs/zh-TW/DATA-PROTECTION.md)。
-
-Gloamux 曾名為 Termac，更早叫 MShell。第一次啟動會從最近一個舊名稱搬移資料和設定，舊的匯出檔也能照常匯入。
+Gloamux 的資料都放在你的 Mac 上（`~/Library/Application Support/Gloamux`），不用帳號，也不送出分析或遙測。密碼由 Secure Enclave 或可選的主密碼密碼庫保護，匯出時不含密碼。詳情請見[資料保護](docs/zh-TW/DATA-PROTECTION.md)。
 
 ## 文件
-
-Gloamux 1.9 已於 2026 年 12 月 3 日通過完整 Swift 測試、所有指令群組的功能檢查與壓力測試，範圍和待驗證項目見[驗證紀錄](docs/zh-TW/VERIFICATION.md)。
 
 每份文件都有英文版和繁體中文版，分別放在 [`docs/en`](docs/en) 和 [`docs/zh-TW`](docs/zh-TW)。
 
 | 文件 | 內容 |
 |---|---|
 | [使用手冊](docs/zh-TW/USER-GUIDE.md) | 逐步說明每項功能，並附選單、快捷鍵、設定和指令一覽 |
-| [資料保護](docs/zh-TW/DATA-PROTECTION.md) | Gloamux 儲存哪些資料、如何保護，以及規劃中的項目 |
+| [資料保護](docs/zh-TW/DATA-PROTECTION.md) | Gloamux 儲存哪些資料、如何保護 |
 | [開發指南](docs/zh-TW/DEVELOPMENT.md) | 原始碼結構、架構、測試和第三方授權聲明 |
-| [發布流程](docs/zh-TW/RELEASING.md) | 更新文件、建置 DMG 和發布新版 |
-| [路線圖](docs/zh-TW/ROADMAP.md)和[功能待辦](docs/zh-TW/FEATURE-BACKLOG.md) | 已完成和接下來的工作 |
+| [路線圖](docs/zh-TW/ROADMAP.md) | 每個版本加了什麼，以及接下來的工作 |
+| [驗證紀錄](docs/zh-TW/VERIFICATION.md) | 每個版本測了哪些項目 |
+| [發布流程](docs/zh-TW/RELEASING.md) | 建置 DMG 和發布新版 |
 | [配色清單](docs/zh-TW/THEME-INVENTORY.md) | 內建配色主題的來源 |
 
 ## 授權狀態
 
-Gloamux 目前提供免費下載試用；1.9 是免費版的最後一個功能版本，之後的修正以 1.9.x 版本發布。Gloamux 尚未採用 MIT 或其他開源授權。公開原始碼供檢視；如需修改、重新散布或商業利用，請先聯絡作者取得授權。第三方元件仍適用各自的授權，詳見[第三方授權聲明](docs/zh-TW/DEVELOPMENT.md#第三方授權聲明)。
-
-未來會依社群回饋考慮推出付費版本，目前尚未決定定價與授權條款。現階段免費提供，不代表承諾永久免費或免費更新。
-
-## 參與貢獻
-
-歡迎在 GitHub 回報問題和提出功能建議；1.9 起也能直接在 App 裡回報：**說明 › 回報問題** 會送出問題回報，可選填 Email 方便回覆；**說明 › 傳送意見** 可以給星等並留言。兩者都不會附上終端、主機或檔案的任何內容。提交程式碼前，請先開 Issue 討論修改內容並確認貢獻條款，包括是否可用於未來可能推出的付費版本。回報時附上 macOS 版本、Mac 機型、連線種類（SSH、SFTP、RDP、VNC 等）、知道的話也附上伺服器軟體，介面問題請附截圖或短片。請拿掉不想公開的主機名稱、使用者名稱和金鑰。
-
-如果 Gloamux 對你有幫助，幫專案按個星星，能讓更多 Mac 使用者找到它。
-
-Gloamux 是獨立專案，與 Apple、Microsoft、NetSarang 或 Mobatek 沒有關聯，也未獲其背書。macOS 是 Apple Inc. 的商標。Xshell、MobaXterm、Windows 和 Remote Desktop 是各自擁有者的商標。
+Gloamux 目前提供免費下載試用；Gloamux 尚未採用 MIT 或其他開源授權。公開原始碼供檢視；第三方元件仍適用各自的授權，詳見[第三方授權聲明](docs/zh-TW/DEVELOPMENT.md#第三方授權聲明)。

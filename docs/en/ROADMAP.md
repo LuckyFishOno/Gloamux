@@ -2,53 +2,26 @@
 
 [English](ROADMAP.md) · [繁體中文](../zh-TW/ROADMAP.md) · [Back to README](../../README.md)
 
-The [verification record](VERIFICATION.md) includes the November 25, 2026 local serial/terminal checks and the November 24 full application stress baseline.
+Current release: **Gloamux 1.9.2 (build 27)**. The app and the command line ship together, and Gloamux updates itself from 1.1. The [verification record](VERIFICATION.md) has what was tested for each release.
 
-The [feature backlog](FEATURE-BACKLOG.md) tracks documented workflows from Xshell 8 and MobaXterm 26.6, including their macOS counterparts. Tabby and Termius inform workspace navigation and appearance.
+## Releases
 
-Current release is **Gloamux 1.9.2 (build 27)**, a fix release of 1.9, the final feature release of the free version. Later fixes ship as 1.9.x releases. The application and CLI ship together, and Sparkle updates are available from 1.1.
-
-Included in 1.9.2 (build 27): AI agent fixes found by testing with a real MCP client: `systemctl -H` and `-M` forms no longer run as read-only commands; a command waiting for review no longer brings Gloamux in front of the app you are using; `gloamux mcp` answers an agent's other calls while a command waits; at most 20 commands wait for review and a command not reviewed in 15 minutes expires; repeated requests show once in **Activity** with a count, and refused requests, also those made while the workspace is locked, are kept; terminal control characters are removed from command output before it reaches the agent. Dialog buttons in narrow places, such as the certificate card in the browser panel, stack instead of being cut and widening the panel. See the [verification record](VERIFICATION.md).
-
-Included in 1.9 (build 25): AI agents' `run_command`, which returns a command's output and exit status after review, or at once for plain read-only commands in a session that allows them (never in production); **Help › Send Feedback** and **Help › Report Problem** windows, an occasional reminder to rate Gloamux, `gloamux feedback`, and **Help › Gloamux Help** opening the user guide; the command-line fixes and additions from the GUI and command-line comparison; click to move the cursor in a command and ↑ and ↓ between the lines of a multi-line command; VT100 and VT220 compatibility checked with vttest (line drawing in G0 and G1, the British set, REP, horizontal scrolling, newline mode, soft reset, and the reports vttest asks for); fixes found by parser fuzzing (a crash on a zero-width character that cannot join the one before it, half-erased wide characters, and a stray replacement character after a cut UTF-8 sequence); `updates.check-automatically` on the command line; Import of all settings quitting and reopening as it should; and the Swift, Rust and website style baselines. See the [verification record](VERIFICATION.md).
-
-Included in 1.8 (build 19): the Recordings window keeps a history of window videos. A video moved or deleted in the Finder stays on the list marked **File not found** until it is removed, **Clear History** empties the list and keeps the files, each video shows a thumbnail, its name, and when it started, and `gloamux videos` gains `forget`, `clear`, and `exists`. See the [verification record](VERIFICATION.md).
-
-Included in 1.7 (build 18): window videos (the whole workspace window as MP4 or MOV, without sound, saved in Downloads by default, with `gloamux videos`); each toolbar button in the Default layout shows its own tooltip, where the Browser, Files, Quick commands, and Color theme buttons all showed "Browser"; and **File Transfer** and the **Session Log** keep room for their columns beside a wide right panel, keep the transfer arrows centered, and show the log one column at a time when the window is narrow. See the [verification record](VERIFICATION.md).
-
-Included in 1.6 (build 17): the kitty graphics protocol, the terminal's size in pixels for image programs, faster CJK text (about 19 to about 70 MB/s), a fix for a reconnected terminal that wrote over the earlier connection's text, a fix for an open remote desktop tab that kept its old host and port after its saved session was edited, and a browser panel beside the terminal: WebKit pages as tabs in the panel header, in a panel you can drag as wide as the window. See the [verification record](VERIFICATION.md).
-
-Included in 1.5 (build 16): keyboard copy mode, paste history, line timestamps, sixel and iTerm2 inline images, ZMODEM (`sz` and `rz`), a dropdown window on a hotkey, copy on select, middle-click paste, word characters for double-click, paste trimming and joining, ligatures, line and character spacing, minimum contrast, wide ambiguous-width characters, a Dock bounce on the bell, xterm keys for Shift, Option, and Control combinations, Compatible SSH key exchanges (`diffie-hellman-group16-sha512` and `group14-sha256`), the Mac's `LANG` and `LC_*` offered to SSH shells, and fixes for EC keys in PKCS#8 files and for clicks that selected a line while output arrived.
-
-Included in 1.4.6 (build 15): **Settings › Terminal › New tabs open** chooses what the **+** buttons open, Terminal settings are grouped under headings, pickers stay open after a click on their name, and the terminal keeps its whole screen in view.
-
-Included in 1.4.5 (build 14): Gloamux checks for a new version once a day by default.
-
-Included in 1.4.4 (build 13): session tree drag and drop that keeps working while the list scrolls, folders that change places, Mac sidebar keys in the session tree, and consistent dialog buttons.
-
-Included in 1.4.3 (build 12): the **Session Log** records whether each `ssh` run in a terminal connected or failed, with the reason.
-
-Included in 1.4.2 (build 11): the **Session Log** records the commands run in each connection, the jump hosts and proxy it went through, port forwarding, and file changes.
-
-Included in 1.4.1 (build 10): the connection history is a third view in the Default toolbar, **Session Log**, with buttons in Classic and Workbench.
-
-Included in 1.4 (build 9): sessions saved from a pasted `sftp` command, sign-in with a session key, connection history, `gloamux sftp` and `gloamux history`, and a sign-in fix for names whose first address refuses the connection.
-
-Included in 1.3.2 (build 8): the serial form discovers devices on opening and refreshes while visible, fills a blank new target for one USB adapter, and preserves saved or typed paths. Terminal resets now keep the current grid size after resizing, preventing an out-of-bounds redraw. See the [verification record](VERIFICATION.md).
-
-Latest verification: the 1.9 release entry and the December 2 and 3 entries in the [verification record](VERIFICATION.md), including the GUI and command-line comparison outside Settings. Control-key and XQuartz fixes ship in 1.8.5 (build 24). Release packaging checks are recorded separately in VERIFICATION; longer-term backlog items are separate.
-
-## First milestones
-
-1. Establish the shared application operations and product CLI with saved session listing and connection by profile.
-2. Extend the CLI file commands with the remaining file workspace operations.
-3. Extend the CLI with remaining GUI operations and live workspace controls.
-4. Extend the same shared operations to the local MCP server and the next connection types.
+| Version | What it added |
+|---|---|
+| 1.9.2 | AI agent review fixes found with a real MCP client, and dialog buttons that fit narrow places |
+| 1.9.1 | A simpler confirmation after sending feedback or a problem report |
+| 1.9 | AI agents run commands after review, feedback and problem reports in the app, the command cursor, and VT100/VT220 fixes |
+| 1.8.1–1.8.5 | Fixes for Saved passwords, the Recordings and Runbooks windows, Control keys, and XQuartz |
+| 1.8 | A history of window videos in the Recordings window |
+| 1.7 | Window videos, toolbar tooltips, and File Transfer and Session Log layouts for narrow windows |
+| 1.6 | The browser panel, kitty graphics, and faster CJK text |
+| 1.5 | Copy mode, paste history, line timestamps, inline images, ZMODEM, a dropdown window, and Compatible SSH key exchanges |
+| 1.4 | SFTP gateways with session keys, and the Session Log of every connection |
 
 ## Command line and MCP
 
 - [x] **CLI parity for supported operations.** Provide `gloamux` commands for app operations in scope. Cover session and folder management, import, authentication and host-key review, terminal and tab control, file transfers, forwarding, saved commands, appearance, and workspace preferences. Apply the same requirement to each new connection type. Commands that display a window can ask the running app to open or arrange it. Covered so far: agent access status, history, and revocation (granting stays in the app), sessions, folders, other connections (serial ports, Telnet, Mosh, containers, pods, and SSM) and the serial devices list, every SSH connection option (`sessions options`), remote desktop tunnels and display options, the browser panel (`gloamux web`), host key removal, export, and history clearing, host discovery, recordings, tab recording, shell integration, and the terminal or file transfer view, environment tags, import and export, exporting and importing all settings, host keys and their history, `gloamux ssh`, quick connections, tabs and terminals across windows, splits, per-tab colors and highlights, file transfers, forwarding, quick commands, output triggers, runbooks, settings, layout, themes, and locking. Remote desktop keyboard and pointer interaction takes place in the app and is outside CLI parity. Feedback forms/reminders are also exempt from per-control parity by owner decision; the App's Send Feedback and Report Problem windows and a basic `gloamux feedback` submission command ship in 1.9. Creating, unlocking, or changing the vault and showing saved passwords stay in the app on purpose.
-- [ ] **GUI and CLI workflow verification.** Run each in-scope workflow through both entry points. Remote desktop keyboard and pointer input, agent access grants, and vault setup, unlock, changes, and saved-password display remain app-only by design.
+- [x] **GUI and CLI workflow verification.** Every in-scope workflow was run through both entry points in 1.9, including every control in Settings. Remote desktop keyboard and pointer input, agent access grants, and vault setup, unlock, changes, and saved-password display remain app-only by design.
 - [x] Share application operations, workspace data, and live session identifiers between the GUI and CLI. Start with session listing and connection by saved profile. Provide stable exit codes and structured output for automation where applicable. Verify each feature through both entry points before marking it complete.
 - [x] **Local MCP server.** Expose selected application operations over [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). Allow an agent to list approved sessions, open or locate an approved connection, read a user-shared excerpt of terminal output, and prepare a command for review in Gloamux. Done as `gloamux mcp`, which forwards each tool call to the running app.
 - [x] Provide opt-in MCP access, per-session permissions, a visible activity history, and immediate revocation. Show the full command and destination before execution and require confirmation in Gloamux. Keep credentials inside Gloamux and bind approvals to a specific live session.

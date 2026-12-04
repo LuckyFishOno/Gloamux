@@ -2,32 +2,12 @@
 
 [English](RELEASING.md) · [繁體中文](../zh-TW/RELEASING.md) · [Back to README](../../README.md)
 
-The [verification record](VERIFICATION.md) includes the November 25, 2026 local serial/terminal checks and the November 24 full application stress baseline.
-
 This is the standard way to update the documentation, push `main`, build the DMG, and publish a GitHub release. It is written so that a person or a coding agent can follow it from start to finish. `Gloamux/scripts/release.sh` does the building, checking, and publishing; the steps around it are yours.
 
 ## Version numbers
 
 | Release | Tag | App version (`CFBundleShortVersionString`) | Build (`CFBundleVersion`) |
 |---|---|---|---|
-| Gloamux 1.0 (build 1) | `v1.0` | `1.0` | `1` |
-| Gloamux 1.1 (build 2) | `v1.1` | `1.1` | `2` |
-| Gloamux 1.2 (build 3) | `v1.2` | `1.2` | `3` |
-| Gloamux 1.2.1 (build 4) | `v1.2.1` | `1.2.1` | `4` |
-| Gloamux 1.2.2 (build 5) | `v1.2.2` | `1.2.2` | `5` |
-| Gloamux 1.3 (build 6) | `v1.3` | `1.3` | `6` |
-| Gloamux 1.3.1 (build 7) | `v1.3.1` | `1.3.1` | `7` |
-| Gloamux 1.3.2 (build 8) | `v1.3.2` | `1.3.2` | `8` |
-| Gloamux 1.4 (build 9) | `v1.4` | `1.4` | `9` |
-| Gloamux 1.4.1 (build 10) | `v1.4.1` | `1.4.1` | `10` |
-| Gloamux 1.4.2 (build 11) | `v1.4.2` | `1.4.2` | `11` |
-| Gloamux 1.4.3 (build 12) | `v1.4.3` | `1.4.3` | `12` |
-| Gloamux 1.4.4 (build 13) | `v1.4.4` | `1.4.4` | `13` |
-| Gloamux 1.4.5 (build 14) | `v1.4.5` | `1.4.5` | `14` |
-| Gloamux 1.4.6 (build 15) | `v1.4.6` | `1.4.6` | `15` |
-| Gloamux 1.5 (build 16) | `v1.5` | `1.5` | `16` |
-| Gloamux 1.6 (build 17) | `v1.6` | `1.6` | `17` |
-| Gloamux 1.7 (build 18) | `v1.7` | `1.7` | `18` |
 | Gloamux 1.8 (build 19) | `v1.8` | `1.8` | `19` |
 | Gloamux 1.8.1 (build 20) | `v1.8.1` | `1.8.1` | `20` |
 | Gloamux 1.8.2 (build 21) | `v1.8.2` | `1.8.2` | `21` |
@@ -82,7 +62,7 @@ Go through this list for every release, in both languages:
 - [ ] `README.md` and `README.zh-TW.md`: the line `Current release: **Gloamux VERSION (build BUILD)**.` (`目前版本：**Gloamux VERSION (build BUILD)**。`). `release.sh publish` refuses to run until both name the new release.
 - [ ] `docs/*/USER-GUIDE.md`: every user-facing change since the last release, in its chapter and in the menu, shortcut, settings, and command-line references, with names exactly as the app shows them (the Chinese guide uses the app's Traditional Chinese names).
 - [ ] `README` feature list and "Why use it" table, if a headline feature was added or removed.
-- [ ] `docs/*/ROADMAP.md` and `docs/*/FEATURE-BACKLOG.md`: tick finished items, and move nothing to done that is not in the app.
+- [ ] `docs/*/ROADMAP.md`: add the release's one-line summary, and move nothing to done that is not in the app.
 - [ ] `docs/*/DATA-PROTECTION.md`: any new stored data, secret, or output path, and its "Reviewed on" line.
 - [ ] `docs/*/DEVELOPMENT.md`: new architecture, settings keys, or test instructions.
 - [ ] `docs/assets/*.png`: retake only when the interface changed visibly, following the screenshot rule above.

@@ -2,32 +2,12 @@
 
 [English](../en/RELEASING.md) · [繁體中文](RELEASING.md) · [回到 README](../../README.zh-TW.md)
 
-[驗證紀錄](VERIFICATION.md)包含 2026 年 11 月 25 日的本機序列埠／終端檢查，以及 11 月 24 日的全 App 壓力測試基準。
-
 這是更新文件、push `main`、建置 DMG 和發布 GitHub release 的標準流程，寫成人或程式代理都能從頭照做到尾。建置、檢查和發布由 `Gloamux/scripts/release.sh` 負責，其餘步驟由你完成。
 
 ## 版本號
 
 | Release | Tag | App 版本（`CFBundleShortVersionString`） | Build（`CFBundleVersion`） |
 |---|---|---|---|
-| Gloamux 1.0 (build 1) | `v1.0` | `1.0` | `1` |
-| Gloamux 1.1 (build 2) | `v1.1` | `1.1` | `2` |
-| Gloamux 1.2 (build 3) | `v1.2` | `1.2` | `3` |
-| Gloamux 1.2.1 (build 4) | `v1.2.1` | `1.2.1` | `4` |
-| Gloamux 1.2.2 (build 5) | `v1.2.2` | `1.2.2` | `5` |
-| Gloamux 1.3 (build 6) | `v1.3` | `1.3` | `6` |
-| Gloamux 1.3.1 (build 7) | `v1.3.1` | `1.3.1` | `7` |
-| Gloamux 1.3.2 (build 8) | `v1.3.2` | `1.3.2` | `8` |
-| Gloamux 1.4 (build 9) | `v1.4` | `1.4` | `9` |
-| Gloamux 1.4.1 (build 10) | `v1.4.1` | `1.4.1` | `10` |
-| Gloamux 1.4.2 (build 11) | `v1.4.2` | `1.4.2` | `11` |
-| Gloamux 1.4.3 (build 12) | `v1.4.3` | `1.4.3` | `12` |
-| Gloamux 1.4.4 (build 13) | `v1.4.4` | `1.4.4` | `13` |
-| Gloamux 1.4.5 (build 14) | `v1.4.5` | `1.4.5` | `14` |
-| Gloamux 1.4.6 (build 15) | `v1.4.6` | `1.4.6` | `15` |
-| Gloamux 1.5 (build 16) | `v1.5` | `1.5` | `16` |
-| Gloamux 1.6 (build 17) | `v1.6` | `1.6` | `17` |
-| Gloamux 1.7 (build 18) | `v1.7` | `1.7` | `18` |
 | Gloamux 1.8 (build 19) | `v1.8` | `1.8` | `19` |
 | Gloamux 1.8.1 (build 20) | `v1.8.1` | `1.8.1` | `20` |
 | Gloamux 1.8.2 (build 21) | `v1.8.2` | `1.8.2` | `21` |
@@ -82,7 +62,7 @@ gh release list -R LuckyFishOno/Gloamux --limit 5
 - [ ] `README.md` 和 `README.zh-TW.md`：`Current release: **Gloamux 版本 (build 號碼)**.` 這一行（中文是 `目前版本：**Gloamux 版本 (build 號碼)**。`）。兩份都寫上新版之前，`release.sh publish` 不會執行。
 - [ ] `docs/*/USER-GUIDE.md`：上次發布以來所有使用者看得到的改變，寫進對應的章節，以及選單、快捷鍵、設定和命令列一覽，名稱要和 App 顯示的完全一致（中文手冊使用 App 的繁體中文名稱）。
 - [ ] `README` 的功能清單和「為什麼用它」表格：有新增或移除主打功能時才改。
-- [ ] `docs/*/ROADMAP.md` 和 `docs/*/FEATURE-BACKLOG.md`：勾選完成的項目；App 裡沒有的不要標成完成。
+- [ ] `docs/*/ROADMAP.md`：加上這個版本的一行摘要；App 裡沒有的不要標成完成。
 - [ ] `docs/*/DATA-PROTECTION.md`：新增的儲存資料、機密或輸出管道，以及「審閱日期」那一行。
 - [ ] `docs/*/DEVELOPMENT.md`：新的架構、設定鍵或測試說明。
 - [ ] `docs/assets/*.png`：只有介面明顯改變時才重拍，並遵守上面的截圖規則。

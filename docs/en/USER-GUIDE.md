@@ -2,12 +2,11 @@
 
 [English](USER-GUIDE.md) · [繁體中文](../zh-TW/USER-GUIDE.md) · [Back to README](../../README.md)
 
-The [verification record](VERIFICATION.md) includes the November 25, 2026 local serial/terminal checks and the November 24 full application stress baseline.
-
 This guide covers everything Gloamux does, in the order you are likely to need it. Menu, button, and setting names follow the English interface. The last sections provide menu, keyboard shortcut, settings, and command-line references.
 
 ## Contents
 
+- [Install and first launch](#install-and-first-launch)
 1. [The window](#1-the-window)
 2. [Connections and the session tree](#2-connections-and-the-session-tree)
 3. [SSH](#3-ssh)
@@ -28,6 +27,19 @@ This guide covers everything Gloamux does, in the order you are likely to need i
 18. [Keyboard shortcuts](#18-keyboard-shortcuts)
 19. [Settings reference](#19-settings-reference)
 20. [Command-line reference](#20-command-line-reference)
+21. [Help, feedback, and troubleshooting](#21-help-feedback-and-troubleshooting)
+
+## Install and first launch
+
+Gloamux needs macOS 14 or later on an Apple silicon Mac (M1 or newer).
+
+1. Download [`Gloamux.dmg`](https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg), open it, and drag **Gloamux.app** onto **Applications**.
+2. Open Gloamux. The download is not notarized by Apple, so the first time macOS shows **“Gloamux” Not Opened**. Click **Done**, open **System Settings › Privacy & Security**, click **Open Anyway** for Gloamux under **Security**, authenticate if asked, and click **Open**. This is needed once.
+3. Choose **File › New connection** (⇧⌘N) to add your first server, or import existing sessions from the toolbar's **New connection** menu › **Import sessions** (see [Import sessions](#import-sessions)).
+
+Gloamux keeps its data in `~/Library/Application Support/Gloamux`. Gloamux was called Termac, and MShell before that; the first launch moves data and settings from the newest earlier name, and older exports still import.
+
+To remove Gloamux, quit it and move **Gloamux.app** to the Trash. Your sessions, logs, and saved passwords stay in the data folder above until you delete it.
 
 ## 1. The window
 
@@ -189,13 +201,13 @@ Some access gateways allow only `sftp` and give a new session key in place of th
 2. Turn on **Forward X11** in a trusted session's properties.
 3. Remote X11 programs open on this Mac while that SSH shell is open.
 
-Since 1.8.5, XQuartz authorization also works with the default launchd socket-path DISPLAY; no DISPLAY override is needed.
+XQuartz's default DISPLAY (the launchd socket path) works as it is; no DISPLAY override is needed.
 
 ## 4. Passwords, keys, and the vault
 
 ### Sign in once
 
-After a password or key passphrase works, Gloamux keeps it on this Mac, sealed with a Secure Enclave key, so later connections need no typing. New connections start with **Confirm each connection with Touch ID** on; turn it off in the session's properties. A new session's first connection does not ask, because nothing is saved for it yet; type the password, and later connections ask before using it.
+After a password or key passphrase works, Gloamux keeps it on this Mac, sealed with a Secure Enclave key, so later connections need no typing. New connections start with **Confirm each connection with Touch ID** on; turn it off in **Session properties**. A new session's first connection does not ask, because nothing is saved for it yet; type the password, and later connections ask before using it.
 
 **Saved passwords** lists them after Touch ID or the Mac password, with the sessions that use each one, to show, copy, or delete. A copied password is cleared from the clipboard after 60 seconds.
 
@@ -526,7 +538,6 @@ At most 20 commands wait for review at once; an agent that asks for more is told
 - **Gloamux › Check for Updates** looks for a newer release on GitHub, shows what changed, and installs it after checking its signature against the key built into Gloamux. Then Gloamux reopens.
 - Gloamux checks for a new version once a day without asking first. Turn **Check for updates automatically** off in **Settings › General** to stop that. A copy where you turned it off keeps that choice after updating.
 - Update checks request the feed from GitHub over HTTPS. The User-Agent includes the app and Sparkle versions. GitHub receives the network request and source IP. Gloamux leaves Sparkle system profiling disabled. See [Data protection](DATA-PROTECTION.md).
-- Updates start with Gloamux 1.1. Gloamux 1.0 has no updater, so replace it once with the newer DMG.
 
 ## 17. Menu reference
 
@@ -781,14 +792,7 @@ gloamux settings set terminal.font-size 14
 
 For shell completion, run `source <(gloamux completion zsh)` in zsh (after `autoload -Uz compinit && compinit`), or save `gloamux completion bash` to a file and `source` it in bash.
 
-
-### Feedback and problem reports
-
-**Help › Gloamux Help** (⌘?) opens this guide on GitHub, in Traditional Chinese when that is the app's language and in English otherwise; the command palette has it too.
-
-**Help › Send Feedback** opens a small window: choose one to five stars, add a comment if you like, and press **Send**. **Help › Report Problem** opens another: choose the problem type (connection, terminal, file transfer, remote desktop, or something else), describe what happened, and optionally add the steps to reproduce it and an email address for a reply. The command palette has both. After sending, the window thanks you for the feedback. If the service cannot be reached, nothing is lost: the window keeps what you wrote, says whether anything was sent, and offers **Email Instead**, which opens a prefilled message to support@gloamkit.net in your mail app.
-
-Gloamux asks at most twice, 60 days apart, whether you would like to send feedback: only after 14 days and seven days of use, at launch, while Gloamux is in front and nothing is connected. **Don't ask again** or sending a report stops it. The reminder is kept on this Mac and sends nothing by itself.
+### Feedback
 
 `gloamux feedback` submits directly over HTTPS without opening a workspace or the App. General feedback accepts a rating from 1 to 5, text, or both. A bug report requires a problem description and `--area connection|terminal|file_transfer|remote_desktop|other`; `--steps` adds optional reproduction steps. The older `feature` and `other` categories require text. Results are JSON with the report ID. Notification failure does not invalidate an already saved report.
 
@@ -800,4 +804,23 @@ gloamux feedback --category bug --area terminal --message 'Describe the problem'
 
 `--dry-run` prints the exact payload and sends nothing. Remove it only when ready to submit. `--message-stdin` reads a bounded UTF-8 message instead of putting its text in shell arguments. Contact email is optional. The command sends supplied content, rating, problem area, source (`cli`), and the app version to the feedback service. It does not attach terminal output, hosts, credentials or logs. There is no automatic retry; an uncertain result might already have been saved.
 
-Neither the windows nor the command attach terminal output, hosts, files, or logs. Sending needs the updated feedback service; until it is deployed, the service refuses reports from this version and says so.
+## 21. Help, feedback, and troubleshooting
+
+### Help and feedback
+
+**Help › Gloamux Help** (⌘?) opens this guide on GitHub, in Traditional Chinese when that is the app's language and in English otherwise; the command palette has it too.
+
+**Help › Send Feedback** opens a small window: choose one to five stars, add a comment if you like, and press **Send**. **Help › Report Problem** opens another: choose the problem type (connection, terminal, file transfer, remote desktop, or something else), describe what happened, and optionally add the steps to reproduce it and an email address for a reply. The command palette has both. After sending, the window thanks you for the feedback. If the service cannot be reached, nothing is lost: the window keeps what you wrote, says whether anything was sent, and offers **Email Instead**, which opens a prefilled message to support@gloamkit.net in your mail app.
+
+Gloamux asks at most twice, 60 days apart, whether you would like to send feedback: only after 14 days and seven days of use, at launch, while Gloamux is in front and nothing is connected. **Don't ask again** or sending a report stops it. The reminder is kept on this Mac and sends nothing by itself.
+
+Neither the windows nor `gloamux feedback` (see [Feedback](#feedback)) attach terminal output, hosts, files, or logs. Useful reports include your macOS version, Mac model, the kind of connection, the server software if you know it, and a screenshot or short recording for interface problems. Leave out host names, user names, and keys you do not want to share.
+
+### Troubleshooting
+
+- **macOS says “Gloamux” Not Opened.** Approve it once in **System Settings › Privacy & Security**, as in [Install and first launch](#install-and-first-launch).
+- **A server's key changed.** Gloamux blocks the connection. Check with the server's administrator before accepting the new key; see [Host keys](#host-keys).
+- **An older server or network device refuses to connect.** Set **SSH algorithms** to **Compatible** in **Session properties**.
+- **A command says “Open Gloamux first”, or an agent says Gloamux is not open.** `gloamux tabs`, `gloamux web`, and AI agents act on the running app: open Gloamux, and unlock the workspace if it is locked.
+- **An AI agent cannot see a session.** Turn on **Settings › Agents › Allow AI agents** and add the session under **Allowed sessions**. A command that waited more than 15 minutes for review has expired; ask the agent to send it again.
+- **Something else.** Choose **Help › Report Problem**, or open an issue on [GitHub](https://github.com/LuckyFishOno/Gloamux/issues).
