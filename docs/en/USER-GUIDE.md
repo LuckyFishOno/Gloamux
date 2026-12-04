@@ -319,13 +319,24 @@ Local zsh reports each prompt, command, exit status, and folder. For bash, zsh o
 
 **Terminal › Import color scheme** applies an Xshell `.xcs` color scheme to the session, and **Import highlight set** applies an Xshell highlight set. **Use default colors** goes back to the workspace theme.
 
+### When a session gets stuck
+
+These are in the **Terminal** menu and when you right-click a tab, for the session they belong to.
+
+| Command | What it does |
+|---|---|
+| **Reset terminal** | Starts the terminal again as a full reset leaves it: colors, modes, character sets, and the alternate screen go back to normal and the screen clears. Use it when a program left the terminal garbled or the keys stopped working as they should. The connection and the shell stay as they are, so nothing is asked again, and earlier lines stay in the scrollback. |
+| **Clear scrollback** | Forgets the lines above the screen. |
+| **Send signal** | Sends **Break** or SIGINT, SIGTERM, SIGHUP, SIGQUIT, or SIGKILL over the SSH shell's channel. The server decides what happens; OpenSSH delivers a signal to the shell itself, not to the program in front. **Break** is for serial consoles behind a console server. |
+| **Restart session** | Ends the connection, if it still has one, and connects again with the same settings. A key or a password kept in the vault signs in by itself; a password typed for a quick connection is asked again. |
+
 ## 6. Tabs, panes, and windows
 
 ### Tabs
 
 - Tabs shrink to fit the bar, down to an icon. A tab you are not looking at shows a ring when new output arrives.
-- Right-click a tab for **Rename tab**, **Duplicate tab**, **Move tab to new window**, **Read-only**, **Move tab left**, **Move tab right**, and **Close**.
-- **Duplicate tab** opens the same session again next to it. A saved session connects again, and a local terminal starts in the same folder. A connection that was not saved, such as a quick connection, opens another shell on the same signed-in connection without asking for the password; the connection stays open until the last of its tabs closes. Once such a connection has ended, the duplicate is a New connection form with the same host and account, waiting for the password.
+- Right-click a tab for **Rename session**, **Duplicate session**, **Move session to new window**, **Read-only**, **Restart session**, **Reset terminal**, **Clear scrollback**, **Send signal**, **Move session left**, **Move session right**, and **Close**. See [When a session gets stuck](#when-a-session-gets-stuck).
+- **Duplicate session** opens the same session again next to it. A saved session connects again, and a local terminal starts in the same folder. A connection that was not saved, such as a quick connection, opens another shell on the same signed-in connection without asking for the password; the connection stays open until the last of its tabs closes. Once such a connection has ended, the duplicate is a New connection form with the same host and account, waiting for the password.
 - ⌘1 to ⌘8 select a tab by position, and ⌘9 selects the last. ⇧⌘] and ⇧⌘[ show the next and previous tab.
 - A tab moved to its own window keeps its connection. The button at the right of that window's title bar, or **Window › Move window to tab bar**, puts it back.
 
@@ -579,12 +590,13 @@ At most 20 commands wait for review at once; an agent that asks for more is told
 | | **Copy mode** | ⇧⌘C |
 | | **Show timestamps** | ⇧⌘E |
 | | **Import color scheme** / **Import highlight set** / **Use default colors** | |
+| | **Reset terminal** / **Clear scrollback** / **Send signal** / **Restart session** | |
 | | **Text encoding** | |
 | | **Runbooks** | |
 | **Window** | **Show next tab** / **Show previous tab** | ⇧⌘] / ⇧⌘[ |
-| | **Move tab left** / **Move tab right** | |
-| | **Rename tab** / **Duplicate tab** | |
-| | **Move tab to new window** / **Move window to tab bar** | |
+| | **Move session left** / **Move session right** | |
+| | **Rename session** / **Duplicate session** | |
+| | **Move session to new window** / **Move window to tab bar** | |
 | | **Tab 1** to **Tab 8** / **Last tab** | ⌘1 to ⌘8 / ⌘9 |
 | | **Lock workspace** | ⌃⌘L |
 
@@ -752,7 +764,7 @@ While Gloamux is open, workspace commands run in the app. A command that waits f
 | `gloamux sessions` | `list`, `show`, `mkdir`, `add`, `edit`, `options` (as from the form, `add` starts a session with `confirm` on; turn it off with `confirm=off`, which asks for Touch ID in Gloamux; with `agent=on`, a key file and the SSH agent are both tried, as with the form's SSH agent box), `add-other`, `edit-other`, `serial-ports`, `rename`, `move`, `remove`, `env`, `auth`, `cert` (an FTPS certificate fingerprint, or `-` to forget it), `from-sftp`, `import`, `export`. |
 | `gloamux hosts` | `list`, `history`, `clear-history`, `trust`, `replace`, `remove`, `export` (as `known_hosts`), `discover bonjour\|tailscale\|aws`. |
 | `gloamux web` | The [browser panel](#browser-panel): `show [URL]`, `hide`, `list`, `open URL` (a new page), `select PAGE`, `close PAGE`, `status PAGE`, `go PAGE URL`, `back PAGE`, `forward PAGE`, `reload PAGE`, `stop PAGE`, `zoom PAGE PERCENT` (50 to 300), `external PAGE`, `trust PAGE SHA256`, `refuse PAGE`, `clear-data`. PAGE is `current` or a page ID from `list`. Needs the running app. |
-| `gloamux tabs` | `list`, `show`, `open`, `open-window`, `connect`, `local`, `select`, `rename`, `duplicate`, `close`, `disconnect`, `reconnect`, `split`, `unsplit`, `broadcast`, `multiexec`, `window`, `attach`, `read`, `send`, `run`, `paste-history`, `readonly`, `timestamps`, `copy-mode`, `zmodem` (`status`, `send PATH...` to answer `rz`, `cancel`), `log`, `record`, `encoding`, `integration`, `view`, `colors`, `highlights` (`-` for either goes back to the default colors). `connect USER@HOST[:PORT]` also takes `key=PATH`, `agent=on` (either or both) and the settings of `sessions options` except `confirm`. `run TAB ''` presses Return alone. `show` includes what the Terminal menu shows checked: timestamps, copy mode, recording, colors, highlight set, and broadcast for a split. Needs the running app. |
+| `gloamux tabs` | `list`, `show`, `open`, `open-window`, `connect`, `local`, `select`, `rename`, `duplicate`, `close`, `disconnect`, `reconnect`, `restart`, `reset`, `clear-scrollback`, `signal` (`INT`, `TERM`, `HUP`, `QUIT`, `KILL`, `BREAK`), `split`, `unsplit`, `broadcast`, `multiexec`, `window`, `attach`, `read`, `send`, `run`, `paste-history`, `readonly`, `timestamps`, `copy-mode`, `zmodem` (`status`, `send PATH...` to answer `rz`, `cancel`), `log`, `record`, `encoding`, `integration`, `view`, `colors`, `highlights` (`-` for either goes back to the default colors). `connect USER@HOST[:PORT]` also takes `key=PATH`, `agent=on` (either or both) and the settings of `sessions options` except `confirm`. `run TAB ''` presses Return alone. `show` includes what the Terminal menu shows checked: timestamps, copy mode, recording, colors, highlight set, and broadcast for a split. Needs the running app. |
 | `gloamux forwards` | `list`, `add`, `remove` (saved rules); `live-list`, `start`, `stop` (running forwards). Kinds: `local`, `remote`, `dynamic`. |
 | `gloamux commands` | `list`, `add`, `edit`, `remove`, `send`, `run` (quick commands). |
 | `gloamux triggers` | `list`, `add`, `edit`, `enable`, `disable`, `remove`. Actions: `notify`, `sound`, `mark`. |

@@ -200,6 +200,9 @@ extension WorkspaceCommand {
              "close",
              "disconnect",
              "reconnect",
+             "restart",
+             "reset",
+             "clear-scrollback",
              "duplicate",
              "window",
              "attach",
@@ -222,6 +225,18 @@ extension WorkspaceCommand {
                 Task { await owner.connect(tab) }
                 owner.reveal(tab: tab.id)
                 return ["id": tab.id.uuidString, "status": "connecting"]
+            case "restart":
+                guard owner.canRestartSession(tab)
+                else { throw Usage("Only SSH and file connections that are not busy restart from here.") }
+                owner.restartSession(tab)
+                owner.reveal(tab: tab.id)
+                return ["id": tab.id.uuidString, "status": "connecting"]
+            case "reset":
+                guard owner.canResetTerminal(tab) else { throw WorkspaceError.invalid("The tab has no terminal to reset.") }
+                owner.resetTerminal(tab)
+            case "clear-scrollback":
+                guard tab.desktop == nil else { throw WorkspaceError.invalid("A remote desktop has no scrollback.") }
+                owner.clearScrollback(tab)
             case "duplicate":
                 guard let copy = owner.duplicateTab(tab)
                 else { throw Usage("Only saved sessions, SSH connections and local terminals can be duplicated.") }
@@ -239,6 +254,13 @@ extension WorkspaceCommand {
                 owner.detachPane(tab.id)
             }
             return ["id": tab.id.uuidString]
+        case "signal":
+            try count(args, 2...2)
+            let (owner, tab) = try tab(args[0], windows)
+            let name = args[1].uppercased().replacingOccurrences(of: "SIG", with: "", options: .anchored)
+            guard WorkspaceModel.signalNames.contains(name) else { throw Usage("Use INT, TERM, HUP, QUIT, KILL or BREAK.") }
+            try await owner.sendSignal(name, to: tab)
+            return ["id": tab.id.uuidString, "signal": name]
         case "rename":
             try count(args, 2...2)
             let tab = try tab(args[0], windows).tab

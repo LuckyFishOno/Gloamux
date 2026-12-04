@@ -815,10 +815,10 @@
 "Stop following the terminal folder" = "Stop following the terminal folder";
 "Show next tab" = "Show next tab";
 "Show previous tab" = "Show previous tab";
-"Move tab left" = "Move tab left";
-"Move tab right" = "Move tab right";
-"Rename tab…" = "Rename tab";
-"Rename tab" = "Rename tab";
+"Move session left" = "Move session left";
+"Move session right" = "Move session right";
+"Rename session…" = "Rename session";
+"Rename session" = "Rename session";
 "Last tab" = "Last tab";
 "Tab %d" = "Tab %d";
 "Import color scheme" = "Import color scheme";
@@ -995,8 +995,8 @@
 "Drag to resize" = "Drag to resize";
 
 "New output" = "New output";
-"Duplicate tab" = "Duplicate tab";
-"Move tab to new window" = "Move tab to new window";
+"Duplicate session" = "Duplicate session";
+"Move session to new window" = "Move session to new window";
 "Move window to tab bar" = "Move window to tab bar";
 "The remote desktop connection was lost." = "The remote desktop connection was lost.";
 "Cannot resize the RDP desktop." = "Cannot resize the RDP desktop.";
@@ -1431,3 +1431,11 @@
 "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached.";
 "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached.";
 "Gloamux Help" = "Gloamux Help";
+"Restart session" = "Restart session";
+"Reset terminal" = "Reset terminal";
+"Clear scrollback" = "Clear scrollback";
+"Send signal" = "Send signal";
+"Break" = "Break";
+"Select an SSH session." = "Select an SSH session.";
+"Signals go to an SSH session's shell. Connect first." = "Signals go to an SSH session's shell. Connect first.";
+"Shell ended by a signal" = "Shell ended by a signal";

@@ -151,7 +151,7 @@ extension WorkspaceModel {
     func renameTab(_ tab: SessionTab? = nil) {
         guard let tab = tab ?? selected else { return }
         let alert = NSAlert()
-        alert.messageText = T("Rename tab")
+        alert.messageText = T("Rename session")
         alert.addButton(withTitle: T("Rename"))
         alert.addButton(withTitle: T("Cancel"))
         let field = NSTextField(string: UIStrings.text(tab.title, language: language))
@@ -314,13 +314,13 @@ struct TabCommands: View {
             .keyboardShortcut("]", modifiers: [.command, .shift])
         Button(T("Show previous tab")) { model.selectAdjacentTab(-1) }
             .keyboardShortcut("[", modifiers: [.command, .shift])
-        Button(T("Move tab left")) { model.moveTab(by: -1) }
-        Button(T("Move tab right")) { model.moveTab(by: 1) }
-        Button(T("Rename tab…")) { model.renameTab() }
+        Button(T("Move session left")) { model.moveTab(by: -1) }
+        Button(T("Move session right")) { model.moveTab(by: 1) }
+        Button(T("Rename session…")) { model.renameTab() }
             .disabled(!menu.hasSelection)
-        Button(T("Duplicate tab")) { model.duplicateTab() }
+        Button(T("Duplicate session")) { model.duplicateTab() }
             .disabled(!menu.canDuplicate)
-        Button(T("Move tab to new window")) { model.moveTabToWindow() }
+        Button(T("Move session to new window")) { model.moveTabToWindow() }
             .disabled(!menu.hasSelection)
         Button(T("Move window to tab bar")) {
             if let tab = model.keySessionWindowTab {

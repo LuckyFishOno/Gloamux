@@ -354,6 +354,8 @@ extension SSHMessage {
             case signal(String)
             // Gloamux: OpenSSH agent forwarding, "auth-agent-req@openssh.com".
             case agentForwarding
+            // Gloamux: a BREAK of the given length in milliseconds (RFC 4335), "break".
+            case breakSignal(UInt32)
             // Gloamux: X11 forwarding (RFC 4254 6.3.1), "x11-req".
             case x11(X11Req)
             case unknown
@@ -1194,6 +1196,11 @@ extension ByteBuffer {
                 type = .signal(signalName)
             case "auth-agent-req@openssh.com":
                 type = .agentForwarding
+            case "break":
+                guard let length: UInt32 = self.readInteger() else {
+                    return nil
+                }
+                type = .breakSignal(length)
             case "x11-req":
                 guard let single = self.readSSHBoolean(), let proto = self.readSSHStringAsString(),
                       let cookie = self.readSSHStringAsString(), let screen = self.readInteger(as: UInt32.self) else {
@@ -1672,6 +1679,8 @@ extension ByteBuffer {
             writtenBytes += self.writeSSHString("signal".utf8)
         case .agentForwarding:
             writtenBytes += self.writeSSHString("auth-agent-req@openssh.com".utf8)
+        case .breakSignal:
+            writtenBytes += self.writeSSHString("break".utf8)
         case .x11:
             writtenBytes += self.writeSSHString("x11-req".utf8)
         case .unknown:
@@ -1715,6 +1724,8 @@ extension ByteBuffer {
             writtenBytes += self.writeSSHString(name.utf8)
         case .agentForwarding:
             break
+        case .breakSignal(let length):
+            writtenBytes += self.writeInteger(length)
         case .x11(let request):
             writtenBytes += self.writeSSHBoolean(request.singleConnection)
             writtenBytes += self.writeSSHString(request.authenticationProtocol.utf8)

@@ -319,13 +319,24 @@ XQuartz 預設的 DISPLAY（launchd socket 路徑）可以直接使用，不必�
 
 **終端 › 匯入配色** 把 Xshell `.xcs` 配色套用到這個連線，**匯入醒目提示** 套用 Xshell 醒目提示組。**改回預設顏色** 回到工作區主題。
 
+### 工作階段卡住時
+
+這些指令在 **終端** 選單裡，也可以在分頁上按右鍵，作用在那個工作階段。
+
+| 指令 | 作用 |
+|---|---|
+| **重設終端** | 把終端恢復成完整重設後的狀態：顏色、模式、字元集和替代畫面都回到正常，畫面清空。程式讓終端亂碼或按鍵失常時使用。連線和 shell 不受影響，不用重新登入，之前的內容仍留在回捲區。 |
+| **清除回捲內容** | 清掉畫面上方的舊內容。 |
+| **傳送訊號** | 透過 SSH shell 的通道送出 **Break** 或 SIGINT、SIGTERM、SIGHUP、SIGQUIT、SIGKILL。效果由伺服器決定；OpenSSH 會把訊號送給 shell 本身，而不是前景程式。**Break** 用於主控台伺服器後面的序列主控台。 |
+| **重新啟動工作階段** | 中斷仍在的連線，再用同樣的設定重新連線。金鑰或存在密碼庫的密碼會自動登入；快速連線輸入的密碼要再輸入一次。 |
+
 ## 6. 分頁、窗格與視窗
 
 ### 分頁
 
 - 分頁會縮小以塞進分頁列，最小只剩圖示。你沒在看的分頁有新輸出時會出現圓環。
-- 在分頁上按右鍵，有 **重新命名分頁**、**複製分頁**、**移到新視窗**、**唯讀**、**分頁左移**、**分頁右移** 和 **關閉**。
-- **複製分頁** 會在旁邊再開一次同一個連線。已儲存的連線會重新連線，本機終端會在同一個資料夾開啟。沒有儲存的連線（例如快速連線）會在同一條已登入的連線上再開一個 shell，不用再輸入密碼；這條連線會等使用它的最後一個分頁關閉才中斷。這種連線已經中斷時，複製出來的是填好同一台主機和帳號的新連線表單，只要再輸入密碼。
+- 在分頁上按右鍵，有 **重新命名工作階段**、**複製工作階段**、**移到新視窗**、**唯讀**、**重新啟動工作階段**、**重設終端**、**清除回捲內容**、**傳送訊號**、**工作階段左移**、**工作階段右移** 和 **關閉**。見[工作階段卡住時](#工作階段卡住時)。
+- **複製工作階段** 會在旁邊再開一次同一個連線。已儲存的連線會重新連線，本機終端會在同一個資料夾開啟。沒有儲存的連線（例如快速連線）會在同一條已登入的連線上再開一個 shell，不用再輸入密碼；這條連線會等使用它的最後一個分頁關閉才中斷。這種連線已經中斷時，複製出來的是填好同一台主機和帳號的新連線表單，只要再輸入密碼。
 - ⌘1 到 ⌘8 依位置選擇分頁，⌘9 選最後一個。⇧⌘] 和 ⇧⌘[ 切換到下一個和上一個分頁。
 - 移到獨立視窗的分頁會保持連線。按該視窗標題列右邊的按鈕，或 **視窗 › 移回分頁列**，就能放回來。
 
@@ -579,11 +590,12 @@ AI 代理可以：
 | | **拷貝模式** | ⇧⌘C |
 | | **顯示時間戳記** | ⇧⌘E |
 | | **匯入配色** / **匯入醒目提示** / **改回預設顏色** | |
+| | **重設終端** / **清除回捲內容** / **傳送訊號** / **重新啟動工作階段** | |
 | | **文字編碼** | |
 | | **Runbook** | |
 | **視窗** | **顯示下一個分頁** / **顯示上一個分頁** | ⇧⌘] / ⇧⌘[ |
-| | **分頁左移** / **分頁右移** | |
-| | **重新命名分頁** / **複製分頁** | |
+| | **工作階段左移** / **工作階段右移** | |
+| | **重新命名工作階段** / **複製工作階段** | |
 | | **移到新視窗** / **移回分頁列** | |
 | | **分頁 1** 到 **分頁 8** / **最後一個分頁** | ⌘1 到 ⌘8 / ⌘9 |
 | | **鎖定工作區** | ⌃⌘L |
@@ -752,7 +764,7 @@ Gloamux 開著時，工作區指令會在 App 裡執行。等待 Touch ID 或主
 | `gloamux sessions` | `list`、`show`、`mkdir`、`add`、`edit`、`options`（`add` 建立的工作階段與表單相同，`confirm` 預設開啟；可用 `confirm=off` 關閉，需在 Gloamux 中以 Touch ID 確認；`agent=on` 會同時試金鑰檔與 SSH agent，同表單的「SSH agent」勾選框）、`add-other`、`edit-other`、`serial-ports`、`rename`、`move`、`remove`、`env`、`auth`、`cert`（FTPS 憑證指紋，`-` 表示清除）、`from-sftp`、`import`、`export`。 |
 | `gloamux hosts` | `list`、`history`、`clear-history`、`trust`、`replace`、`remove`、`export`（輸出成 `known_hosts`）、`discover bonjour\|tailscale\|aws`。 |
 | `gloamux web` | [瀏覽器面板](#瀏覽器面板)：`show [URL]`、`hide`、`list`、`open URL`（開新網頁）、`select PAGE`、`close PAGE`、`status PAGE`、`go PAGE URL`、`back PAGE`、`forward PAGE`、`reload PAGE`、`stop PAGE`、`zoom PAGE PERCENT`（50 到 300）、`external PAGE`、`trust PAGE SHA256`、`refuse PAGE`、`clear-data`。PAGE 是 `current` 或 `list` 列出的網頁 ID。需要 App 正在執行。 |
-| `gloamux tabs` | `list`、`show`、`open`、`open-window`、`connect`、`local`、`select`、`rename`、`duplicate`、`close`、`disconnect`、`reconnect`、`split`、`unsplit`、`broadcast`、`multiexec`、`window`、`attach`、`read`、`send`、`run`、`paste-history`、`readonly`、`timestamps`、`copy-mode`、`zmodem`（`status`、`send PATH...` 回應 `rz`、`cancel`）、`log`、`record`、`encoding`、`integration`、`view`、`colors`、`highlights`（任一個給 `-` 就回到預設配色）。`connect USER@HOST[:PORT]` 也接受 `key=PATH`、`agent=on`（可擇一或並用），以及 `sessions options` 除了 `confirm` 以外的設定。`run TAB ''` 只按 Return。`show` 會列出終端選單勾選的狀態：時間戳記、複製模式、錄製中、配色、醒目提示，分割時還有同步輸入。需要 App 正在執行。 |
+| `gloamux tabs` | `list`、`show`、`open`、`open-window`、`connect`、`local`、`select`、`rename`、`duplicate`、`close`、`disconnect`、`reconnect`、`restart`、`reset`、`clear-scrollback`、`signal`（`INT`、`TERM`、`HUP`、`QUIT`、`KILL`、`BREAK`）、`split`、`unsplit`、`broadcast`、`multiexec`、`window`、`attach`、`read`、`send`、`run`、`paste-history`、`readonly`、`timestamps`、`copy-mode`、`zmodem`（`status`、`send PATH...` 回應 `rz`、`cancel`）、`log`、`record`、`encoding`、`integration`、`view`、`colors`、`highlights`（任一個給 `-` 就回到預設配色）。`connect USER@HOST[:PORT]` 也接受 `key=PATH`、`agent=on`（可擇一或並用），以及 `sessions options` 除了 `confirm` 以外的設定。`run TAB ''` 只按 Return。`show` 會列出終端選單勾選的狀態：時間戳記、複製模式、錄製中、配色、醒目提示，分割時還有同步輸入。需要 App 正在執行。 |
 | `gloamux forwards` | `list`、`add`、`remove`（已存規則）；`live-list`、`start`、`stop`（執行中的轉發）。類型：`local`、`remote`、`dynamic`。 |
 | `gloamux commands` | `list`、`add`、`edit`、`remove`、`send`、`run`（常用指令）。 |
 | `gloamux triggers` | `list`、`add`、`edit`、`enable`、`disable`、`remove`。動作：`notify`、`sound`、`mark`。 |

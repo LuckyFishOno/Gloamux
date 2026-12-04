@@ -815,10 +815,10 @@
 "Stop following the terminal folder" = "停止跟随终端文件夹";
 "Show next tab" = "显示下一个标签页";
 "Show previous tab" = "显示上一个标签页";
-"Move tab left" = "标签页左移";
-"Move tab right" = "标签页右移";
-"Rename tab…" = "重命名标签页";
-"Rename tab" = "重命名标签页";
+"Move session left" = "会话左移";
+"Move session right" = "会话右移";
+"Rename session…" = "重命名会话";
+"Rename session" = "重命名会话";
 "Last tab" = "最后一个标签页";
 "Tab %d" = "标签页 %d";
 "Import color scheme" = "导入配色";
@@ -995,8 +995,8 @@
 "Drag to resize" = "拖动调整宽度";
 
 "New output" = "有新输出";
-"Duplicate tab" = "复制标签页";
-"Move tab to new window" = "移到新窗口";
+"Duplicate session" = "复制会话";
+"Move session to new window" = "移到新窗口";
 "Move window to tab bar" = "移回标签栏";
 "The remote desktop connection was lost." = "远程桌面连接已中断。";
 "Cannot resize the RDP desktop." = "无法调整 RDP 桌面大小。";
@@ -1431,3 +1431,11 @@
 "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "会把你的评分、补充说明（如有），以及 App 和 macOS 版本发送到 Gloamux 反馈服务。不会附上终端、主机、文件或日志的任何内容。";
 "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "会把问题类型、你写的内容、你填写的电子邮件，以及 App 和 macOS 版本发送到 Gloamux 反馈服务。不会附上终端、主机、文件或日志的任何内容。";
 "Gloamux Help" = "Gloamux 使用手册";
+"Restart session" = "重新启动会话";
+"Reset terminal" = "重置终端";
+"Clear scrollback" = "清除回滚内容";
+"Send signal" = "发送信号";
+"Break" = "Break";
+"Select an SSH session." = "请选择 SSH 会话。";
+"Signals go to an SSH session's shell. Connect first." = "信号只能发送给 SSH 会话的 shell，请先连接。";
+"Shell ended by a signal" = "Shell 因信号结束";

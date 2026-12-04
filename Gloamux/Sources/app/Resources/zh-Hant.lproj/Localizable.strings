@@ -815,10 +815,10 @@
 "Stop following the terminal folder" = "停止跟隨終端資料夾";
 "Show next tab" = "顯示下一個分頁";
 "Show previous tab" = "顯示上一個分頁";
-"Move tab left" = "分頁左移";
-"Move tab right" = "分頁右移";
-"Rename tab…" = "重新命名分頁";
-"Rename tab" = "重新命名分頁";
+"Move session left" = "工作階段左移";
+"Move session right" = "工作階段右移";
+"Rename session…" = "重新命名工作階段";
+"Rename session" = "重新命名工作階段";
 "Last tab" = "最後一個分頁";
 "Tab %d" = "分頁 %d";
 "Import color scheme" = "匯入配色";
@@ -995,8 +995,8 @@
 "Drag to resize" = "拖曳調整寬度";
 
 "New output" = "有新輸出";
-"Duplicate tab" = "複製分頁";
-"Move tab to new window" = "移到新視窗";
+"Duplicate session" = "複製工作階段";
+"Move session to new window" = "移到新視窗";
 "Move window to tab bar" = "移回分頁列";
 "The remote desktop connection was lost." = "遠端桌面連線中斷。";
 "Cannot resize the RDP desktop." = "無法調整 RDP 桌面大小。";
@@ -1431,3 +1431,11 @@
 "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "會把你的評分、補充說明（如有），以及 App 和 macOS 版本傳到 Gloamux 意見回饋服務。不會附上終端、主機、檔案或紀錄的任何內容。";
 "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "會把問題類型、你寫的內容、你填的 Email，以及 App 和 macOS 版本傳到 Gloamux 意見回饋服務。不會附上終端、主機、檔案或紀錄的任何內容。";
 "Gloamux Help" = "Gloamux 使用手冊";
+"Restart session" = "重新啟動工作階段";
+"Reset terminal" = "重設終端";
+"Clear scrollback" = "清除回捲內容";
+"Send signal" = "傳送訊號";
+"Break" = "Break";
+"Select an SSH session." = "請選擇 SSH 工作階段。";
+"Signals go to an SSH session's shell. Connect first." = "訊號只能傳給 SSH 工作階段的 shell，請先連線。";
+"Shell ended by a signal" = "終端因訊號結束";

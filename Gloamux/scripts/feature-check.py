@@ -584,6 +584,31 @@ class FeatureCheck:
             return "disconnect, reconnect"
         c("tabs: disconnect and reconnect", reconnect)
 
+        def session_controls():
+            cli("tabs", "run", ssh, "echo before-$((2+3))")
+            self.wait_text(ssh, "before-5")
+            cli("tabs", "reset", ssh)
+            cli("tabs", "clear-scrollback", ssh)
+            expect("before-5" not in cli.json("tabs", "read", ssh, 40)["text"], "reset and clear-scrollback kept the text")
+            cli("tabs", "signal", ssh, "BREAK")
+            self.fails("tabs", "signal", ssh, "USR1")
+            self.fails("tabs", "signal", local, "INT")
+            # The shell becomes sleep, which TERM ends; the tab stays for Restart session.
+            cli("tabs", "run", ssh, "exec sleep 300")
+            time.sleep(1)
+            cli("tabs", "signal", ssh, "SIGTERM")
+            deadline = time.monotonic() + 20
+            while cli.json("tabs", "show", ssh).get("terminalReady"):
+                expect(time.monotonic() < deadline, "TERM did not end the shell")
+                time.sleep(0.3)
+            cli("tabs", "restart", ssh)
+            time.sleep(1)
+            self.wait_ready(ssh)
+            cli("tabs", "run", ssh, "echo restarted-$((3+4))")
+            self.wait_text(ssh, "restarted-7")
+            return "reset, clear-scrollback, signal BREAK/TERM, restart"
+        c("tabs: session controls", session_controls)
+
         def recording():
             cli("tabs", "record", local, "on")
             cli("tabs", "run", local, "echo recorded")

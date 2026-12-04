@@ -845,6 +845,21 @@ public final class TerminalScreen {
         wrapPending = false
     }
 
+    /// Terminal › Reset terminal, as in PuTTY: the screen's text moves into the scrollback and the terminal starts again
+    /// as a full reset (RIS) leaves it, with default modes, character sets, colors and margins. Only this side changes;
+    /// the program on the other end keeps running.
+    public func resetTerminal() {
+        clearKeepingScrollback()
+        reset()
+    }
+
+    /// Terminal › Clear scrollback: forgets the lines above the screen, as `ESC [3J` does. The screen stays.
+    public func clearScrollback() {
+        removeImages(lines: trimmedLines..<absoluteLine(ofRow: 0))
+        trimmedLines += scrollback.count
+        scrollback = []
+    }
+
     // MARK: Kitty graphics
 
     /// An APC string. Only kitty graphics commands (`ESC _ G ... ESC \`) are read.

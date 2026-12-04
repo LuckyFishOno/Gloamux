@@ -1526,10 +1526,11 @@ public final class WorkspaceModel: ObservableObject {
                     tab.pendingInputBytes = 0
                     tab.terminalReady = false
                     tab.shell = nil
-                    tab.status = "Shell closed"
+                    tab.status = shell.exitSignal == nil ? "Shell closed" : "Shell ended by a signal"
                     // `exit` or `logout` ends the session like a terminal app: the tab goes away. A shell that
-                    // stops without an exit status (the connection dropped) keeps the tab for Reconnect.
-                    if shell.exitStatus != nil, tab.error == nil, !Task.isCancelled {
+                    // stops without an exit status (the connection dropped) keeps the tab for Reconnect, and one a
+                    // signal ended keeps it for Restart session, as PuTTY keeps a window that did not exit cleanly.
+                    if shell.exitStatus != nil, shell.exitSignal == nil, tab.error == nil, !Task.isCancelled {
                         tab.shellOutput = nil
                         await self?.disconnectAndClose(tab)
                     }

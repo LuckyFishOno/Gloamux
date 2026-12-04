@@ -18,6 +18,11 @@ public final class SSHInteractiveShell: @unchecked Sendable {
         exit.status
     }
 
+    /// The signal that ended the shell, without "SIG", when the server reports one.
+    public var exitSignal: String? {
+        exit.signal
+    }
+
     public func send(_ bytes: [UInt8]) async throws {
         guard !bytes.isEmpty, bytes.count <= 262144 else {
             if bytes.isEmpty {
@@ -42,6 +47,21 @@ public final class SSHInteractiveShell: @unchecked Sendable {
             terminalPixelHeight: height
         )).get()
     }
+
+    /// Asks the server to deliver a signal, named without "SIG" (INT, TERM, HUP, QUIT, KILL), to the shell's process.
+    /// The server decides: OpenSSH sends it to the shell itself, not to the program in front, and some servers ignore it.
+    public func signal(_ name: String) async throws {
+        guard SSHInteractiveShell.signals.contains(name) else { throw SSHError.invalidSettings("Unknown signal \(name).") }
+        try await channel.triggerUserOutboundEvent(SSHChannelRequestEvent.SignalRequest(signal: name)).get()
+    }
+
+    /// Sends a BREAK (RFC 4335), which serial console servers pass to the device on the line.
+    public func sendBreak() async throws {
+        try await channel.triggerUserOutboundEvent(SSHChannelRequestEvent.BreakRequest()).get()
+    }
+
+    /// The signals Terminal › Send signal offers, as PuTTY's Special Command menu does.
+    public static let signals = ["INT", "TERM", "HUP", "QUIT", "KILL"]
 
     public func close() async {
         try? await channel.close().get()
@@ -107,14 +127,20 @@ final class ShellOutputGate: @unchecked Sendable {
 final class ShellExit: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Int?
+    private var signalName: String?
     var status: Int? {
         lock.withLock { value }
     }
 
-    func record(_ status: Int) {
+    var signal: String? {
+        lock.withLock { signalName }
+    }
+
+    func record(_ status: Int, signal: String? = nil) {
         lock.withLock {
             if value == nil {
                 value = status
+                signalName = signal
             }
         }
     }
@@ -259,8 +285,8 @@ final class InteractiveShellHandler: ChannelDuplexHandler {
             }
         } else if let status = event as? SSHChannelRequestEvent.ExitStatus {
             exit.record(status.exitStatus)
-        } else if event is SSHChannelRequestEvent.ExitSignal {
-            exit.record(128)
+        } else if let signal = event as? SSHChannelRequestEvent.ExitSignal {
+            exit.record(128, signal: signal.signalName)
         } else if event is ChannelFailureEvent {
             let reason: String
             switch stage {

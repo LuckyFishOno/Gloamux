@@ -497,13 +497,18 @@ public struct DesktopView: View {
             }
             .onDrag { PaneDrag.provider(for: tab.id) }
             .contextMenu {
-                Button(T("Rename tab…")) { model.renameTab(tab) }
-                Button(T("Duplicate tab")) { model.duplicateTab(tab) }.disabled(!model.canDuplicate(tab))
-                Button(T("Move tab to new window")) { model.moveTabToWindow(tab) }
+                Button(T("Rename session…")) { model.renameTab(tab) }
+                Button(T("Duplicate session")) { model.duplicateTab(tab) }.disabled(!model.canDuplicate(tab))
+                Button(T("Move session to new window")) { model.moveTabToWindow(tab) }
                 Toggle(T("Read-only"), isOn: Binding(get: { tab.readOnly }, set: { _ in model.toggleReadOnly(tab) }))
                 Divider()
-                Button(T("Move tab left")) { model.moveTab(tab.id, by: -1) }
-                Button(T("Move tab right")) { model.moveTab(tab.id, by: 1) }
+                Button(T("Restart session")) { model.restartSession(tab) }.disabled(!model.canRestartSession(tab))
+                Button(T("Reset terminal")) { model.resetTerminal(tab) }.disabled(!model.canResetTerminal(tab))
+                Button(T("Clear scrollback")) { model.clearScrollback(tab) }.disabled(tab.desktop != nil)
+                SendSignalMenu(model: model, tab: tab).disabled(!model.canSendSignal(tab))
+                Divider()
+                Button(T("Move session left")) { model.moveTab(tab.id, by: -1) }
+                Button(T("Move session right")) { model.moveTab(tab.id, by: 1) }
                 Divider()
                 Button(T("Close")) { model.requestClose(tab) }
             }

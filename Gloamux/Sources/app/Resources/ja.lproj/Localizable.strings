@@ -815,10 +815,10 @@
 "Stop following the terminal folder" = "ターミナルのフォルダへの追従を停止";
 "Show next tab" = "次のタブを表示";
 "Show previous tab" = "前のタブを表示";
-"Move tab left" = "タブを左に移動";
-"Move tab right" = "タブを右に移動";
-"Rename tab…" = "タブの名前を変更";
-"Rename tab" = "タブの名前を変更";
+"Move session left" = "セッションを左に移動";
+"Move session right" = "セッションを右に移動";
+"Rename session…" = "セッションの名前を変更";
+"Rename session" = "セッションの名前を変更";
 "Last tab" = "最後のタブ";
 "Tab %d" = "タブ %d";
 "Import color scheme" = "カラースキームを読み込む";
@@ -995,8 +995,8 @@
 "Drag to resize" = "ドラッグしてサイズを変更";
 
 "New output" = "新しい出力";
-"Duplicate tab" = "タブを複製";
-"Move tab to new window" = "タブを新しいウインドウに移動";
+"Duplicate session" = "セッションを複製";
+"Move session to new window" = "セッションを新しいウインドウに移動";
 "Move window to tab bar" = "ウインドウをタブバーに移動";
 "The remote desktop connection was lost." = "リモートデスクトップ接続が切断されました。";
 "Cannot resize the RDP desktop." = "RDP デスクトップのサイズを変更できません。";
@@ -1431,3 +1431,11 @@
 "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "評価、コメント（ある場合）、App と macOS のバージョンを Gloamux のフィードバックサービスに送信します。ターミナル、ホスト、ファイル、ログの内容は添付されません。";
 "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "問題の種類、入力した内容、入力したメールアドレス、App と macOS のバージョンを Gloamux のフィードバックサービスに送信します。ターミナル、ホスト、ファイル、ログの内容は添付されません。";
 "Gloamux Help" = "Gloamux ヘルプ";
+"Restart session" = "セッションを再起動";
+"Reset terminal" = "ターミナルをリセット";
+"Clear scrollback" = "スクロールバックを消去";
+"Send signal" = "シグナルを送信";
+"Break" = "Break";
+"Select an SSH session." = "SSH セッションを選択してください。";
+"Signals go to an SSH session's shell. Connect first." = "シグナルは SSH セッションのシェルに送られます。先に接続してください。";
+"Shell ended by a signal" = "シェルがシグナルで終了しました";

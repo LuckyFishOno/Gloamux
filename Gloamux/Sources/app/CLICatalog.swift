@@ -206,6 +206,10 @@ public enum CLICatalog {
                 "close",
                 "disconnect",
                 "reconnect",
+                "restart",
+                "reset",
+                "clear-scrollback",
+                "signal",
                 "split",
                 "unsplit",
                 "broadcast",
@@ -234,7 +238,8 @@ public enum CLICatalog {
             open SESSION | open-window SESSION | local
             connect USER@HOST[:PORT] [key=ABSOLUTE_KEY_PATH] [agent=on] [SETTING=VALUE ...]
             select TAB_ID | rename TAB_ID NAME | duplicate TAB_ID | close TAB_ID
-            disconnect TAB_ID | reconnect TAB_ID
+            disconnect TAB_ID | reconnect TAB_ID | restart TAB_ID
+            reset TAB_ID | clear-scrollback TAB_ID | signal TAB_ID INT|TERM|HUP|QUIT|KILL|BREAK
             split TAB_ID left|right|top|bottom OTHER_TAB_ID | unsplit TAB_ID | broadcast TAB_ID on|off
             multiexec TAB_ID on|off
             window TAB_ID | attach TAB_ID
@@ -250,6 +255,9 @@ public enum CLICatalog {
             record saves what the terminal shows, with secrets masked; list them with gloamux recordings.
             integration types the shell integration hook into the terminal. view switches the window to the terminal, to
             two-pane file transfer for the tab, or to the session log.
+            restart ends the connection, if it still has one, and connects again with the same settings. reset starts
+            the terminal again as a full reset leaves it, without touching the connection or the shell. signal sends a
+            signal or BREAK over the SSH shell; the server decides what it does.
             broadcast types into the panes of a split. multiexec types into every terminal of the tab's window.
             connect opens a connection that is not saved; it takes the settings of gloamux sessions options except confirm.
             read prints the visible screen, or the last LINES lines with scrollback. run presses Return after the text, and

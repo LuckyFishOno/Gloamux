@@ -125,6 +125,15 @@ public struct TerminalCommands: Commands {
             Button(T("Use default colors")) { model.resetTerminalColors() }
                 .disabled(!menu.hasSelection || !menu.hasCustomColors)
             Divider()
+            Button(T("Reset terminal")) { model.resetTerminal() }
+                .disabled(!menu.canResetTerminal)
+            Button(T("Clear scrollback")) { model.clearScrollback() }
+                .disabled(!menu.hasSelection || menu.isDesktop)
+            SendSignalMenu(model: model, tab: nil)
+                .disabled(!menu.canSendSignal)
+            Button(T("Restart session")) { model.restartSession() }
+                .disabled(!menu.canRestartSession)
+            Divider()
             Picker(T("Text encoding"), selection: Binding(get: { menu.encoding }, set: { model.setEncoding($0) })) {
                 ForEach(TerminalEncoding.allCases, id: \.self) { Text($0.title).tag($0) }
             }

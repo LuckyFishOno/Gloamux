@@ -18,12 +18,13 @@ This is the standard way to update the documentation, push `main`, build the DMG
 | Gloamux 1.9.1 (build 26) | `v1.9.1` | `1.9.1` | `26` |
 | Gloamux 1.9.2 (build 27) | `v1.9.2` | `1.9.2` | `27` |
 | Gloamux 1.9.3 (build 28) | `v1.9.3` | `1.9.3` | `28` |
-| **Next fix-release example: Gloamux 1.9.4 (build 29)** | `v1.9.4` | `1.9.4` | `29` |
+| Gloamux 1.9.4 (build 29) | `v1.9.4` | `1.9.4` | `29` |
+| **Next fix-release example: Gloamux 1.9.5 (build 30)** | `v1.9.5` | `1.9.5` | `30` |
 
 - The version is what users see. Raise the second number for a normal release (1.1, 1.2) and the first for a major one (2.0). Use a third number only for a fix-only release of a published version (1.1.1).
-- The build number goes up by one for every published release, whatever the version, and is never reused. A tag is never reused either, so a replacement for a broken DMG is a fix version with the next build number, for example 1.9.4 (build 29).
+- The build number goes up by one for every published release, whatever the version, and is never reused. A tag is never reused either, so a replacement for a broken DMG is a fix version with the next build number, for example 1.9.5 (build 30).
 - The release title is always `Gloamux VERSION (build BUILD)` and the tag is always `vVERSION`.
-- Local builds carry the same numbers as the latest release. They are the defaults in `Gloamux/scripts/package-app.sh` (`version=${GLOAMUX_VERSION:-1.9.3}` and `build_number=${GLOAMUX_BUILD:-28}` today), and the release commit raises them to the new release. `release.sh` refuses to build until they match.
+- Local builds carry the same numbers as the latest release. They are the defaults in `Gloamux/scripts/package-app.sh` (`version=${GLOAMUX_VERSION:-1.9.4}` and `build_number=${GLOAMUX_BUILD:-29}` today), and the release commit raises them to the new release. `release.sh` refuses to build until they match.
 
 ## Before you start
 
@@ -174,4 +175,4 @@ Gloamux 1.0 has no updater, so its users install a newer release by hand once. T
 | `the update feed at ... does not offer build N` | GitHub can take a minute to serve a new asset. Wait and open the URL again. If `appcast.xml` is missing from the release, upload `build/release/VERSION-BUILD/appcast.xml` with `gh release upload vVERSION FILE -R LuckyFishOno/Gloamux`. |
 | `gh` asks to sign in | Run `gh auth login` and choose GitHub.com. |
 | A test fails during `release.sh build` | Run that test alone, for example `swift test --package-path Gloamux --filter SshTests.KeyFormatTests/testPEMAndPKCS8KeysSignIn`. A few tests that start processes or servers can fail when the whole suite runs at once and pass alone; if it passes alone, run `release.sh build` again. If it fails alone, it is a real bug: fix it in a new commit. |
-| A published DMG is broken | Do not replace the asset or move the tag. Fix it and publish a fix version with the next build number, for example 1.9.4 (build 29), and say in the notes which build it replaces. |
+| A published DMG is broken | Do not replace the asset or move the tag. Fix it and publish a fix version with the next build number, for example 1.9.5 (build 30), and say in the notes which build it replaces. |

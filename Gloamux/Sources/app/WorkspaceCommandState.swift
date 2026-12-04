@@ -36,6 +36,9 @@ final class WorkspaceCommandState: ObservableObject {
         var copyMode = false
         var hasCustomColors = false
         var encoding = TerminalEncoding.utf8
+        var canResetTerminal = false
+        var canSendSignal = false
+        var canRestartSession = false
 
         @MainActor
         init() { }
@@ -65,6 +68,9 @@ final class WorkspaceCommandState: ObservableObject {
             copyMode = tab.copyMode
             hasCustomColors = tab.colorScheme != nil || tab.highlights != nil
             encoding = tab.encoding
+            canResetTerminal = model.canResetTerminal(tab)
+            canSendSignal = model.canSendSignal(tab)
+            canRestartSession = model.canRestartSession(tab)
         }
     }
 

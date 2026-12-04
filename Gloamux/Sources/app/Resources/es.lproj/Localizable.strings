@@ -815,10 +815,10 @@
 "Stop following the terminal folder" = "Dejar de seguir la carpeta del terminal";
 "Show next tab" = "Mostrar pestaña siguiente";
 "Show previous tab" = "Mostrar pestaña anterior";
-"Move tab left" = "Mover pestaña a la izquierda";
-"Move tab right" = "Mover pestaña a la derecha";
-"Rename tab…" = "Renombrar pestaña";
-"Rename tab" = "Renombrar pestaña";
+"Move session left" = "Mover sesión a la izquierda";
+"Move session right" = "Mover sesión a la derecha";
+"Rename session…" = "Renombrar sesión";
+"Rename session" = "Renombrar sesión";
 "Last tab" = "Última pestaña";
 "Tab %d" = "Pestaña %d";
 "Import color scheme" = "Importar esquema de colores";
@@ -995,8 +995,8 @@
 "Drag to resize" = "Arrastra para cambiar el tamaño";
 
 "New output" = "Nueva salida";
-"Duplicate tab" = "Duplicar pestaña";
-"Move tab to new window" = "Mover pestaña a una ventana nueva";
+"Duplicate session" = "Duplicar sesión";
+"Move session to new window" = "Mover sesión a una ventana nueva";
 "Move window to tab bar" = "Mover ventana a la barra de pestañas";
 "The remote desktop connection was lost." = "Se perdió la conexión de escritorio remoto.";
 "Cannot resize the RDP desktop." = "No se puede cambiar el tamaño del escritorio RDP.";
@@ -1431,3 +1431,11 @@
 "Sends your rating, your comment if any, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "Envía tu valoración, tu comentario si lo hay y las versiones de la app y de macOS al servicio de comentarios de Gloamux. No se adjunta nada de terminales, hosts, archivos ni registros.";
 "Sends the problem type, what you write, your email if given, and the app and macOS versions to the Gloamux feedback service. Nothing from terminals, hosts, files, or logs is attached." = "Envía el tipo de problema, lo que escribes, tu correo si lo indicas y las versiones de la app y de macOS al servicio de comentarios de Gloamux. No se adjunta nada de terminales, hosts, archivos ni registros.";
 "Gloamux Help" = "Ayuda de Gloamux";
+"Restart session" = "Reiniciar sesión";
+"Reset terminal" = "Restablecer terminal";
+"Clear scrollback" = "Borrar historial de desplazamiento";
+"Send signal" = "Enviar señal";
+"Break" = "Break";
+"Select an SSH session." = "Selecciona una sesión SSH.";
+"Signals go to an SSH session's shell. Connect first." = "Las señales van al shell de una sesión SSH. Conéctate primero.";
+"Shell ended by a signal" = "El shell terminó por una señal";

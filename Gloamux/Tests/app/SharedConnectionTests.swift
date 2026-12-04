@@ -2,8 +2,8 @@
 import Foundation
 import XCTest
 
-/// Duplicating a connection that was not saved, and Refresh on a connection that stopped answering, against a local
-/// OpenSSH server.
+/// Duplicating a connection that was not saved, Refresh on a connection that stopped answering, and the session
+/// controls (Send signal, Restart session), against a local OpenSSH server.
 @MainActor
 final class SharedConnectionTests: XCTestCase {
     private func model() throws -> WorkspaceModel {
@@ -127,6 +127,52 @@ final class SharedConnectionTests: XCTestCase {
         try await waitUntil { tab.transportLost }
         XCTAssertFalse(tab.connected)
         XCTAssertTrue(model.canDuplicate(tab), "the ended quick connection can be duplicated into its form")
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testSignalReachesTheShellAndRestartConnectsAgain() async throws {
+        let (sshd, key) = try server()
+        let model = try model()
+        let tab = try await connectedTab(model, sshd, key: key)
+        try await waitUntil { tab.terminalReady }
+        XCTAssertTrue(model.canSendSignal(tab))
+        XCTAssertTrue(model.canRestartSession(tab))
+        try await model.sendSignal(WorkspaceModel.breakSignal, to: tab)
+
+        // The shell becomes `sleep`, which a TERM ends; OpenSSH signals the session's own process.
+        model.sendTerminal(tab, bytes: Array("exec sleep 300\r".utf8))
+        try await waitUntil { model.outputText(tab).contains("exec sleep 300") }
+        try await Task.sleep(for: .milliseconds(500))
+        try await model.sendSignal("TERM", to: tab)
+        try await waitUntil { tab.shell == nil }
+        XCTAssertTrue(model.tabs.contains { $0 === tab }, "a shell ended by a signal keeps its tab")
+        XCTAssertFalse(model.canSendSignal(tab))
+
+        let firstConnection = tab.session
+        await model.restartSession(tab)?.value
+        XCTAssertTrue(tab.connected, tab.error ?? "not connected")
+        XCTAssertFalse(tab.session === firstConnection, "restart signs in again")
+        try await waitUntil { tab.terminalReady }
+        model.sendTerminal(tab, bytes: Array("echo back-$((1+1))\r".utf8))
+        try await waitUntil { model.outputText(tab).contains("back-2") }
+        for tab in model.tabs { await model.closeTab(tab) }
+    }
+
+    func testSessionControlsOnALocalTerminal() async throws {
+        let model = try model()
+        let local = model.addLocalTab()
+        XCTAssertFalse(model.canRestartSession(local), "a local terminal has no connection to restart")
+        XCTAssertFalse(model.canSendSignal(local))
+        do {
+            try await model.sendSignal("INT", to: local)
+            XCTFail("signals go only to an SSH shell")
+        } catch { }
+        local.screen.feed("one\r\ntwo")
+        model.clearScrollback(local)
+        model.resetTerminal(local)
+        XCTAssertEqual(local.screen.scrollback.count, 2, "reset keeps the text in the scrollback")
+        model.clearScrollback(local)
+        XCTAssertTrue(local.screen.scrollback.isEmpty)
         for tab in model.tabs { await model.closeTab(tab) }
     }
 }

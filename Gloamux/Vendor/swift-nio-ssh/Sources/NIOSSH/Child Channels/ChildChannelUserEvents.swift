@@ -304,6 +304,18 @@ public enum SSHChannelRequestEvent {
 }
 
 extension SSHChannelRequestEvent {
+    /// Sends a BREAK (RFC 4335), which a serial console server passes to its line. Added by Gloamux.
+    public struct BreakRequest: Hashable, NIOSSHSendable {
+        public var wantReply: Bool
+        /// How long the BREAK lasts, in milliseconds.
+        public var lengthMilliseconds: UInt32
+
+        public init(lengthMilliseconds: UInt32 = 500, wantReply: Bool = false) {
+            self.lengthMilliseconds = lengthMilliseconds
+            self.wantReply = wantReply
+        }
+    }
+
     /// Asks the server to forward connections to the client's SSH agent (`auth-agent-req@openssh.com`). Sent on a
     /// session channel before the shell or command starts. Added by Gloamux.
     public struct AgentForwardingRequest: Hashable, NIOSSHSendable {
@@ -364,6 +376,8 @@ extension SSHChannelRequestEvent {
             return SignalRequest(signal: signalName)
         case .agentForwarding:
             return AgentForwardingRequest(wantReply: message.wantReply) as Any
+        case .breakSignal(let length):
+            return BreakRequest(lengthMilliseconds: length, wantReply: message.wantReply) as Any
         case .x11(let request):
             return X11ForwardingRequest(wantReply: message.wantReply, singleConnection: request.singleConnection,
                                         authenticationProtocol: request.authenticationProtocol,
@@ -393,6 +407,12 @@ extension SSHMessage {
                                                                authenticationCookie: event.authenticationCookie,
                                                                screenNumber: event.screenNumber)
         self = .channelRequest(SSHMessage.ChannelRequestMessage(recipientChannel: recipientChannel, type: .x11(request), wantReply: event.wantReply))
+    }
+
+    init(_ event: SSHChannelRequestEvent.BreakRequest, recipientChannel: UInt32) {
+        let message = SSHMessage.ChannelRequestMessage(recipientChannel: recipientChannel,
+                                                       type: .breakSignal(event.lengthMilliseconds), wantReply: event.wantReply)
+        self = .channelRequest(message)
     }
 
     init(_ event: SSHChannelRequestEvent.AgentForwardingRequest, recipientChannel: UInt32) {
