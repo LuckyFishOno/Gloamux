@@ -1,0 +1,32 @@
+# Local research, diagnostics, and agent workspace configuration
+/.agent-memory/
+/.agents/
+/.claude/
+/.trail/
+/AGENTS.md
+/CLAUDE.md
+
+# SwiftPM, Xcode, and app build output
+__pycache__/
+.wrangler/
+.build/
+Gloamux/RDP/target/
+.swiftpm/
+DerivedData/
+xcuserdata/
+build/
+*.app/
+*.dmg
+
+# Machine and connection data
+.DS_Store
+.env
+.env.*
+sessions.json
+known-hosts.json
+password-vault.json
+appearance.json
+quick-commands.json
+layout.json
+*.pem
+*.key

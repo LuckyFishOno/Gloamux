@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具</title>
+<meta name="description" content="Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://gloamux.gloamkit.net/zh-tw/">
+<link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/"><link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/"><link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具">
+<meta property="og:description" content="Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。">
+<meta property="og:url" content="https://gloamux.gloamkit.net/zh-tw/">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具">
+<meta name="twitter:description" content="Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preload" as="image" href="/assets/gloamux-workspace.png?v=4d926c4c3d" fetchpriority="high">
+<script>// Inline before CSS to restore the theme without a flash and honor a saved language.
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  try {
+    const theme = localStorage.getItem('gloamux-theme');
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    }
+    if (
+      root.lang === 'en' &&
+      localStorage.getItem('gloamux-lang') === 'zh-tw' &&
+      !/[?&]lang=en/.test(window.location.search)
+    ) {
+      window.location.replace(`/zh-tw/${window.location.hash}`);
+    }
+  } catch {
+    // Storage can be denied; keep the page's default theme and language usable.
+  }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=32add49484">
+<script src="/motion.js?v=ecce3baa09" defer></script>
+<script src="/site.js?v=7837f265a0" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://gloamux.gloamkit.net/#website",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/",
+   "inLanguage": [
+    "en",
+    "zh-Hant"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/#webpage",
+   "url": "https://gloamux.gloamkit.net/zh-tw/",
+   "name": "Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具",
+   "description": "Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。",
+   "inLanguage": "zh-Hant",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/#website"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "primaryImageOfPage": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d",
+   "dateModified": "2026-12-09",
+   "translationOfWork": {
+    "@id": "https://gloamux.gloamkit.net/#webpage"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://gloamux.gloamkit.net/#app",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/zh-tw/",
+   "description": "Gloamux 是原生 macOS 遠端連線工作區：連線收在資料夾、分割終端機、SFTP 檔案側欄，以及開在分頁裡的 RDP 或 VNC 遠端桌面。",
+   "applicationCategory": "DeveloperApplication",
+   "applicationSubCategory": "SSH 用戶端",
+   "operatingSystem": "macOS 14 or later",
+   "softwareRequirements": "Apple silicon Mac (M1 or newer)",
+   "processorRequirements": "arm64",
+   "datePublished": "2026-12-08",
+   "downloadUrl": "https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg",
+   "installUrl": "https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg",
+   "releaseNotes": "https://github.com/LuckyFishOno/Gloamux/releases/latest",
+   "image": "https://gloamux.gloamkit.net/assets/app-icon.png?v=0654b5832f",
+   "screenshot": [
+    "https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d",
+    "https://gloamux.gloamkit.net/assets/gloamux-new-connection.png?v=7e339e1731"
+   ],
+   "featureList": [
+    "配合工作方式的終端機",
+    "檔案就在 shell 旁邊",
+    "遠端桌面開在分頁裡",
+    "登入一次就好",
+    "正式環境的防護",
+    "帶著原本的連線過來"
+   ],
+   "inLanguage": [
+    "en",
+    "zh-Hant",
+    "zh-Hans",
+    "ja",
+    "es"
+   ],
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD",
+    "url": "https://github.com/LuckyFishOno/Gloamux/releases/latest"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "LuckyFishOno",
+    "url": "https://github.com/LuckyFishOno"
+   },
+   "sameAs": [
+    "https://github.com/LuckyFishOno/Gloamux"
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/#faq",
+   "inLanguage": "zh-Hant",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/zh-tw/#webpage"
+   },
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Gloamux 是什麼？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Gloamux 是免費的原生 macOS SSH、SFTP 與遠端桌面工具。它把連線收在資料夾、讓終端機並排、把伺服器檔案放在 shell 旁邊，並在分頁中以 RDP 或 VNC 開啟 Windows 或 Mac 桌面。支援 macOS 14 以上的 Apple silicon Mac。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 可以當 Mac 版的 Xshell 或 MobaXterm 嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "在 SSH、檔案傳輸與遠端桌面這些工作上可以。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App，並可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV 連線。它沒有照搬 Windows 專屬功能，請先確認你常用的功能在清單上。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 支援哪些 Mac？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "需要 macOS 14 以上，以及 Apple silicon Mac（M1 或更新）。目前不支援 Intel Mac。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 是免費的嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。免費版已包含這裡介紹的功能，後續維護以問題修正為主。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 可以用 SFTP 傳檔嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以。檔案側欄會跟著目前的終端機，雙欄傳輸介面有可續傳的佇列。支援 SFTP、SCP、FTP 與 FTPS，也能快速查看，或用 Mac App 編輯遠端檔案。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "可以從 Mac 用 Gloamux 連 Windows 遠端桌面嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以。Gloamux 支援具 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，都開在分頁裡。遠端桌面可以走 SSH 通道，也能共用剪貼簿。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 會收集我的資料或密碼嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "不會。Gloamux 不需要帳號，也不傳送分析或遙測資料。連線設定存在你的 Mac，儲存的密碼以 Secure Enclave 金鑰或選用的主密碼保管庫保護。除了你開啟的連線，它只會檢查已存主機能否連線，以及每天檢查一次更新，兩者都能在設定中關閉。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "如何安裝和更新 Gloamux？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "下載 Gloamux.dmg，打開後把 Gloamux.app 拖到「應用程式」。App 是 ad hoc 簽署、尚未經 Apple 公證，第一次打開時可能要到「系統設定 › 隱私權與安全性」按「強制打開」。可用「Gloamux › 檢查更新」安裝通過簽章驗證的更新。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Gloamux 有命令列嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "有。gloamux 命令列涵蓋連線、檔案、分頁、轉送、執行手冊與設定。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Claude Code 等 AI 代理可以使用 Gloamux 嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以，透過本機的 Model Context Protocol 伺服器 gloamux mcp。在「設定 › AI 代理」開啟，並選擇代理可以使用的連線。代理的指令會等你在 Gloamux 裡審核；你允許的連線可以讓單純的唯讀指令自動執行（正式環境除外），每個請求都會留在活動紀錄裡。代理拿不到密碼或金鑰。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "遇到問題要到哪裡回報？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。也能在 App 裡用「說明 › 回報問題」回報。"
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="/zh-tw/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="主要導覽"><a href="#features">功能</a><a href="#tour">介面</a><a href="#cli">命令列</a><a href="#install">安裝</a><a href="#faq">常見問題</a></nav>
+<div class="controls">
+<a class="lang" href="/" hreflang="en" lang="en" data-lang="en"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>EN</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="外觀"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="跟隨系統" title="跟隨系統"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="淺色" title="淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
+</div>
+</div>
+</header>
+<main id="main">
+<div class="wrap hero">
+<a class="badge" href="https://github.com/LuckyFishOno/Gloamux/releases/latest" data-rise style="--i:0"><b>新功能</b>看版本說明<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a>
+<h1 data-rise style="--i:1">Mac 上的 SSH、SFTP 與遠端桌面<br><span class="gradient-text">集中在一個原生 App</span></h1>
+<p class="lede" data-rise style="--i:2">Gloamux 把伺服器集中在同一個視窗：連線收在資料夾、終端機並排、伺服器檔案就在 shell 旁邊，Windows 或 Mac 桌面直接開在分頁裡。</p>
+<div class="actions" data-rise style="--i:3">
+<a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>下載 Mac 版</a>
+<a class="button ghost" href="https://github.com/LuckyFishOno/Gloamux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4 1.3-4-2-5.5-2.5M14.5 21v-3.4a3 3 0 0 0-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6.2 0C5.8 2.6 4.8 2.9 4.8 2.9a4.3 4.3 0 0 0-.1 3.2 4.6 4.6 0 0 0-1.3 3.2c0 4.6 2.8 5.7 5.5 6a3 3 0 0 0-.8 2.3V21"/></svg>在 GitHub 查看</a>
+</div>
+<div class="meta" data-rise style="--i:4"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>免費</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>macOS 14 以上</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Apple silicon</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>不需帳號</span></div>
+<div class="stage" data-rise style="--i:5">
+<div class="window"><img src="/assets/gloamux-workspace.png?v=4d926c4c3d" alt="Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題" width="1320" height="840" fetchpriority="high" decoding="async"></div>
+<div class="float-chip one"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/><path d="M12 11v5m0 0-2-2m2 2 2-2"/></svg></i>檔案側欄跟著焦點窗格</div><div class="float-chip two"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13l3-3 2 2 4-4"/></svg></i>RDP 走 SSH 通道</div><div class="float-chip three"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg></i>無帳號、無遙測</div>
+</div>
+<div class="palette" data-palette-box hidden><p>App 內有 73 組配色，挑一組套在這個網站上看看</p><div class="palette-rail" role="group" aria-label="App 內有 73 組配色，挑一組套在這個網站上看看" data-palette-rail></div></div>
+</div>
+
+<div class="marquee" aria-label="所有連線，一個工作區">
+<p class="marquee-label">所有連線，一個工作區</p>
+<div class="marquee-track"><span>SSH</span><span>SFTP</span><span>SCP</span><span>FTP</span><span>FTPS</span><span>RDP</span><span>VNC</span><span>macOS Screen Sharing</span><span>Serial</span><span>Telnet</span><span>Mosh</span><span>Docker</span><span>Kubernetes</span><span>AWS Systems Manager</span><span>SOCKS</span><span>X11</span><span aria-hidden="true">SSH</span><span aria-hidden="true">SFTP</span><span aria-hidden="true">SCP</span><span aria-hidden="true">FTP</span><span aria-hidden="true">FTPS</span><span aria-hidden="true">RDP</span><span aria-hidden="true">VNC</span><span aria-hidden="true">macOS Screen Sharing</span><span aria-hidden="true">Serial</span><span aria-hidden="true">Telnet</span><span aria-hidden="true">Mosh</span><span aria-hidden="true">Docker</span><span aria-hidden="true">Kubernetes</span><span aria-hidden="true">AWS Systems Manager</span><span aria-hidden="true">SOCKS</span><span aria-hidden="true">X11</span></div>
+</div>
+
+<section id="features" aria-labelledby="features-title">
+<div class="wrap">
+<div class="section-head" data-reveal><span class="eyebrow">功能</span><h2 id="features-title">為了在 Mac 上管理伺服器的人而做</h2><p>不必再同時開終端機、SFTP 工具、遠端桌面 App 和一份主機清單。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App。</p></div>
+<div class="cards"><article class="card c-terminal" data-reveal style="--i:0"><div class="viz" aria-hidden="true"><div class="v-term"><div class="pane"><u>web-01</u><em style="--n:25">$ systemctl restart nginx</em><em style="--n:16" class="two">active (running)</em></div><div class="pane"><u>web-02</u><em style="--n:25">$ systemctl restart nginx</em><em style="--n:16" class="two">active (running)</em></div><div class="pane"><u>web-03</u><em style="--n:25">$ systemctl restart nginx</em><em style="--n:16" class="two">active (running)</em></div></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>配合工作方式的終端機</h3><p>分頁、拖曳分割窗格、同時輸入到所有窗格、Shell 整合、搜尋、記錄檔，以及 73 組配色。</p></div></article><article class="card c-folder" data-reveal style="--i:1"><div class="viz" aria-hidden="true"><div class="v-files"><div style="--i:0"><b>backup.tar.gz</b><s><i></i></s></div><div style="--i:1"><b>app.log</b><s><i></i></s></div><div style="--i:2"><b>nginx.conf</b><s><i></i></s></div><div style="--i:3"><b>photo.heic</b><s><i></i></s></div></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/><path d="M12 11v5m0 0-2-2m2 2 2-2"/></svg>檔案就在 shell 旁邊</h3><p>像 Finder 的檔案側欄會跟著焦點窗格切換，雙欄傳輸介面有可續傳的佇列，支援 SFTP、SCP、FTP 與 FTPS。</p></div></article><article class="card c-desktop" data-reveal style="--i:2"><div class="viz" aria-hidden="true"><div class="v-desk"><div class="bar"><i></i><i></i><i></i><u>build-box</u></div><div class="scr"><span class="win a"></span><span class="win b"></span><svg class="ptr" viewBox="0 0 16 20"><path d="M1 1v15l4-3.6 2.600 6 2.700-1.200-2.600-5.800H14z"/></svg></div></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13l3-3 2 2 4-4"/></svg>遠端桌面開在分頁裡</h3><p>支援 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，可選 SSH 通道與共用剪貼簿。</p></div></article><article class="card c-key" data-reveal style="--i:0"><div class="viz" aria-hidden="true"><div class="v-key"><svg viewBox="0 0 100 100"><path style="--i:0" pathLength="1" d="M22 62c2-9 1-14 3-21C30 24 43 16 57 18c15 2 24 15 24 30 0 9-1 17-3 24"/><path style="--i:1" pathLength="1" d="M33 72c4-10 3-18 4-26 1-9 8-15 16-14 8 1 13 8 13 16 0 12-2 22-5 31"/><path style="--i:2" pathLength="1" d="M45 80c4-11 5-20 5-31 0-3 5-3 5 0 0 13-1 24-4 34"/><path style="--i:3" pathLength="1" d="M29 27c8-9 18-13 29-11 8 1 15 5 20 11"/><path style="--i:4" pathLength="1" d="M18 48c1-4 1-8 3-12"/></svg><span></span></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 2 2m-5 1 2 2"/></svg>登入一次就好</h3><p>密碼留在這台 Mac，以 Secure Enclave 保護，也可加上主密碼保管庫與 Touch ID。</p></div></article><article class="card c-shield" data-reveal style="--i:1"><div class="viz" aria-hidden="true"><div class="v-shield"><code><mark>PROD</mark>rm -rf /srv/app</code><div class="ask"><span class="no"></span><span class="yes"></span></div></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>正式環境的防護</h3><p>替環境加標籤，在正式環境執行危險指令前先確認，並檢查主機金鑰與歷史紀錄。</p></div></article><article class="card c-import" data-reveal style="--i:2"><div class="viz" aria-hidden="true"><div class="v-import"><div class="src"><span style='--i:0'>Xshell</span><span style='--i:1'>MobaXterm</span><span style='--i:2'>PuTTY</span><span style='--i:3'>OpenSSH</span><span style='--i:4'>CSV</span></div><div class="flow"><i></i><i></i><i></i></div><div class="tree"><div style="--i:0" class="f">Production</div><div style="--i:1" class="">api-1</div><div style="--i:2" class="">db-primary</div><div style="--i:3" class="f">Staging</div><div style="--i:4" class="">web-01</div></div></div></div><div class="say"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11m0 0-4-4m4 4 4-4"/></svg>帶著原本的連線過來</h3><p>可從 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 和 CSV 匯入，也能用 Bonjour、Tailscale 和 AWS 找主機。</p></div></article></div>
+</div>
+</section>
+
+<section id="tour" aria-labelledby="tour-title">
+<div class="wrap">
+<div class="section-head" data-reveal><span class="eyebrow">介面</span><h2 id="tour-title">仔細看看</h2></div>
+<div class="tour" data-reveal>
+<div class="tabs" role="tablist" aria-label="Gloamux 畫面" aria-orientation="vertical"><button class="tab" type="button" role="tab" id="tab-0" aria-controls="screen-0" aria-selected="true" tabindex="0"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>工作區</h3><p>左側是連線資料夾，中間是並排的終端機，配色主題按一下就能換。</p><span class="bar" aria-hidden="true"></span></button><button class="tab" type="button" role="tab" id="tab-1" aria-controls="screen-1" aria-selected="false" tabindex="-1"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 9v6m-3-3h6"/></svg>新連線</h3><p>選擇本機、SSH、RDP、VNC 或其他連線。遠端桌面可設定解析度、Retina、連線品質與 SSH 通道。</p><span class="bar" aria-hidden="true"></span></button><button class="tab" type="button" role="tab" id="tab-2" aria-controls="screen-2" aria-selected="false" tabindex="-1"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></svg>實際操作</h3><p>把伺服器並排、切換主題，再到雙欄畫面用可續傳的佇列搬檔案。</p><span class="bar" aria-hidden="true"></span></button><button class="tab" type="button" role="tab" id="tab-3" aria-controls="screen-3" aria-selected="false" tabindex="-1"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>連線歷史</h3><p>每次連線都有一筆紀錄：經過的跳板、每個指令、轉送的連接埠，以及傳輸或變更的檔案。可以搜尋，也可以下載。</p><span class="bar" aria-hidden="true"></span></button><button class="tab" type="button" role="tab" id="tab-4" aria-controls="screen-4" aria-selected="false" tabindex="-1"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 11.6 8a2 2 0 0 0 1.2 1.2l4.5 1.6-4.5 1.6a2 2 0 0 0-1.2 1.2L10 18.1l-1.6-4.5a2 2 0 0 0-1.2-1.2L2.7 10.8l4.5-1.6A2 2 0 0 0 8.4 8Z"/><path d="M18 3v4m-2-2h4M18 16v4m-2-2h4"/></svg>AI 代理</h3><p>Claude Code 等代理只能在你允許的連線上工作。單純的唯讀指令可以自動執行，其他指令都要等你按「執行」，輸出再交回給代理。</p><span class="bar" aria-hidden="true"></span></button></div>
+<div class="screens"><div class="window" role="tabpanel" id="screen-0" aria-labelledby="tab-0"><img src="/assets/gloamux-workspace.png?v=4d926c4c3d" alt="Gloamux 工作區，兩個並排終端機與配色主題" width="1320" height="840" loading="lazy" decoding="async"></div><div class="window" role="tabpanel" id="screen-1" aria-labelledby="tab-1" hidden><img src="/assets/gloamux-new-connection.png?v=7e339e1731" alt="新連線分頁，展開 RDP 區段，顯示解析度、Retina、連線品質與剪貼簿選項" width="1320" height="840" loading="lazy" decoding="async"></div><div class="window" role="tabpanel" id="screen-2" aria-labelledby="tab-2" hidden><video controls muted playsinline preload="metadata" poster="/assets/gloamux-workspace-poster.jpg?v=659cf7e9d0" width="1000" height="636" aria-label="在終端機輸入指令、並排第二台伺服器、切換主題、下載檔案並打開連線歷史"><source src="/assets/gloamux-workspace.mp4?v=9aabecdcc7" type="video/mp4"></video></div><div class="window" role="tabpanel" id="screen-3" aria-labelledby="tab-3" hidden><img src="/assets/gloamux-session-log.png?v=d76c52993d" alt="連線歷史依序顯示一次連線的跳板、連接埠轉送、指令與檔案" width="1320" height="840" loading="lazy" decoding="async"></div><div class="window" role="tabpanel" id="screen-4" aria-labelledby="tab-4" hidden><video controls muted playsinline preload="metadata" poster="/assets/gloamux-agents-poster.jpg?v=4722153fe1" width="1000" height="636" aria-label="代理的唯讀 grep 自動執行；接著 gzip 指令在審核視窗中顯示代理、連線、目的地與原因，等待按下執行"><source src="/assets/gloamux-agents.mp4?v=d1a5aa8f9d" type="video/mp4"></video></div></div>
+</div>
+</div>
+</section>
+
+<section id="about" aria-labelledby="about-title">
+<div class="wrap">
+<div class="section-head" data-reveal><span class="eyebrow">軟體資訊</span><h2 id="about-title">Gloamux 軟體資訊</h2><p>Gloamux 是原生 macOS 遠端連線工作區：連線收在資料夾、分割終端機、SFTP 檔案側欄，以及開在分頁裡的 RDP 或 VNC 遠端桌面。</p></div>
+<dl class="facts" data-reveal><div><dt>軟體類型</dt><dd>原生 macOS SSH 用戶端、SFTP 檔案傳輸與遠端桌面工具</dd></div><div><dt>系統需求</dt><dd>macOS 14 以上，Apple silicon Mac（M1 或更新）</dd></div><div><dt>支援協定</dt><dd>SSH、SFTP、SCP、FTP、FTPS、RDP、VNC、Serial、Telnet 與 Mosh</dd></div><div><dt>其他連線</dt><dd>Docker 容器、Kubernetes pod 與 AWS Systems Manager 工作階段</dd></div><div><dt>價格</dt><dd>免費，不需要帳號</dd></div><div><dt>介面語言</dt><dd>英文、繁體中文、簡體中文、日文與西班牙文</dd></div><div><dt>開發技術</dt><dd>Swift、SwiftUI、AppKit，以及 Rust 遠端桌面引擎</dd></div></dl>
+<p class="sources">資料來源： <a href="https://github.com/LuckyFishOno/Gloamux#readme">GitHub 說明文件</a> · <a href="https://github.com/LuckyFishOno/Gloamux/releases">版本說明</a></p>
+</div>
+</section>
+
+<section id="all" aria-labelledby="all-title">
+<div class="wrap">
+<div class="section-head" data-reveal><span class="eyebrow">完整功能</span><h2 id="all-title">還有更多</h2></div>
+<div class="all"><div data-reveal style="--i:0"><h3>終端機</h3><p>本機 shell、提示字元標記與指令狀態的 Shell 整合、搜尋和會遮蔽可辨識機密的記錄檔。</p></div><div data-reveal style="--i:1"><h3>SSH</h3><p>Ed25519、ECDSA、RSA 金鑰、ssh-agent、Secure Enclave 金鑰、鍵盤互動登入、最多八層跳板、SOCKS 與 HTTP 代理、連接埠與 agent 轉送，以及透過 XQuartz 的 X11。</p></div><div data-reveal style="--i:2"><h3>檔案</h3><p>快速查看、用 Mac App 編輯遠端檔案，以及可續傳的傳輸佇列。</p></div><div data-reveal style="--i:0"><h3>其他連線</h3><p>序列埠、Telnet、Mosh、Docker 容器、Kubernetes pod 與 AWS Systems Manager。</p></div><div data-reveal style="--i:1"><h3>安全</h3><p>Production、Staging、Test、Development 標籤、危險指令確認、主機金鑰歷史，以及工作區鎖定。</p></div><div data-reveal style="--i:2"><h3>匯入與匯出</h3><p>可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV，匯出時不含密碼。</p></div><div data-reveal style="--i:0"><h3>自動化</h3><p>快速指令、輸出觸發、Markdown 執行手冊、指令面板、Spotlight、捷徑與 gloamux:// 連結。</p></div><div data-reveal style="--i:1"><h3>個人化</h3><p>預設、經典與工作台三種版面、可調整的 App 文字大小，以及 73 組配色。</p></div><div data-reveal style="--i:2"><h3>更新</h3><p>Gloamux 每天檢查一次更新，安裝前會先驗證下載檔的簽章。</p></div><div data-reveal style="--i:0"><h3>AI 代理</h3><p>給 Claude Code 等代理使用的 MCP 伺服器：只能用你允許的連線，指令由你審核，每個請求都有活動紀錄。</p></div></div>
+<p class="more"><a class="link-arrow" href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/zh-TW/USER-GUIDE.md">閱讀完整使用說明<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a></p>
+</div>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<div class="wrap cli">
+<div data-reveal><span class="eyebrow">命令列</span><h2 id="cli-title">寫成腳本，或讓 AI 代理幫忙</h2><p class="section-lede">連線、終端、檔案與工作區操作，也能用 gloamux 命令列完成。</p><ul class="checks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>連線、檔案與分頁。</b> 在 shell 裡新增伺服器、傳檔、開分頁、改設定。</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>由你審核的 AI 代理。</b> gloamux mcp 讓 Claude Code 等代理開啟你允許的連線，指令等你審核後才執行，再把輸出和結束碼交回給代理。代理拿不到密碼或金鑰。</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>內建自動化。</b> 快速指令、輸出觸發、Markdown 執行手冊、捷徑與 gloamux:// 連結。</span></li></ul></div>
+<div class="terminal" data-reveal style="--i:1">
+<div class="terminal-bar"><i></i><i></i><i></i><span>示範終端機</span><button type="button" data-replay>重播</button></div>
+<pre data-terminal tabindex="0" aria-label="示範終端機"><span class="c"># 把伺服器存進資料夾</span>
+<span class="p">$</span> gloamux sessions add api-1 ssh api-1.example.com deploy 22 Production
+<span class="o">{&quot;id&quot;:&quot;5E003672-FF8F-4C5C-92C5-88414F3857EC&quot;}</span>
+<span class="c"># 把資料夾標成正式環境</span>
+<span class="p">$</span> gloamux sessions env Production production
+<span class="o">{&quot;environment&quot;:&quot;production&quot;,&quot;id&quot;:&quot;E7FFEE7B-5F8C-453D-9923-5848358AD01C&quot;}</span>
+<span class="c"># 列出已儲存的連線</span>
+<span class="p">$</span> gloamux sessions list | jq -r &#x27;.[].name&#x27;
+<span class="o">Production
+Staging
+api-1
+db-primary
+web-staging
+Windows build box</span>
+<span class="c"># 開啟 shell</span>
+<span class="p">$</span> gloamux ssh api-1
+<span class="o">deploy@api-1:~$</span></pre>
+<form class="prompt" data-prompt hidden><label for="prompt">$</label><input id="prompt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="試試 help 或 theme amber" aria-label="試試 help 或 theme amber"></form>
+</div>
+</div>
+<script type="application/json" id="terminal-script">[{"comment": "把伺服器存進資料夾", "cmd": "gloamux sessions add api-1 ssh api-1.example.com deploy 22 Production", "out": "{\"id\":\"5E003672-FF8F-4C5C-92C5-88414F3857EC\"}"}, {"comment": "把資料夾標成正式環境", "cmd": "gloamux sessions env Production production", "out": "{\"environment\":\"production\",\"id\":\"E7FFEE7B-5F8C-453D-9923-5848358AD01C\"}"}, {"comment": "列出已儲存的連線", "cmd": "gloamux sessions list | jq -r '.[].name'", "out": "Production\nStaging\napi-1\ndb-primary\nweb-staging\nWindows build box"}, {"comment": "開啟 shell", "cmd": "gloamux ssh api-1", "out": "deploy@api-1:~$"}]</script>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-title">
+<div class="wrap">
+<div class="section-head center" data-reveal><span class="eyebrow">預設就重視隱私</span><h2 id="privacy-title">你的伺服器資料留在你的 Mac</h2></div>
+<div class="trust"><div data-reveal style="--i:0"><strong><em>不需</em>帳號</strong><p>下載就能用，不必註冊。</p></div><div data-reveal style="--i:1"><strong><em>沒有</em>遙測</strong><p>不收集分析資料。Gloamux 只會連到你開啟的伺服器，以及可關閉的更新檢查。</p></div><div data-reveal style="--i:2"><strong><em>Secure</em> Enclave</strong><p>儲存的密碼以 Secure Enclave 金鑰保護，也可放在選用的主密碼保管庫。</p></div><div data-reveal style="--i:3"><strong><em>簽章</em>更新</strong><p>每次更新安裝前，都會用 Gloamux 的 EdDSA 簽章金鑰驗證。</p></div></div>
+</div>
+</section>
+
+<section id="install" aria-labelledby="install-title">
+<div class="wrap">
+<div class="section-head" data-reveal><span class="eyebrow">安裝</span><h2 id="install-title">一分鐘就能開始用</h2></div>
+<ol class="steps"><li data-reveal style="--i:0"><h3>下載</h3><p>從 GitHub Releases 下載 Gloamux.dmg。</p></li><li data-reveal style="--i:1"><h3>拖進應用程式</h3><p>打開磁碟映像檔，把 Gloamux.app 拖到「應用程式」。</p></li><li data-reveal style="--i:2"><h3>打開 Gloamux</h3><p>從「應用程式」打開，選「檔案 › 新連線」。</p></li></ol>
+<div class="notes"><div class="note" data-reveal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><div><h3>第一次打開</h3><p>Gloamux 是 ad hoc 簽署，尚未經 Apple 公證。如果 macOS 顯示<b>無法打開「Gloamux」</b>，請到<b>系統設定 › 隱私權與安全性</b>，按<b>強制打開</b>。</p></div></div><div class="note" data-reveal><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4"/></svg><div><h3>更新</h3><p>選<b>Gloamux › 檢查更新</b>，或讓它每天自動檢查，安裝前會驗證更新簽章。</p></div></div></div>
+</div>
+</section>
+
+<section id="faq" aria-labelledby="faq-title">
+<div class="wrap">
+<div class="section-head center" data-reveal><span class="eyebrow">常見問題</span><h2 id="faq-title">Gloamux 常見問題</h2></div>
+<div class="faq"><details open><summary>Gloamux 是什麼？</summary><div class="answer"><p>Gloamux 是免費的原生 macOS SSH、SFTP 與遠端桌面工具。它把連線收在資料夾、讓終端機並排、把伺服器檔案放在 shell 旁邊，並在分頁中以 RDP 或 VNC 開啟 Windows 或 Mac 桌面。支援 macOS 14 以上的 Apple silicon Mac。</p></div></details><details><summary>Gloamux 可以當 Mac 版的 Xshell 或 MobaXterm 嗎？</summary><div class="answer"><p>在 SSH、檔案傳輸與遠端桌面這些工作上可以。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App，並可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV 連線。它沒有照搬 Windows 專屬功能，請先確認你常用的功能在清單上。</p></div></details><details><summary>Gloamux 支援哪些 Mac？</summary><div class="answer"><p>需要 macOS 14 以上，以及 Apple silicon Mac（M1 或更新）。目前不支援 Intel Mac。</p></div></details><details><summary>Gloamux 是免費的嗎？</summary><div class="answer"><p>是。可以從 GitHub Releases 免費下載 Gloamux.dmg，原始碼公開在 GitHub，也不需要註冊帳號。免費版已包含這裡介紹的功能，後續維護以問題修正為主。</p></div></details><details><summary>Gloamux 可以用 SFTP 傳檔嗎？</summary><div class="answer"><p>可以。檔案側欄會跟著目前的終端機，雙欄傳輸介面有可續傳的佇列。支援 SFTP、SCP、FTP 與 FTPS，也能快速查看，或用 Mac App 編輯遠端檔案。</p></div></details><details><summary>可以從 Mac 用 Gloamux 連 Windows 遠端桌面嗎？</summary><div class="answer"><p>可以。Gloamux 支援具 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，都開在分頁裡。遠端桌面可以走 SSH 通道，也能共用剪貼簿。</p></div></details><details><summary>Gloamux 會收集我的資料或密碼嗎？</summary><div class="answer"><p>不會。Gloamux 不需要帳號，也不傳送分析或遙測資料。連線設定存在你的 Mac，儲存的密碼以 Secure Enclave 金鑰或選用的主密碼保管庫保護。除了你開啟的連線，它只會檢查已存主機能否連線，以及每天檢查一次更新，兩者都能在設定中關閉。</p></div></details><details><summary>如何安裝和更新 Gloamux？</summary><div class="answer"><p>下載 Gloamux.dmg，打開後把 Gloamux.app 拖到「應用程式」。App 是 ad hoc 簽署、尚未經 Apple 公證，第一次打開時可能要到「系統設定 › 隱私權與安全性」按「強制打開」。可用「Gloamux › 檢查更新」安裝通過簽章驗證的更新。</p></div></details><details><summary>Gloamux 有命令列嗎？</summary><div class="answer"><p>有。gloamux 命令列涵蓋連線、檔案、分頁、轉送、執行手冊與設定。</p></div></details><details><summary>Claude Code 等 AI 代理可以使用 Gloamux 嗎？</summary><div class="answer"><p>可以，透過本機的 Model Context Protocol 伺服器 gloamux mcp。在「設定 › AI 代理」開啟，並選擇代理可以使用的連線。代理的指令會等你在 Gloamux 裡審核；你允許的連線可以讓單純的唯讀指令自動執行（正式環境除外），每個請求都會留在活動紀錄裡。代理拿不到密碼或金鑰。</p></div></details><details><summary>遇到問題要到哪裡回報？</summary><div class="answer"><p>請到 GitHub Issues 開一則問題，附上 macOS 版本、Mac 型號與重現步驟。也能在 App 裡用「說明 › 回報問題」回報。</p></div></details></div>
+</div>
+</section>
+
+<div class="wrap">
+<div class="cta" data-reveal>
+<img src="/assets/icon-176.png?v=406385fc49" alt="" width="88" height="88" loading="lazy">
+<h2>把所有伺服器收進同一個視窗</h2>
+<p>免費下載，支援 macOS 14 以上的 Apple silicon Mac。</p>
+<div class="actions"><a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>下載 Mac 版</a><a class="button ghost" href="https://github.com/LuckyFishOno/Gloamux/releases">版本說明</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux"><a href="https://github.com/LuckyFishOno/Gloamux">GitHub</a><a href="https://github.com/LuckyFishOno/Gloamux/releases">版本說明</a><a href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/zh-TW/USER-GUIDE.md">使用說明</a><a href="https://github.com/LuckyFishOno/Gloamux/issues">回報問題</a><a href="https://openlaunchpad.gloamkit.net/">OpenLaunchPad</a><a href="/" hreflang="en" lang="en" data-lang="en">English</a></nav>
+</div>
+</footer>
+</body>
+</html>
