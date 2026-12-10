@@ -16,7 +16,7 @@ SITE = "https://gloamux.gloamkit.net"
 REPO = "https://github.com/LuckyFishOno/Gloamux"
 DMG = REPO + "/releases/latest/download/Gloamux.dmg"
 RELEASED = "2026-12-08"
-MODIFIED = "2026-12-09"
+MODIFIED = "2026-12-10"
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
 ICON = {
@@ -72,7 +72,7 @@ VIZ = {
                                 ("web-03", "$ systemctl restart nginx", 25, "active (running)", 16))) + "</div>",
     "folder": '<div class="v-files">' + "".join(
         f'<div style="--i:{i}"><b>{n}</b><s><i></i></s></div>' for i, n in enumerate(("backup.tar.gz", "app.log", "nginx.conf", "photo.heic"))) + "</div>",
-    "desktop": '<div class="v-desk"><div class="bar"><i></i><i></i><i></i><u>build-box</u></div><div class="scr"><span class="win a"></span><span class="win b"></span>'
+    "desktop": '<div class="v-desk"><div class="bar"><u>build-box</u></div><div class="scr"><span class="win a"></span><span class="win b"></span>'
                '<svg class="ptr" viewBox="0 0 16 20"><path d="M1 1v15l4-3.6 2.600 6 2.700-1.200-2.600-5.800H14z"/></svg></div></div>',
     "key": '<div class="v-key"><svg viewBox="0 0 100 100">' + "".join(
         f'<path style="--i:{i}" pathLength="1" d="{d}"/>' for i, d in enumerate((
@@ -104,39 +104,35 @@ PAGES = {
         "lang_switch": ("/zh-tw/", "zh-tw", "zh-Hant", "中文", "繁體中文"),
         "theme_label": "Appearance", "theme": {"system": "Match system", "light": "Light", "dark": "Dark"},
         "badge_tag": "What's new", "badge": "Release notes",
-        "h1": 'SSH, SFTP, and remote desktop. <span class="gradient-text">One native Mac app.</span>',
-        "lede": "Gloamux keeps your servers in one window: saved connections in folders, terminals side by side, the server's files next to the shell, and Windows or Mac desktops in a tab.",
+        "h1": 'SSH, SFTP, RDP. <span class="accent-line">One native Mac app.</span>',
+        "lede": "Saved connections, split terminals, server files, and remote desktops in one window.",
         "download": "Download for Mac", "github": "View on GitHub",
         "meta": ["Free", "macOS 14 or later", "Apple silicon", "No account"],
         "hero_alt": "Gloamux with a session tree of Lab, Production, and Staging folders, two terminals split side by side, and the workspace theme gallery",
         "chips": [("folder", "Files follow the focused pane"), ("desktop", "RDP through an SSH tunnel"), ("shield", "No account, no telemetry")],
         "marquee": "One workspace for every connection",
-        "features_eyebrow": "Features",
-        "features_h2": "Built for people who look after servers from a Mac",
-        "features_p": "Stop juggling a terminal, an SFTP client, a remote desktop app, and a text file of hostnames. Gloamux takes the workflows of tools such as Xshell and MobaXterm and rebuilds them as a native Mac app.",
+        "features_h2": "Built for looking after servers",
         "cards": [
-            ("terminal", "Terminals that fit the work", "Tabs, drag-to-split panes, typing into every pane at once, shell integration, find, logs, and 73 color themes."),
-            ("folder", "Files next to the shell", "A Finder-style file sidebar that follows the focused pane, plus a two-pane transfer view with a resumable queue over SFTP, SCP, FTP, and FTPS."),
-            ("desktop", "Remote desktops in a tab", "RDP with Network Level Authentication and VNC, including macOS Screen Sharing, with an optional SSH tunnel and a shared clipboard."),
-            ("key", "Sign in once", "Passwords stay on this Mac behind the Secure Enclave, with an optional master-password vault and Touch ID."),
-            ("shield", "Guard rails for production", "Tag environments, confirm risky commands before they run on a production server, and review host keys and their history."),
-            ("import", "Bring your sessions", "Import from Xshell, MobaXterm, PuTTY or KiTTY, OpenSSH, and CSV. Find hosts with Bonjour, Tailscale, and AWS."),
-        ],
-        "tour_eyebrow": "Tour", "tour_h2": "A closer look",
+            ("terminal", "Terminals that fit the work", "Split panes, and one command typed into all of them."),
+            ("folder", "Files next to the shell", "A file sidebar that follows the focused pane."),
+            ("desktop", "Remote desktops in a tab", "RDP and VNC, through an SSH tunnel if you like."),
+            ("key", "Sign in once", "Passwords stay on this Mac, behind the Secure Enclave."),
+            ("shield", "Guard rails for production", "Risky commands wait for a yes on production."),
+            ("import", "Bring your sessions", "Import from Xshell, MobaXterm, PuTTY, OpenSSH, and CSV."),
+        ], "tour_h2": "A closer look",
         "tour_label": "Gloamux screens",
         "tour": [
-            ("layout", "Workspace", "Folders of saved connections on the left, terminals split side by side, and a theme gallery a click away.",
+            ("layout", "Workspace", "Folders on the left, terminals side by side.",
              "/assets/gloamux-workspace.png", "Gloamux workspace with two split terminals and the theme gallery"),
-            ("plus", "New connection", "Pick Local, SSH, RDP, VNC, or Other connection. A remote desktop chooses its resolution, Retina rendering, quality, and SSH tunnel.",
+            ("plus", "New connection", "Local, SSH, RDP, VNC, and more.",
              "/assets/gloamux-new-connection.png", "The New connection tab with the RDP section open, showing resolution, Retina, connection quality, and clipboard options"),
-            ("bolt", "In action", "Split servers side by side, change the theme, and copy files in the two-pane view with a resumable queue.",
+            ("bolt", "In action", "Split, retheme, and copy files.",
              "/assets/gloamux-workspace.gif", "Typing in one terminal, splitting a second server beside it, changing the theme, downloading files, and opening the Session Log"),
-            ("clock", "Session Log", "Every connection keeps a record: the jump hosts it went through, each command, forwarded ports, and the files copied or changed. Search it or download it.",
+            ("clock", "Session Log", "Every command and file, kept per connection.",
              "/assets/gloamux-session-log.png", "Session Log with a connection's jump host, port forwarding, commands, and files in order"),
-            ("sparkles", "AI agents", "An agent such as Claude Code works in the sessions you allow. Plain read-only commands can run on their own; anything else waits for your Run, and the output goes back to the agent.",
+            ("sparkles", "AI agents", "Agents run only what you approve.",
              "/assets/gloamux-agents.gif", "An agent's read-only grep runs on its own, then a gzip command waits in a review sheet with the agent, session, destination, and reason until Run is clicked"),
-        ],
-        "facts_eyebrow": "At a glance", "facts_h2": "Gloamux at a glance",
+        ], "facts_h2": "Gloamux at a glance",
         "facts": [
             ("What it is", "A native macOS SSH client, SFTP client, and remote desktop app"),
             ("Requirements", "macOS 14 or later on an Apple silicon Mac (M1 or newer)"),
@@ -146,49 +142,29 @@ PAGES = {
             ("Languages", "English, Traditional Chinese, Simplified Chinese, Japanese, and Spanish"),
             ("Built with", "Swift, SwiftUI, and AppKit, with a Rust remote desktop engine"),
         ],
-        "sources": ("Sources:", "README on GitHub", "Release notes"),
-        "all_eyebrow": "Everything included", "all_h2": "And a lot more",
-        "all": [
-            ("Terminal", "Local shell, shell integration with prompt marks and command status, find, and logs with likely secrets masked."),
-            ("SSH", "Ed25519, ECDSA, and RSA keys, ssh-agent, Secure Enclave keys, keyboard-interactive sign-in, up to eight jump hosts, SOCKS and HTTP proxies, port and agent forwarding, and X11 through XQuartz."),
-            ("Files", "Quick Look, editing remote files in Mac apps, and a resumable transfer queue."),
-            ("Other connections", "Serial ports, Telnet, Mosh, Docker containers, Kubernetes pods, and AWS Systems Manager sessions."),
-            ("Safety", "Production, Staging, Test, and Development tags, risky command confirmation, host key history, and a workspace lock."),
-            ("Import and export", "Xshell, MobaXterm, PuTTY or KiTTY, OpenSSH, and CSV import, and export without passwords."),
-            ("Automation", "Quick commands, output triggers, Markdown runbooks, the command palette, Spotlight, Shortcuts, and gloamux:// links."),
-            ("Make it yours", "Default, Classic, and Workbench layouts, an adjustable app text size, and 73 themes."),
-            ("Updates", "Gloamux checks for updates once a day and verifies each download's signature before it installs."),
-            ("AI agents", "An MCP server for agents such as Claude Code: allowed sessions only, commands you review, and an activity list."),
-        ],
-        "guide": ("Read the user guide", REPO + "/blob/main/docs/en/USER-GUIDE.md"),
-        "cli_eyebrow": "Command line", "cli_h2": "Script it, or let an AI agent help",
-        "cli_p": "Session, terminal, file, and workspace operations are also available from the gloamux command line.",
+        "guide": ("Read the user guide", REPO + "/blob/main/docs/en/USER-GUIDE.md"), "cli_h2": "Script it, or let an AI agent help",
         "cli_points": [
-            ("Sessions, files, and tabs.", "Add servers, move files, open tabs, and change settings from the shell."),
-            ("AI agents with review.", "gloamux mcp lets an agent such as Claude Code open the sessions you allow and run commands that wait for your review, then hand back their output and exit status. Agents never receive passwords or keys."),
-            ("Automation built in.", "Quick commands, output triggers, Markdown runbooks, Shortcuts, and gloamux:// links."),
+            ("Sessions, files, and tabs.", "Drive the app from the shell."),
+            ("AI agents with review.", "gloamux mcp runs what you approve. No keys leave."),
+            ("Automation built in.", "Runbooks, triggers, Shortcuts, and links."),
         ],
         "term_title": "Demo terminal", "replay": "Replay", "prompt": "Try help or theme amber",
         "palette": "73 color themes in the app. Try one on this page.",
-        "term_comments": ["Save a server in a folder", "Tag the folder as production", "List what is saved", "Open the shell"],
-        "trust_eyebrow": "Private by default", "trust_h2": "Your servers stay on your Mac",
+        "term_comments": ["Save a server in a folder", "Tag the folder as production", "List what is saved", "Open the shell"], "trust_h2": "Your servers stay on your Mac",
         "trust": [
-            ("<em>No</em> account", "Download it and start. There is nothing to sign up for."),
-            ("<em>No</em> telemetry", "No analytics. Gloamux only connects to the servers you open and checks for updates, which you can turn off."),
-            ("<em>Secure</em> Enclave", "Saved passwords are sealed with a Secure Enclave key, or kept in an optional master-password vault."),
-            ("<em>Signed</em> updates", "Every update is checked against the Gloamux EdDSA signing key before it installs."),
-        ],
-        "install_eyebrow": "Install", "install_h2": "Up and running in a minute",
+            ("No account", "Nothing to sign up for."),
+            ("No telemetry", "It talks only to your servers."),
+            ("Secure Enclave", "Passwords sealed by a hardware key."),
+            ("Signed updates", "Each update is verified first."),
+        ], "install_h2": "Up and running in a minute",
         "steps": [
-            ("Download", "Get Gloamux.dmg from GitHub Releases."),
-            ("Drag to Applications", "Open the disk image and drag Gloamux.app onto Applications."),
-            ("Open Gloamux", "Open it from Applications and choose File › New connection."),
+            ("Download", "Get Gloamux.dmg."),
+            ("Drag to Applications", "Drop Gloamux.app on Applications."),
+            ("Open Gloamux", "Choose File › New connection."),
         ],
         "notes": [
-            ("info", "First launch", "Gloamux is ad hoc signed and not notarized. If macOS says <b>“Gloamux” Not Opened</b>, go to <b>System Settings › Privacy &amp; Security</b> and click <b>Open Anyway</b>."),
-            ("refresh", "Updates", "Choose <b>Gloamux › Check for Updates</b>, or let it check once a day. Updates are verified before installation."),
-        ],
-        "faq_eyebrow": "FAQ", "faq_h2": "Frequently asked questions",
+            ("info", "First launch", "If macOS blocks it, choose <b>System Settings › Privacy &amp; Security › Open Anyway</b>."),
+        ], "faq_h2": "Frequently asked questions",
         "faq": [
             ("What is Gloamux?", "Gloamux is a free, native macOS app for SSH, SFTP, and remote desktops. It keeps saved connections in folders, opens terminals side by side, shows the server's files next to the shell, and opens Windows or Mac desktops over RDP or VNC in a tab. It runs on Apple silicon Macs with macOS 14 or later."),
             ("Is Gloamux an Xshell or MobaXterm alternative for Mac?", "Yes, for SSH, file transfer, and remote desktop work. Gloamux rebuilds the workflows of tools such as Xshell and MobaXterm as a native Mac app, and imports sessions from Xshell, MobaXterm, PuTTY or KiTTY, OpenSSH, and CSV. It does not copy Windows-only features, so check that the ones you rely on are listed."),
@@ -218,39 +194,35 @@ PAGES = {
         "lang_switch": ("/", "en", "en", "EN", "English"),
         "theme_label": "外觀", "theme": {"system": "跟隨系統", "light": "淺色", "dark": "深色"},
         "badge_tag": "新功能", "badge": "看版本說明",
-        "h1": 'Mac 上的 SSH、SFTP 與遠端桌面<br><span class="gradient-text">集中在一個原生 App</span>',
-        "lede": "Gloamux 把伺服器集中在同一個視窗：連線收在資料夾、終端機並排、伺服器檔案就在 shell 旁邊，Windows 或 Mac 桌面直接開在分頁裡。",
+        "h1": 'SSH、SFTP、RDP<span class="accent-line">一個原生 Mac App</span>',
+        "lede": "連線、分割終端機、伺服器檔案和遠端桌面，都在同一個視窗。",
         "download": "下載 Mac 版", "github": "在 GitHub 查看",
         "meta": ["免費", "macOS 14 以上", "Apple silicon", "不需帳號"],
         "hero_alt": "Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題",
         "chips": [("folder", "檔案側欄跟著焦點窗格"), ("desktop", "RDP 走 SSH 通道"), ("shield", "無帳號、無遙測")],
         "marquee": "所有連線，一個工作區",
-        "features_eyebrow": "功能",
-        "features_h2": "為了在 Mac 上管理伺服器的人而做",
-        "features_p": "不必再同時開終端機、SFTP 工具、遠端桌面 App 和一份主機清單。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App。",
+        "features_h2": "為管理伺服器而做",
         "cards": [
-            ("terminal", "配合工作方式的終端機", "分頁、拖曳分割窗格、同時輸入到所有窗格、Shell 整合、搜尋、記錄檔，以及 73 組配色。"),
-            ("folder", "檔案就在 shell 旁邊", "像 Finder 的檔案側欄會跟著焦點窗格切換，雙欄傳輸介面有可續傳的佇列，支援 SFTP、SCP、FTP 與 FTPS。"),
-            ("desktop", "遠端桌面開在分頁裡", "支援 Network Level Authentication 的 RDP，以及 VNC 和 macOS 螢幕共享，可選 SSH 通道與共用剪貼簿。"),
-            ("key", "登入一次就好", "密碼留在這台 Mac，以 Secure Enclave 保護，也可加上主密碼保管庫與 Touch ID。"),
-            ("shield", "正式環境的防護", "替環境加標籤，在正式環境執行危險指令前先確認，並檢查主機金鑰與歷史紀錄。"),
-            ("import", "帶著原本的連線過來", "可從 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 和 CSV 匯入，也能用 Bonjour、Tailscale 和 AWS 找主機。"),
-        ],
-        "tour_eyebrow": "介面", "tour_h2": "仔細看看",
+            ("terminal", "配合工作方式的終端機", "分割窗格，一個指令同時打進每一格。"),
+            ("folder", "檔案就在 shell 旁邊", "檔案側欄跟著目前的窗格切換。"),
+            ("desktop", "遠端桌面開在分頁裡", "RDP 與 VNC，也能走 SSH 通道。"),
+            ("key", "登入一次就好", "密碼留在這台 Mac，由 Secure Enclave 保護。"),
+            ("shield", "正式環境的防護", "正式環境的危險指令，先確認才執行。"),
+            ("import", "帶著原本的連線過來", "從 Xshell、MobaXterm、PuTTY、OpenSSH 與 CSV 匯入。"),
+        ], "tour_h2": "仔細看看",
         "tour_label": "Gloamux 畫面",
         "tour": [
-            ("layout", "工作區", "左側是連線資料夾，中間是並排的終端機，配色主題按一下就能換。",
+            ("layout", "工作區", "左側是資料夾，終端機並排。",
              "/assets/gloamux-workspace.png", "Gloamux 工作區，兩個並排終端機與配色主題"),
-            ("plus", "新連線", "選擇本機、SSH、RDP、VNC 或其他連線。遠端桌面可設定解析度、Retina、連線品質與 SSH 通道。",
+            ("plus", "新連線", "本機、SSH、RDP、VNC 等連線。",
              "/assets/gloamux-new-connection.png", "新連線分頁，展開 RDP 區段，顯示解析度、Retina、連線品質與剪貼簿選項"),
-            ("bolt", "實際操作", "把伺服器並排、切換主題，再到雙欄畫面用可續傳的佇列搬檔案。",
+            ("bolt", "實際操作", "並排、換主題、搬檔案。",
              "/assets/gloamux-workspace.gif", "在終端機輸入指令、並排第二台伺服器、切換主題、下載檔案並打開連線歷史"),
-            ("clock", "連線歷史", "每次連線都有一筆紀錄：經過的跳板、每個指令、轉送的連接埠，以及傳輸或變更的檔案。可以搜尋，也可以下載。",
+            ("clock", "連線歷史", "每次連線的指令與檔案都有紀錄。",
              "/assets/gloamux-session-log.png", "連線歷史依序顯示一次連線的跳板、連接埠轉送、指令與檔案"),
-            ("sparkles", "AI 代理", "Claude Code 等代理只能在你允許的連線上工作。單純的唯讀指令可以自動執行，其他指令都要等你按「執行」，輸出再交回給代理。",
+            ("sparkles", "AI 代理", "代理只執行你核准的指令。",
              "/assets/gloamux-agents.gif", "代理的唯讀 grep 自動執行；接著 gzip 指令在審核視窗中顯示代理、連線、目的地與原因，等待按下執行"),
-        ],
-        "facts_eyebrow": "軟體資訊", "facts_h2": "Gloamux 軟體資訊",
+        ], "facts_h2": "Gloamux 軟體資訊",
         "facts": [
             ("軟體類型", "原生 macOS SSH 用戶端、SFTP 檔案傳輸與遠端桌面工具"),
             ("系統需求", "macOS 14 以上，Apple silicon Mac（M1 或更新）"),
@@ -260,49 +232,29 @@ PAGES = {
             ("介面語言", "英文、繁體中文、簡體中文、日文與西班牙文"),
             ("開發技術", "Swift、SwiftUI、AppKit，以及 Rust 遠端桌面引擎"),
         ],
-        "sources": ("資料來源：", "GitHub 說明文件", "版本說明"),
-        "all_eyebrow": "完整功能", "all_h2": "還有更多",
-        "all": [
-            ("終端機", "本機 shell、提示字元標記與指令狀態的 Shell 整合、搜尋和會遮蔽可辨識機密的記錄檔。"),
-            ("SSH", "Ed25519、ECDSA、RSA 金鑰、ssh-agent、Secure Enclave 金鑰、鍵盤互動登入、最多八層跳板、SOCKS 與 HTTP 代理、連接埠與 agent 轉送，以及透過 XQuartz 的 X11。"),
-            ("檔案", "快速查看、用 Mac App 編輯遠端檔案，以及可續傳的傳輸佇列。"),
-            ("其他連線", "序列埠、Telnet、Mosh、Docker 容器、Kubernetes pod 與 AWS Systems Manager。"),
-            ("安全", "Production、Staging、Test、Development 標籤、危險指令確認、主機金鑰歷史，以及工作區鎖定。"),
-            ("匯入與匯出", "可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV，匯出時不含密碼。"),
-            ("自動化", "快速指令、輸出觸發、Markdown 執行手冊、指令面板、Spotlight、捷徑與 gloamux:// 連結。"),
-            ("個人化", "預設、經典與工作台三種版面、可調整的 App 文字大小，以及 73 組配色。"),
-            ("更新", "Gloamux 每天檢查一次更新，安裝前會先驗證下載檔的簽章。"),
-            ("AI 代理", "給 Claude Code 等代理使用的 MCP 伺服器：只能用你允許的連線，指令由你審核，每個請求都有活動紀錄。"),
-        ],
-        "guide": ("閱讀完整使用說明", REPO + "/blob/main/docs/zh-TW/USER-GUIDE.md"),
-        "cli_eyebrow": "命令列", "cli_h2": "寫成腳本，或讓 AI 代理幫忙",
-        "cli_p": "連線、終端、檔案與工作區操作，也能用 gloamux 命令列完成。",
+        "guide": ("閱讀完整使用說明", REPO + "/blob/main/docs/zh-TW/USER-GUIDE.md"), "cli_h2": "寫成腳本，或讓 AI 代理幫忙",
         "cli_points": [
-            ("連線、檔案與分頁。", "在 shell 裡新增伺服器、傳檔、開分頁、改設定。"),
-            ("由你審核的 AI 代理。", "gloamux mcp 讓 Claude Code 等代理開啟你允許的連線，指令等你審核後才執行，再把輸出和結束碼交回給代理。代理拿不到密碼或金鑰。"),
-            ("內建自動化。", "快速指令、輸出觸發、Markdown 執行手冊、捷徑與 gloamux:// 連結。"),
+            ("連線、檔案與分頁。", "從 shell 操作整個 App。"),
+            ("由你審核的 AI 代理。", "gloamux mcp 只執行你核准的指令，金鑰不外流。"),
+            ("內建自動化。", "執行手冊、觸發、捷徑與連結。"),
         ],
         "term_title": "示範終端機", "replay": "重播", "prompt": "試試 help 或 theme amber",
         "palette": "App 內有 73 組配色，挑一組套在這個網站上看看",
-        "term_comments": ["把伺服器存進資料夾", "把資料夾標成正式環境", "列出已儲存的連線", "開啟 shell"],
-        "trust_eyebrow": "預設就重視隱私", "trust_h2": "你的伺服器資料留在你的 Mac",
+        "term_comments": ["把伺服器存進資料夾", "把資料夾標成正式環境", "列出已儲存的連線", "開啟 shell"], "trust_h2": "你的伺服器資料留在你的 Mac",
         "trust": [
-            ("<em>不需</em>帳號", "下載就能用，不必註冊。"),
-            ("<em>沒有</em>遙測", "不收集分析資料。Gloamux 只會連到你開啟的伺服器，以及可關閉的更新檢查。"),
-            ("<em>Secure</em> Enclave", "儲存的密碼以 Secure Enclave 金鑰保護，也可放在選用的主密碼保管庫。"),
-            ("<em>簽章</em>更新", "每次更新安裝前，都會用 Gloamux 的 EdDSA 簽章金鑰驗證。"),
-        ],
-        "install_eyebrow": "安裝", "install_h2": "一分鐘就能開始用",
+            ("不需帳號", "不必註冊。"),
+            ("沒有遙測", "只連到你的伺服器。"),
+            ("Secure Enclave", "密碼由硬體金鑰保護。"),
+            ("簽章更新", "每次更新都先驗證。"),
+        ], "install_h2": "一分鐘就能開始用",
         "steps": [
-            ("下載", "從 GitHub Releases 下載 Gloamux.dmg。"),
-            ("拖進應用程式", "打開磁碟映像檔，把 Gloamux.app 拖到「應用程式」。"),
-            ("打開 Gloamux", "從「應用程式」打開，選「檔案 › 新連線」。"),
+            ("下載", "取得 Gloamux.dmg。"),
+            ("拖進應用程式", "把 Gloamux.app 拖到「應用程式」。"),
+            ("打開 Gloamux", "選「檔案 › 新連線」。"),
         ],
         "notes": [
-            ("info", "第一次打開", "Gloamux 是 ad hoc 簽署，尚未經 Apple 公證。如果 macOS 顯示<b>無法打開「Gloamux」</b>，請到<b>系統設定 › 隱私權與安全性</b>，按<b>強制打開</b>。"),
-            ("refresh", "更新", "選<b>Gloamux › 檢查更新</b>，或讓它每天自動檢查，安裝前會驗證更新簽章。"),
-        ],
-        "faq_eyebrow": "常見問題", "faq_h2": "Gloamux 常見問題",
+            ("info", "第一次打開", "若被 macOS 擋下，請到<b>系統設定 › 隱私權與安全性 › 強制打開</b>。"),
+        ], "faq_h2": "Gloamux 常見問題",
         "faq": [
             ("Gloamux 是什麼？", "Gloamux 是免費的原生 macOS SSH、SFTP 與遠端桌面工具。它把連線收在資料夾、讓終端機並排、把伺服器檔案放在 shell 旁邊，並在分頁中以 RDP 或 VNC 開啟 Windows 或 Mac 桌面。支援 macOS 14 以上的 Apple silicon Mac。"),
             ("Gloamux 可以當 Mac 版的 Xshell 或 MobaXterm 嗎？", "在 SSH、檔案傳輸與遠端桌面這些工作上可以。Gloamux 參考 Xshell、MobaXterm 等工具的工作方式，重新打造成原生 Mac App，並可匯入 Xshell、MobaXterm、PuTTY 或 KiTTY、OpenSSH 與 CSV 連線。它沒有照搬 Windows 專屬功能，請先確認你常用的功能在清單上。"),
@@ -399,7 +351,6 @@ def page(key):
         f'<div class="window" role="tabpanel" id="screen-{i}" aria-labelledby="tab-{i}"{"" if i == 0 else " hidden"}>{screen(src, alt)}</div>'
         for i, (_, _, _, src, alt) in enumerate(t["tour"]))
     facts = "".join(f"<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>" for k, v in t["facts"])
-    allf = "".join(f'<div data-reveal style="--i:{i % 3}"><h3>{E(h)}</h3><p>{E(p)}</p></div>' for i, (h, p) in enumerate(t["all"]))
     points = "".join(f'<li>{icon("check")}<span><b>{E(b)}</b> {E(p)}</span></li>' for b, p in t["cli_points"])
     term_steps = [{"comment": c, "cmd": cmd, "out": out} for c, (cmd, out) in zip(t["term_comments"], TERMINAL)]
     term_static = "\n".join(
@@ -411,7 +362,6 @@ def page(key):
         f'<details{" open" if i == 0 else ""}><summary>{E(q)}</summary><div class="answer"><p>{E(a)}</p></div></details>'
         for i, (q, a) in enumerate(t["faq"]))
     footer_links = "".join(f'<a href="{u}">{E(l)}</a>' for l, u in t["footer_links"])
-    src_label, src_readme, src_release = t["sources"]
     guide_label, guide_url = t["guide"]
 
     return f"""<!doctype html>
@@ -491,14 +441,15 @@ def page(key):
 
 <section id="features" aria-labelledby="features-title">
 <div class="wrap">
-<div class="section-head" data-reveal><span class="eyebrow">{E(t['features_eyebrow'])}</span><h2 id="features-title">{E(t['features_h2'])}</h2><p>{E(t['features_p'])}</p></div>
+<div class="section-head" data-reveal><h2 id="features-title">{E(t['features_h2'])}</h2></div>
 <div class="cards">{cards}</div>
+<p class="more"><a class="link-arrow" href="{guide_url}">{E(guide_label)}{icon('arrow')}</a></p>
 </div>
 </section>
 
 <section id="tour" aria-labelledby="tour-title">
 <div class="wrap">
-<div class="section-head" data-reveal><span class="eyebrow">{E(t['tour_eyebrow'])}</span><h2 id="tour-title">{E(t['tour_h2'])}</h2></div>
+<div class="section-head" data-reveal><h2 id="tour-title">{E(t['tour_h2'])}</h2></div>
 <div class="tour" data-reveal>
 <div class="tabs" role="tablist" aria-label="{E(t['tour_label'])}" aria-orientation="vertical">{tabs}</div>
 <div class="screens">{screens}</div>
@@ -508,25 +459,16 @@ def page(key):
 
 <section id="about" aria-labelledby="about-title">
 <div class="wrap">
-<div class="section-head" data-reveal><span class="eyebrow">{E(t['facts_eyebrow'])}</span><h2 id="about-title">{E(t['facts_h2'])}</h2><p>{E(t['app_description'])}</p></div>
+<div class="section-head" data-reveal><h2 id="about-title">{E(t['facts_h2'])}</h2></div>
 <dl class="facts" data-reveal>{facts}</dl>
-<p class="sources">{E(src_label)} <a href="{REPO}#readme">{E(src_readme)}</a> · <a href="{REPO}/releases">{E(src_release)}</a></p>
-</div>
-</section>
-
-<section id="all" aria-labelledby="all-title">
-<div class="wrap">
-<div class="section-head" data-reveal><span class="eyebrow">{E(t['all_eyebrow'])}</span><h2 id="all-title">{E(t['all_h2'])}</h2></div>
-<div class="all">{allf}</div>
-<p class="more"><a class="link-arrow" href="{guide_url}">{E(guide_label)}{icon('arrow')}</a></p>
 </div>
 </section>
 
 <section id="cli" aria-labelledby="cli-title">
 <div class="wrap cli">
-<div data-reveal><span class="eyebrow">{E(t['cli_eyebrow'])}</span><h2 id="cli-title">{E(t['cli_h2'])}</h2><p class="section-lede">{E(t['cli_p'])}</p><ul class="checks">{points}</ul></div>
+<div data-reveal><h2 id="cli-title">{E(t['cli_h2'])}</h2><ul class="checks">{points}</ul></div>
 <div class="terminal" data-reveal style="--i:1">
-<div class="terminal-bar"><i></i><i></i><i></i><span>{E(t['term_title'])}</span><button type="button" data-replay>{E(t['replay'])}</button></div>
+<div class="terminal-bar"><span>{E(t['term_title'])}</span><button type="button" data-replay>{E(t['replay'])}</button></div>
 <pre data-terminal tabindex="0" aria-label="{E(t['term_title'])}">{term_static}</pre>
 <form class="prompt" data-prompt hidden><label for="prompt">$</label><input id="prompt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="{E(t['prompt'])}" aria-label="{E(t['prompt'])}"></form>
 </div>
@@ -536,14 +478,14 @@ def page(key):
 
 <section id="privacy" aria-labelledby="privacy-title">
 <div class="wrap">
-<div class="section-head center" data-reveal><span class="eyebrow">{E(t['trust_eyebrow'])}</span><h2 id="privacy-title">{E(t['trust_h2'])}</h2></div>
+<div class="section-head center" data-reveal><h2 id="privacy-title">{E(t['trust_h2'])}</h2></div>
 <div class="trust">{trust}</div>
 </div>
 </section>
 
 <section id="install" aria-labelledby="install-title">
 <div class="wrap">
-<div class="section-head" data-reveal><span class="eyebrow">{E(t['install_eyebrow'])}</span><h2 id="install-title">{E(t['install_h2'])}</h2></div>
+<div class="section-head" data-reveal><h2 id="install-title">{E(t['install_h2'])}</h2></div>
 <ol class="steps">{steps}</ol>
 <div class="notes">{notes}</div>
 </div>
@@ -551,7 +493,7 @@ def page(key):
 
 <section id="faq" aria-labelledby="faq-title">
 <div class="wrap">
-<div class="section-head center" data-reveal><span class="eyebrow">{E(t['faq_eyebrow'])}</span><h2 id="faq-title">{E(t['faq_h2'])}</h2></div>
+<div class="section-head center" data-reveal><h2 id="faq-title">{E(t['faq_h2'])}</h2></div>
 <div class="faq">{faq}</div>
 </div>
 </section>
