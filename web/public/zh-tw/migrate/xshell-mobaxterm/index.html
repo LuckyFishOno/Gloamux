@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mac 上的 Xshell 與 MobaXterm 替代方案：匯入連線到 Gloamux</title>
+<meta name="description" content="從 Windows 的 Xshell、MobaXterm 或 PuTTY 換到 Mac？了解 Gloamux 如何匯入連線資料夾、跳板機與連接埠轉送，並提供原生 SSH、SFTP 與 RDP 工作區。">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/">
+<link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"><link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/"><link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Mac 上的 Xshell 與 MobaXterm 替代方案：匯入連線到 Gloamux">
+<meta property="og:description" content="從 Windows 的 Xshell、MobaXterm 或 PuTTY 換到 Mac？了解 Gloamux 如何匯入連線資料夾、跳板機與連接埠轉送，並提供原生 SSH、SFTP 與 RDP 工作區。">
+<meta property="og:url" content="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mac 上的 Xshell 與 MobaXterm 替代方案：匯入連線到 Gloamux">
+<meta name="twitter:description" content="從 Windows 的 Xshell、MobaXterm 或 PuTTY 換到 Mac？了解 Gloamux 如何匯入連線資料夾、跳板機與連接埠轉送，並提供原生 SSH、SFTP 與 RDP 工作區。">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>// Inline before CSS to restore the theme without a flash and honor a saved language.
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  try {
+    const theme = localStorage.getItem('gloamux-theme');
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    }
+    if (
+      root.lang === 'en' &&
+      window.location.pathname === '/' &&
+      localStorage.getItem('gloamux-lang') === 'zh-tw' &&
+      !/[?&]lang=en/.test(window.location.search)
+    ) {
+      window.location.replace(`/zh-tw/${window.location.hash}`);
+    }
+  } catch {
+    // Storage can be denied; keep the page's default theme and language usable.
+  }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=520547ab6b">
+<script src="/site.js?v=0fe526769f" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://gloamux.gloamkit.net/#website",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/",
+   "inLanguage": [
+    "en",
+    "zh-Hant"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/#webpage",
+   "url": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/",
+   "name": "Mac 上的 Xshell 與 MobaXterm 替代方案：匯入連線到 Gloamux",
+   "description": "從 Windows 的 Xshell、MobaXterm 或 PuTTY 換到 Mac？了解 Gloamux 如何匯入連線資料夾、跳板機與連接埠轉送，並提供原生 SSH、SFTP 與 RDP 工作區。",
+   "inLanguage": "zh-Hant",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/#website"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "translationOfWork": {
+    "@id": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/#webpage"
+   }
+  },
+  {
+   "@type": "TechArticle",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/#article",
+   "headline": "Mac 上的 Xshell 與 MobaXterm 替代方案",
+   "description": "從 Windows 的 Xshell、MobaXterm 或 PuTTY 換到 Mac？了解 Gloamux 如何匯入連線資料夾、跳板機與連接埠轉送，並提供原生 SSH、SFTP 與 RDP 工作區。",
+   "inLanguage": "zh-Hant",
+   "mainEntityOfPage": {
+    "@id": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/#webpage"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "LuckyFishOno",
+    "url": "https://github.com/LuckyFishOno"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "image": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Gloamux",
+     "item": "https://gloamux.gloamkit.net/zh-tw/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "指南",
+     "item": "https://gloamux.gloamkit.net/zh-tw/#guides"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Xshell 與 MobaXterm 遷移",
+     "item": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="/zh-tw/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="主要導覽"><a href="/zh-tw/#features">功能</a><a href="/zh-tw/#tour">介面</a><a href="/zh-tw/#cli">命令列</a><a href="/zh-tw/#guides">指南</a><a href="/zh-tw/#install">安裝</a><a href="/zh-tw/#faq">常見問題</a></nav>
+<div class="controls">
+<a class="lang" href="/migrate/xshell-mobaxterm/" hreflang="en" lang="en" data-lang="en"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>EN</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="外觀"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="跟隨系統" title="跟隨系統"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="淺色" title="淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
+</div>
+</div>
+</header>
+<main id="main">
+<article class="article-wrap">
+<nav class="crumbs" aria-label="Breadcrumb">
+<a href="/zh-tw/">Gloamux</a><span aria-hidden="true">/</span><a href="/zh-tw/#guides">指南</a><span aria-hidden="true">/</span><span aria-current="page">Xshell 與 MobaXterm 遷移</span>
+</nav>
+<header class="article-hero">
+<h1>Mac 上的 Xshell 與 MobaXterm 替代方案</h1>
+<p class="lede">Gloamux 把 Xshell 與 MobaXterm 常用的 SSH、SFTP 與遠端桌面工作流程重做成 Apple silicon 原生 macOS App，並提供匯入前預覽，讓你把既有連線樹直接帶過來。</p>
+<div class="article-meta">
+<span>最後更新: 2026-12-11</span>
+<span>macOS 14+ · Apple silicon</span>
+</div>
+</header>
+<div class="article-body">
+<section><h2>為什麼許多工程師在 Mac 上尋找 Xshell／MobaXterm 替代工具</h2><p>從 Windows 換到 macOS 後，最常懷念的是「左側連線資料夾樹 ＋ 並排終端與多格同步輸入 ＋ 跟著終端切換的 SFTP 檔案側欄 ＋ 分頁裡的 RDP／VNC 遠端桌面」，不用在三四個 App 之間來回切換。</p><p>Gloamux 以 Swift、SwiftUI、AppKit 與 Rust 遠端桌面引擎原生開發，支援 macOS 14 以上的 Apple silicon Mac，整合 SSH、SFTP、SCP、FTP／FTPS、RDP、VNC、Serial、Telnet、Mosh、容器與 Kubernetes pod，不需帳號也沒有遙測。</p></section>
+<section><h2>支援匯入的格式與保留項目</h2><p>在工具列點選<strong>新連線 › 匯入連線</strong>（或連線樹的 <strong>+ › 匯入</strong>），匯入前會先顯示完整預覽。</p><div class="table-scroll"><table><thead><tr><th>來源工具</th><th>支援檔案</th><th>Gloamux 會保留的設定</th></tr></thead><tbody><tr><td>Xshell</td><td>連線檔、連線資料夾，或支援的 .xts 備份檔</td><td>資料夾層級、主機、埠號、帳號、代理與跳板設定</td></tr><tr><td>MobaXterm</td><td>.mxtsessions 或 MobaXterm.ini</td><td>資料夾樹、主機、埠號、帳號；SSH gateway 會轉成跳板機連線</td></tr><tr><td>PuTTY 與 KiTTY</td><td>登錄檔匯出（.reg）</td><td>已存連線、SSH 代理轉為跳板機，並保留連接埠轉送規則</td></tr><tr><td>OpenSSH</td><td>~/.ssh/config 或其他設定檔</td><td>Host 別名、主機位址、埠號、帳號、金鑰路徑與 ProxyJump</td></tr><tr><td>CSV</td><td>含 host 欄位的 CSV 檔</td><td>可選 folder、name、port、username、protocol、identity file、proxy 與 jump</td></tr><tr><td>Gloamux</td><td>.gloamuxsessions 匯出檔</td><td>完整連線目錄結構（不含密碼）</td></tr></tbody></table></div></section>
+<section><h2>三步驟完成匯入</h2><ol><li>從 Xshell（<code>.xts</code> 或連線資料夾）、MobaXterm（<code>.mxtsessions</code>）、PuTTY（<code>.reg</code>）匯出檔案，或直接使用 <code>~/.ssh/config</code>。</li><li>在 Gloamux 選擇<strong>新連線 › 匯入連線</strong>並挑選檔案或資料夾。</li><li>檢查預覽清單：Gloamux 會列出要匯入的資料夾、略過的項目，以及需要調整的設定（例如原本在 Windows 上的金鑰路徑 <code>C:\Users\...</code>）。</li><li>確認匯入。第一次連上每台主機時確認主機金鑰指紋，接著以 SSH 金鑰、<code>ssh-agent</code>、Secure Enclave 金鑰或密碼登入即可。</li></ol><div class="callout"><p>基於安全原則，Gloamux 不會從第三方匯出檔匯入密碼。首次成功登入後，密碼會以這台 Mac 的 Secure Enclave 金鑰加密封存，或存進選用的主密碼保管庫。</p></div></section>
+<section><h2>隨時也能匯出或透過命令列批次處理</h2><p>連線資料不會被綁死在 App 裡。透過 <strong>+ › 匯出所有連線</strong>（或對資料夾按右鍵<strong>匯出資料夾</strong>），就能輸出成 <code>.gloamuxsessions</code>、CSV 或 OpenSSH 設定檔，且永遠不包含密碼與私鑰內容。</p><pre><code>gloamux sessions import ~/Downloads/sessions.mxtsessions
+gloamux sessions export ~/Desktop/servers.csv</code></pre></section>
+<section><h2>切換前請先確認的限制</h2><ul><li><strong>僅支援 Apple silicon：</strong>需要 macOS 14 以上與 M1 或更新的 Mac，不支援 Intel Mac。</li><li><strong>不照搬 Windows 專屬工具：</strong>不包含 Cygwin 或 Windows 專屬網路小工具；X11 轉送在 macOS 上搭配 XQuartz 使用。</li><li><strong>首次開啟授權：</strong>GitHub 免費版採 ad hoc 簽署、尚未經 Apple 公證，第一次開啟須在「系統設定 › 隱私權與安全性」按一次「強制打開」。</li></ul></section>
+</div>
+<aside class="related-guides" aria-labelledby="related-title">
+<h2 id="related-title">相關指南</h2>
+<div class="related-list"><a class="guide-card" href="/zh-tw/rdp-ssh-tunnel/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13l3-3 2 2 4-4"/></svg>RDP／VNC 走 SSH 通道</h3><p>不用對外開 3389 或 5900 連接埠，在 Gloamux 分頁裡透過 SSH 通道連 Windows RDP 與 VNC。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/cli/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>命令列（CLI）速查</h3><p>用 gloamux 指令以腳本管理連線、SFTP 傳檔、分頁、連接埠轉送、執行手冊與設定。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/security/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>安全與資料保護</h3><p>透明說明 Secure Enclave 密碼封存、主密碼保管庫、正式環境防護與零遙測設計。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a></div>
+</aside>
+</article>
+<div class="wrap" style="margin-top:56px">
+<div class="cta">
+<img src="/assets/icon-176.png?v=406385fc49" alt="" width="88" height="88" loading="lazy">
+<h2>把所有伺服器收進同一個視窗</h2>
+<p>免費下載，支援 macOS 14 以上的 Apple silicon Mac。</p>
+<div class="actions"><a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>下載 Mac 版</a><a class="button ghost" href="/zh-tw/">Gloamux</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux"><a href="https://github.com/LuckyFishOno/Gloamux">GitHub</a><a href="https://github.com/LuckyFishOno/Gloamux/releases">版本說明</a><a href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/zh-TW/USER-GUIDE.md">使用說明</a><a href="https://github.com/LuckyFishOno/Gloamux/issues">回報問題</a><a href="https://openlaunchpad.gloamkit.net/">OpenLaunchPad</a><a href="/migrate/xshell-mobaxterm/" hreflang="en" lang="en" data-lang="en">English</a></nav>
+</div>
+</footer>
+</body>
+</html>

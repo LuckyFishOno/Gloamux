@@ -122,27 +122,7 @@
   );
   onScroll();
 
-  // Reveal on scroll. Only content below the first screen waits; anything already in view stays put.
-  const reveal = document.querySelectorAll('[data-reveal]');
-  if (!reduce && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('in');
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
-    );
-    reveal.forEach((el) => {
-      if (el.getBoundingClientRect().top > window.innerHeight) {
-        el.classList.add('pending');
-        io.observe(el);
-      }
-    });
-  }
+  // Keep all sections visible immediately so search crawlers and readers never see hidden copy.
 
   // Highlight the current section in the navigation.
   const navLinks = document.querySelectorAll(".navlinks a[href^='#']");

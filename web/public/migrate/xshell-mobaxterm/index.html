@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xshell &amp; MobaXterm Alternative for Mac — Import Sessions into Gloamux</title>
+<meta name="description" content="Switch from Xshell, MobaXterm, or PuTTY on macOS. See how Gloamux imports sessions, folders, jump hosts, and port forwards on Apple silicon.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/">
+<link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"><link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/"><link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_TW">
+<meta property="og:title" content="Xshell &amp; MobaXterm Alternative for Mac — Import Sessions into Gloamux">
+<meta property="og:description" content="Switch from Xshell, MobaXterm, or PuTTY on macOS. See how Gloamux imports sessions, folders, jump hosts, and port forwards on Apple silicon.">
+<meta property="og:url" content="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="Gloamux with a session tree of Lab, Production, and Staging folders, two terminals split side by side, and the workspace theme gallery">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Xshell &amp; MobaXterm Alternative for Mac — Import Sessions into Gloamux">
+<meta name="twitter:description" content="Switch from Xshell, MobaXterm, or PuTTY on macOS. See how Gloamux imports sessions, folders, jump hosts, and port forwards on Apple silicon.">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>// Inline before CSS to restore the theme without a flash and honor a saved language.
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  try {
+    const theme = localStorage.getItem('gloamux-theme');
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    }
+    if (
+      root.lang === 'en' &&
+      window.location.pathname === '/' &&
+      localStorage.getItem('gloamux-lang') === 'zh-tw' &&
+      !/[?&]lang=en/.test(window.location.search)
+    ) {
+      window.location.replace(`/zh-tw/${window.location.hash}`);
+    }
+  } catch {
+    // Storage can be denied; keep the page's default theme and language usable.
+  }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=520547ab6b">
+<script src="/site.js?v=0fe526769f" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://gloamux.gloamkit.net/#website",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/",
+   "inLanguage": [
+    "en",
+    "zh-Hant"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/#webpage",
+   "url": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/",
+   "name": "Xshell & MobaXterm Alternative for Mac — Import Sessions into Gloamux",
+   "description": "Switch from Xshell, MobaXterm, or PuTTY on macOS. See how Gloamux imports sessions, folders, jump hosts, and port forwards on Apple silicon.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/#website"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "workTranslation": {
+    "@id": "https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/#webpage"
+   }
+  },
+  {
+   "@type": "TechArticle",
+   "@id": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/#article",
+   "headline": "Xshell & MobaXterm Alternative for Mac",
+   "description": "Switch from Xshell, MobaXterm, or PuTTY on macOS. See how Gloamux imports sessions, folders, jump hosts, and port forwards on Apple silicon.",
+   "inLanguage": "en",
+   "mainEntityOfPage": {
+    "@id": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/#webpage"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "LuckyFishOno",
+    "url": "https://github.com/LuckyFishOno"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "image": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Gloamux",
+     "item": "https://gloamux.gloamkit.net/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Guides",
+     "item": "https://gloamux.gloamkit.net/#guides"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Xshell & MobaXterm migration",
+     "item": "https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="Main"><a href="/#features">Features</a><a href="/#tour">Tour</a><a href="/#cli">Command line</a><a href="/#guides">Guides</a><a href="/#install">Install</a><a href="/#faq">FAQ</a></nav>
+<div class="controls">
+<a class="lang" href="/zh-tw/migrate/xshell-mobaxterm/" hreflang="zh-Hant" lang="zh-Hant" data-lang="zh-tw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>中文</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="Match system" title="Match system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
+</div>
+</div>
+</header>
+<main id="main">
+<article class="article-wrap">
+<nav class="crumbs" aria-label="Breadcrumb">
+<a href="/">Gloamux</a><span aria-hidden="true">/</span><a href="/#guides">Guides</a><span aria-hidden="true">/</span><span aria-current="page">Xshell &amp; MobaXterm migration</span>
+</nav>
+<header class="article-hero">
+<h1>Xshell &amp; MobaXterm Alternative for Mac</h1>
+<p class="lede">Gloamux rebuilds the daily SSH, SFTP, and remote desktop workflows of Xshell and MobaXterm as a native macOS app for Apple silicon, with a previewed importer for existing session trees.</p>
+<div class="article-meta">
+<span>Updated: 2026-12-11</span>
+<span>macOS 14+ · Apple silicon</span>
+</div>
+</header>
+<div class="article-body">
+<section><h2>Why Mac users look for an Xshell or MobaXterm replacement</h2><p>Engineers moving from Windows to macOS often miss having a folder tree of saved servers, split terminals with broadcast input, a live SFTP file browser next to the shell, and RDP or VNC desktops in one window instead of juggling three separate apps.</p><p>Gloamux is built natively with Swift, SwiftUI, and AppKit (with a Rust remote desktop engine) for macOS 14 or later on Apple silicon. It focuses on SSH, SFTP, SCP, FTP/FTPS, RDP, VNC, serial, Telnet, Mosh, containers, and pods—without requiring an account or telemetry.</p></section>
+<section><h2>Supported session import formats</h2><p>Open <strong>New connection › Import sessions</strong> in the toolbar (or <strong>+ › Import</strong> in the session tree) to preview everything before it is added.</p><div class="table-scroll"><table><thead><tr><th>Source</th><th>Accepted files</th><th>What Gloamux preserves</th></tr></thead><tbody><tr><td>Xshell</td><td>Session file, folder of sessions, or supported .xts backup</td><td>Folder hierarchy, hosts, ports, usernames, proxies, and jump settings</td></tr><tr><td>MobaXterm</td><td>.mxtsessions or MobaXterm.ini</td><td>Folder tree, hosts, ports, users; SSH gateways become jump host sessions</td></tr><tr><td>PuTTY &amp; KiTTY</td><td>Registry export (.reg)</td><td>Saved sessions, SSH proxies as jump hosts, and saved port forwards</td></tr><tr><td>OpenSSH</td><td>~/.ssh/config or custom config file</td><td>Host aliases, hostnames, ports, users, identity files, and ProxyJump</td></tr><tr><td>CSV</td><td>Any CSV with a host column</td><td>Optional folder, name, port, username, protocol, identity file, proxy, and jump</td></tr><tr><td>Gloamux</td><td>.gloamuxsessions export</td><td>Full connection catalog structure without passwords</td></tr></tbody></table></div></section>
+<section><h2>Step-by-step migration workflow</h2><ol><li>Export your sessions from Xshell (<code>.xts</code> or session folder), MobaXterm (<code>.mxtsessions</code>), PuTTY (<code>.reg</code>), or locate <code>~/.ssh/config</code>.</li><li>In Gloamux, choose <strong>New connection › Import sessions</strong> and select the exported file or folder.</li><li>Review the preview sheet: Gloamux lists imported folders, skipped entries, and items that need attention—such as Windows key paths like <code>C:\Users\...</code> that should be pointed to your Mac key files.</li><li>Confirm import. When you connect to each host for the first time, verify its host key and sign in with your SSH key, <code>ssh-agent</code>, Secure Enclave key, or password.</li></ol><div class="callout"><p>Passwords are never imported from third-party exports. After your first successful sign-in, Gloamux can seal the password on your Mac behind the Secure Enclave or store it in the optional master-password vault.</p></div></section>
+<section><h2>Exporting or backing up your sessions later</h2><p>You are not locked in. Choose <strong>+ › Export all sessions</strong> (or right-click a folder for <strong>Export folder</strong>) to write a <code>.gloamuxsessions</code> file, a CSV file, or an OpenSSH config. Exports never contain passwords or private key contents.</p><pre><code>gloamux sessions import ~/Downloads/sessions.mxtsessions
+gloamux sessions export ~/Desktop/servers.csv</code></pre></section>
+<section><h2>Honest limits to check before switching</h2><ul><li><strong>Apple silicon only:</strong> Gloamux requires macOS 14 or later on an M1 or newer Mac. Intel Macs are not supported.</li><li><strong>No Windows-only tools:</strong> Gloamux does not copy Windows-specific utilities such as Cygwin shells or bundled Windows network tools; X11 forwarding uses XQuartz on macOS.</li><li><strong>Notarization status:</strong> The free GitHub release is ad hoc signed and not notarized, so macOS asks for one-time approval in System Settings › Privacy &amp; Security › Open Anyway.</li></ul></section>
+</div>
+<aside class="related-guides" aria-labelledby="related-title">
+<h2 id="related-title">Related guides</h2>
+<div class="related-list"><a class="guide-card" href="/rdp-ssh-tunnel/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13l3-3 2 2 4-4"/></svg>RDP &amp; VNC over SSH</h3><p>Open Windows RDP and macOS VNC desktops in a Gloamux tab through an SSH tunnel without exposing ports.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/cli/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>Command line (CLI)</h3><p>Script saved sessions, SFTP transfers, tabs, port forwards, runbooks, and settings with gloamux.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/security/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>Security &amp; data protection</h3><p>How Gloamux protects passwords with Secure Enclave, guards production servers, and stays telemetry-free.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a></div>
+</aside>
+</article>
+<div class="wrap" style="margin-top:56px">
+<div class="cta">
+<img src="/assets/icon-176.png?v=406385fc49" alt="" width="88" height="88" loading="lazy">
+<h2>Bring every server into one window</h2>
+<p>Free download for macOS 14 or later on Apple silicon.</p>
+<div class="actions"><a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Download for Mac</a><a class="button ghost" href="/">Gloamux</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux"><a href="https://github.com/LuckyFishOno/Gloamux">GitHub</a><a href="https://github.com/LuckyFishOno/Gloamux/releases">Release notes</a><a href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/en/USER-GUIDE.md">User guide</a><a href="https://github.com/LuckyFishOno/Gloamux/issues">Report an issue</a><a href="https://openlaunchpad.gloamkit.net/">OpenLaunchPad</a><a href="/zh-tw/migrate/xshell-mobaxterm/" hreflang="zh-Hant" lang="zh-Hant" data-lang="zh-tw">繁體中文</a></nav>
+</div>
+</footer>
+</body>
+</html>

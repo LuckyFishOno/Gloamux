@@ -9,6 +9,7 @@
     }
     if (
       root.lang === 'en' &&
+      window.location.pathname === '/' &&
       localStorage.getItem('gloamux-lang') === 'zh-tw' &&
       !/[?&]lang=en/.test(window.location.search)
     ) {

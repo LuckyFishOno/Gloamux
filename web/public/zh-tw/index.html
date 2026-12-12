@@ -17,14 +17,14 @@
 <meta property="og:title" content="Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具">
 <meta property="og:description" content="Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。">
 <meta property="og:url" content="https://gloamux.gloamkit.net/zh-tw/">
-<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
 <meta property="og:image:width" content="1320">
 <meta property="og:image:height" content="840">
 <meta property="og:image:alt" content="Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具">
 <meta name="twitter:description" content="Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。">
-<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -41,6 +41,7 @@
     }
     if (
       root.lang === 'en' &&
+      window.location.pathname === '/' &&
       localStorage.getItem('gloamux-lang') === 'zh-tw' &&
       !/[?&]lang=en/.test(window.location.search)
     ) {
@@ -51,9 +52,9 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="/style.css?v=3f6d89a523">
+<link rel="stylesheet" href="/style.css?v=520547ab6b">
 <script src="/motion.js?v=1970d585a3" defer></script>
-<script src="/site.js?v=7837f265a0" defer></script>
+<script src="/site.js?v=0fe526769f" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -81,8 +82,8 @@
    "about": {
     "@id": "https://gloamux.gloamkit.net/#app"
    },
-   "primaryImageOfPage": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d",
-   "dateModified": "2026-12-10",
+   "primaryImageOfPage": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png",
+   "dateModified": "2026-12-11",
    "translationOfWork": {
     "@id": "https://gloamux.gloamkit.net/#webpage"
    }
@@ -102,18 +103,20 @@
    "downloadUrl": "https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg",
    "installUrl": "https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg",
    "releaseNotes": "https://github.com/LuckyFishOno/Gloamux/releases/latest",
-   "image": "https://gloamux.gloamkit.net/assets/app-icon.png?v=0654b5832f",
+   "image": "https://gloamux.gloamkit.net/assets/app-icon.png",
    "screenshot": [
-    "https://gloamux.gloamkit.net/assets/gloamux-workspace.png?v=4d926c4c3d",
-    "https://gloamux.gloamkit.net/assets/gloamux-new-connection.png?v=7e339e1731"
+    "https://gloamux.gloamkit.net/assets/gloamux-workspace.png",
+    "https://gloamux.gloamkit.net/assets/gloamux-new-connection.png"
    ],
    "featureList": [
-    "配合工作方式的終端機",
-    "檔案就在 shell 旁邊",
-    "遠端桌面開在分頁裡",
-    "登入一次就好",
-    "正式環境的防護",
-    "帶著原本的連線過來"
+    "以資料夾管理已儲存的 SSH、SFTP、RDP 與 VNC 連線",
+    "支援分割窗格、同步輸入與 73 組配色主題的原生終端機",
+    "SFTP、SCP、FTP 與 FTPS 檔案側欄及可續傳傳輸佇列",
+    "透過 SSH 通道在分頁中開啟 Windows RDP（NLA）與 VNC 遠端桌面",
+    "Secure Enclave 密碼封存與選用主密碼保管庫",
+    "內建本機 MCP 伺服器（gloamux mcp），逐條審核 AI 代理指令",
+    "支援從 Xshell、MobaXterm、PuTTY、OpenSSH 與 CSV 匯入連線",
+    "完整 gloamux 命令列工具與 Markdown 執行手冊"
    ],
    "inLanguage": [
     "en",
@@ -246,7 +249,7 @@
 <header class="site-header">
 <div class="wrap nav">
 <a class="brand" href="/zh-tw/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
-<nav class="navlinks" aria-label="主要導覽"><a href="#features">功能</a><a href="#tour">介面</a><a href="#cli">命令列</a><a href="#install">安裝</a><a href="#faq">常見問題</a></nav>
+<nav class="navlinks" aria-label="主要導覽"><a href="#features">功能</a><a href="#tour">介面</a><a href="#cli">命令列</a><a href="#guides">指南</a><a href="#install">安裝</a><a href="#faq">常見問題</a></nav>
 <div class="controls">
 <a class="lang" href="/" hreflang="en" lang="en" data-lang="en"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>EN</span></a>
 <div class="theme-switch" role="radiogroup" aria-label="外觀"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="跟隨系統" title="跟隨系統"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="淺色" title="淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
@@ -256,7 +259,7 @@
 <main id="main">
 <div class="wrap hero">
 <a class="badge" href="https://github.com/LuckyFishOno/Gloamux/releases/latest" data-rise style="--i:0"><b>新功能</b>看版本說明<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a>
-<h1 data-rise style="--i:1">SSH、SFTP、RDP<span class="accent-line">一個原生 Mac App</span></h1>
+<h1 data-rise style="--i:1">Gloamux：SSH、SFTP 與 RDP<span class="accent-line">一個原生 Mac App</span></h1>
 <p class="lede" data-rise style="--i:2">連線、分割終端機、伺服器檔案和遠端桌面，都在同一個視窗。</p>
 <div class="actions" data-rise style="--i:3">
 <a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>下載 Mac 版</a>
@@ -332,6 +335,13 @@ Windows build box</span>
 <div class="wrap">
 <div class="section-head center" data-reveal><h2 id="privacy-title">你的伺服器資料留在你的 Mac</h2></div>
 <div class="trust"><div data-reveal style="--i:0"><strong>不需帳號</strong><p>不必註冊。</p></div><div data-reveal style="--i:1"><strong>沒有遙測</strong><p>只連到你的伺服器。</p></div><div data-reveal style="--i:2"><strong>Secure Enclave</strong><p>密碼由硬體金鑰保護。</p></div><div data-reveal style="--i:3"><strong>簽章更新</strong><p>每次更新都先驗證。</p></div></div>
+</div>
+</section>
+
+<section id="guides" aria-labelledby="guides-title">
+<div class="wrap">
+<div class="section-head"><h2 id="guides-title">深入指南與技術文件</h2><p>完整說明如何從 Xshell／MobaXterm 遷移連線、透過 MCP 讓 AI 代理安全連主機、RDP／VNC 走 SSH 通道、命令列速查與安全架構。</p></div>
+<div class="guide-grid"><a class="guide-card" href="/zh-tw/migrate/xshell-mobaxterm/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11m0 0-4-4m4 4 4-4"/></svg>Xshell 與 MobaXterm 遷移</h3><p>把 Xshell、MobaXterm、PuTTY、OpenSSH 與 CSV 連線匯入原生 Mac App。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/mcp/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 11.6 8a2 2 0 0 0 1.2 1.2l4.5 1.6-4.5 1.6a2 2 0 0 0-1.2 1.2L10 18.1l-1.6-4.5a2 2 0 0 0-1.2-1.2L2.7 10.8l4.5-1.6A2 2 0 0 0 8.4 8Z"/><path d="M18 3v4m-2-2h4M18 16v4m-2-2h4"/></svg>AI 代理（MCP）</h3><p>透過 gloamux mcp 讓 Claude Code 等 AI 代理安全連上允許的 SSH 主機，指令先審核、金鑰不外流。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/rdp-ssh-tunnel/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13l3-3 2 2 4-4"/></svg>RDP／VNC 走 SSH 通道</h3><p>不用對外開 3389 或 5900 連接埠，在 Gloamux 分頁裡透過 SSH 通道連 Windows RDP 與 VNC。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/cli/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>命令列（CLI）速查</h3><p>用 gloamux 指令以腳本管理連線、SFTP 傳檔、分頁、連接埠轉送、執行手冊與設定。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/security/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>安全與資料保護</h3><p>透明說明 Secure Enclave 密碼封存、主密碼保管庫、正式環境防護與零遙測設計。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a></div>
 </div>
 </section>
 

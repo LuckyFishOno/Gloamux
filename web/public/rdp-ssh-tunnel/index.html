@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mac RDP &amp; VNC Remote Desktop Over SSH Tunnel — Gloamux Guide</title>
+<meta name="description" content="Connect from macOS to Windows Remote Desktop (RDP with NLA) or VNC and macOS Screen Sharing inside a tab, optionally tunneled through any saved SSH jump host.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/">
+<link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"><link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/"><link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_TW">
+<meta property="og:title" content="Mac RDP &amp; VNC Remote Desktop Over SSH Tunnel — Gloamux Guide">
+<meta property="og:description" content="Connect from macOS to Windows Remote Desktop (RDP with NLA) or VNC and macOS Screen Sharing inside a tab, optionally tunneled through any saved SSH jump host.">
+<meta property="og:url" content="https://gloamux.gloamkit.net/rdp-ssh-tunnel/">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="Gloamux with a session tree of Lab, Production, and Staging folders, two terminals split side by side, and the workspace theme gallery">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mac RDP &amp; VNC Remote Desktop Over SSH Tunnel — Gloamux Guide">
+<meta name="twitter:description" content="Connect from macOS to Windows Remote Desktop (RDP with NLA) or VNC and macOS Screen Sharing inside a tab, optionally tunneled through any saved SSH jump host.">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>// Inline before CSS to restore the theme without a flash and honor a saved language.
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  try {
+    const theme = localStorage.getItem('gloamux-theme');
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    }
+    if (
+      root.lang === 'en' &&
+      window.location.pathname === '/' &&
+      localStorage.getItem('gloamux-lang') === 'zh-tw' &&
+      !/[?&]lang=en/.test(window.location.search)
+    ) {
+      window.location.replace(`/zh-tw/${window.location.hash}`);
+    }
+  } catch {
+    // Storage can be denied; keep the page's default theme and language usable.
+  }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=520547ab6b">
+<script src="/site.js?v=0fe526769f" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://gloamux.gloamkit.net/#website",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/",
+   "inLanguage": [
+    "en",
+    "zh-Hant"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/#webpage",
+   "url": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/",
+   "name": "Mac RDP & VNC Remote Desktop Over SSH Tunnel — Gloamux Guide",
+   "description": "Connect from macOS to Windows Remote Desktop (RDP with NLA) or VNC and macOS Screen Sharing inside a tab, optionally tunneled through any saved SSH jump host.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/#website"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "workTranslation": {
+    "@id": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/#webpage"
+   }
+  },
+  {
+   "@type": "TechArticle",
+   "@id": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/#article",
+   "headline": "RDP & VNC Remote Desktops Over SSH on Mac",
+   "description": "Connect from macOS to Windows Remote Desktop (RDP with NLA) or VNC and macOS Screen Sharing inside a tab, optionally tunneled through any saved SSH jump host.",
+   "inLanguage": "en",
+   "mainEntityOfPage": {
+    "@id": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/#webpage"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "LuckyFishOno",
+    "url": "https://github.com/LuckyFishOno"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "image": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Gloamux",
+     "item": "https://gloamux.gloamkit.net/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Guides",
+     "item": "https://gloamux.gloamkit.net/#guides"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "RDP & VNC over SSH",
+     "item": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="Main"><a href="/#features">Features</a><a href="/#tour">Tour</a><a href="/#cli">Command line</a><a href="/#guides">Guides</a><a href="/#install">Install</a><a href="/#faq">FAQ</a></nav>
+<div class="controls">
+<a class="lang" href="/zh-tw/rdp-ssh-tunnel/" hreflang="zh-Hant" lang="zh-Hant" data-lang="zh-tw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>中文</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="Match system" title="Match system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
+</div>
+</div>
+</header>
+<main id="main">
+<article class="article-wrap">
+<nav class="crumbs" aria-label="Breadcrumb">
+<a href="/">Gloamux</a><span aria-hidden="true">/</span><a href="/#guides">Guides</a><span aria-hidden="true">/</span><span aria-current="page">RDP &amp; VNC over SSH</span>
+</nav>
+<header class="article-hero">
+<h1>RDP &amp; VNC Remote Desktops Over SSH on Mac</h1>
+<p class="lede">Gloamux opens Windows RDP (with Network Level Authentication) and VNC or macOS Screen Sharing directly in a tab, and can route the entire desktop session through a saved SSH connection.</p>
+<div class="article-meta">
+<span>Updated: 2026-12-11</span>
+<span>macOS 14+ · Apple silicon</span>
+</div>
+</header>
+<div class="article-body">
+<section><h2>Why tunnel RDP or VNC through SSH</h2><p>Exposing TCP 3389 (RDP) or TCP 5900 (VNC) directly to the internet is unsafe, and classic VNC password authentication does not encrypt the desktop stream itself. Routing the desktop through a saved SSH session lets you keep desktop ports bound to private networks while reusing your existing SSH keys, jump hosts, and host-key checks.</p></section>
+<section><h2>How to connect in Gloamux</h2><ol><li>Choose <strong>File › New connection</strong> (⇧⌘N) and expand <strong>RDP</strong> (Windows Remote Desktop) or <strong>VNC</strong>.</li><li>Enter the target host, port, and account credentials. Turn on <strong>Remember password</strong> if you want Gloamux to seal the password after the first successful sign-in.</li><li>Under <strong>Through SSH</strong>, select a saved SSH session (for example, your bastion or jump host). Gloamux opens a dedicated SSH tunnel for that desktop tab without starting unrelated saved port forwards.</li><li>Click <strong>Connect</strong>. For RDP, Gloamux verifies the server's certificate before sign-in; for SSH tunnels, host-key verification and any interactive sign-in prompts appear directly in the desktop pane.</li></ol></section>
+<section><h2>Display, quality, and clipboard options</h2><div class="table-scroll"><table><thead><tr><th>Option</th><th>Behavior</th></tr></thead><tbody><tr><td>RDP resolution</td><td>Follows the pane size dynamically, or locks to a fixed resolution scaled to fit</td></tr><tr><td>Optimize for Retina displays</td><td>Available when fitting the RDP desktop to the window</td></tr><tr><td>Connection quality</td><td>Ranges from Best quality (LAN) to Fastest (slow network)</td></tr><tr><td>Share clipboard</td><td>Copies and pastes text in both directions for both RDP and VNC</td></tr><tr><td>Full screen &amp; reconnect</td><td>Pane header includes a full-screen button; dropped sessions reconnect when Reconnect automatically is on</td></tr></tbody></table></div></section>
+<section><h2>Protocol security &amp; honest limits</h2><ul><li><strong>VNC transport encryption:</strong> macOS Screen Sharing encrypts Mac account sign-in credentials, whereas classic VNC password authentication does not encrypt desktop traffic—use <strong>Through SSH</strong> whenever connecting across untrusted networks.</li><li><strong>Device redirection not included:</strong> Printers, smart cards, audio, microphones, cameras, and local shared folders are not redirected into RDP sessions.</li><li><strong>Native performance:</strong> The remote desktop engine is built in Rust and bundled inside Gloamux, keeping terminal tabs, SFTP file transfers, and remote desktops in one workspace.</li></ul></section>
+</div>
+<aside class="related-guides" aria-labelledby="related-title">
+<h2 id="related-title">Related guides</h2>
+<div class="related-list"><a class="guide-card" href="/migrate/xshell-mobaxterm/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11m0 0-4-4m4 4 4-4"/></svg>Xshell &amp; MobaXterm migration</h3><p>Bring sessions from Xshell, MobaXterm, PuTTY, OpenSSH, and CSV into a native Mac app.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/security/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>Security &amp; data protection</h3><p>How Gloamux protects passwords with Secure Enclave, guards production servers, and stays telemetry-free.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/cli/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>Command line (CLI)</h3><p>Script saved sessions, SFTP transfers, tabs, port forwards, runbooks, and settings with gloamux.</p><span class="read-more">Read guide<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a></div>
+</aside>
+</article>
+<div class="wrap" style="margin-top:56px">
+<div class="cta">
+<img src="/assets/icon-176.png?v=406385fc49" alt="" width="88" height="88" loading="lazy">
+<h2>Bring every server into one window</h2>
+<p>Free download for macOS 14 or later on Apple silicon.</p>
+<div class="actions"><a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Download for Mac</a><a class="button ghost" href="/">Gloamux</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux"><a href="https://github.com/LuckyFishOno/Gloamux">GitHub</a><a href="https://github.com/LuckyFishOno/Gloamux/releases">Release notes</a><a href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/en/USER-GUIDE.md">User guide</a><a href="https://github.com/LuckyFishOno/Gloamux/issues">Report an issue</a><a href="https://openlaunchpad.gloamkit.net/">OpenLaunchPad</a><a href="/zh-tw/rdp-ssh-tunnel/" hreflang="zh-Hant" lang="zh-Hant" data-lang="zh-tw">繁體中文</a></nav>
+</div>
+</footer>
+</body>
+</html>

@@ -17,7 +17,24 @@
 - [Download Gloamux.dmg](https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg)
 - [Source code and README](https://github.com/LuckyFishOno/Gloamux)
 - [User guide](https://github.com/LuckyFishOno/Gloamux/blob/main/docs/en/USER-GUIDE.md)
+- [Data protection](https://github.com/LuckyFishOno/Gloamux/blob/main/docs/en/DATA-PROTECTION.md)
 - [Release notes](https://github.com/LuckyFishOno/Gloamux/releases)
+
+## Guides (English)
+
+- [Xshell & MobaXterm migration](https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/): Bring sessions from Xshell, MobaXterm, PuTTY, OpenSSH, and CSV into a native Mac app.
+- [AI agents (MCP)](https://gloamux.gloamkit.net/mcp/): Let Claude Code or other MCP clients reach allowed SSH sessions with your review and zero key exposure.
+- [RDP & VNC over SSH](https://gloamux.gloamkit.net/rdp-ssh-tunnel/): Open Windows RDP and macOS VNC desktops in a Gloamux tab through an SSH tunnel without exposing ports.
+- [Command line (CLI)](https://gloamux.gloamkit.net/cli/): Script saved sessions, SFTP transfers, tabs, port forwards, runbooks, and settings with gloamux.
+- [Security & data protection](https://gloamux.gloamkit.net/security/): How Gloamux protects passwords with Secure Enclave, guards production servers, and stays telemetry-free.
+
+## Guides (Traditional Chinese)
+
+- [Xshell 與 MobaXterm 遷移](https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/)
+- [AI 代理（MCP）](https://gloamux.gloamkit.net/zh-tw/mcp/)
+- [RDP／VNC 走 SSH 通道](https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/)
+- [命令列（CLI）速查](https://gloamux.gloamkit.net/zh-tw/cli/)
+- [安全與資料保護](https://gloamux.gloamkit.net/zh-tw/security/)
 
 ## FAQ
 

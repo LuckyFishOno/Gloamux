@@ -1,2 +1,87 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>https://gloamux.gloamkit.net/</loc><lastmod>2026-12-10</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/"/><xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/"/></url><url><loc>https://gloamux.gloamkit.net/zh-tw/</loc><lastmod>2026-12-10</lastmod><xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/"/><xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/"/></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://gloamux.gloamkit.net/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/migrate/xshell-mobaxterm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/migrate/xshell-mobaxterm/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/mcp/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/mcp/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/mcp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/mcp/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/mcp/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/mcp/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/mcp/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/mcp/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/rdp-ssh-tunnel/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/cli/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/cli/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/cli/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/cli/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/cli/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/cli/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/cli/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/cli/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/security/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/security/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/security/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/security/"/>
+  </url>
+  <url>
+    <loc>https://gloamux.gloamkit.net/zh-tw/security/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/security/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/security/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/security/"/>
+  </url>
+</urlset>

@@ -12,11 +12,13 @@ import html
 import json
 from pathlib import Path
 
+from guides_data import GUIDES
+
 SITE = "https://gloamux.gloamkit.net"
 REPO = "https://github.com/LuckyFishOno/Gloamux"
 DMG = REPO + "/releases/latest/download/Gloamux.dmg"
 RELEASED = "2026-12-08"
-MODIFIED = "2026-12-10"
+MODIFIED = "2026-12-11"
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
 ICON = {
@@ -49,9 +51,13 @@ def asset_hash(name):
     return hashlib.sha256((PUBLIC / name).read_bytes()).hexdigest()[:10]
 
 
-def version_assets(html):
-    """Add a content hash to every image URL, so a replaced image is never served from a cache."""
-    return re.sub(r"/(assets/[\w.-]+\.(?:png|gif|jpg|svg|webp|mp4))", lambda m: f"{m[0]}?v={asset_hash(m[1])}", html)
+def version_assets(html_text):
+    """Add a content hash only to relative page asset URLs, leaving absolute og:image/JSON-LD URLs stable."""
+    return re.sub(
+        r'(?<=["\'])/(assets/[\w.-]+\.(?:png|gif|jpg|svg|webp|mp4))',
+        lambda m: f"/{m[1]}?v={asset_hash(m[1])}",
+        html_text,
+    )
 
 
 def icon(name, cls=""):
@@ -100,11 +106,11 @@ PAGES = {
         "title": "Gloamux: SSH, SFTP & Remote Desktop Client for Mac (Free)",
         "description": "Gloamux is a free native Mac app for SSH, SFTP, and RDP or VNC remote desktops. Saved connections, split terminals, and a file sidebar: an Xshell and MobaXterm alternative for Apple silicon.",
         "skip": "Skip to content",
-        "nav_label": "Main", "nav": [("features", "Features"), ("tour", "Tour"), ("cli", "Command line"), ("install", "Install"), ("faq", "FAQ")],
+        "nav_label": "Main", "nav": [("features", "Features"), ("tour", "Tour"), ("cli", "Command line"), ("guides", "Guides"), ("install", "Install"), ("faq", "FAQ")],
         "lang_switch": ("/zh-tw/", "zh-tw", "zh-Hant", "中文", "繁體中文"),
         "theme_label": "Appearance", "theme": {"system": "Match system", "light": "Light", "dark": "Dark"},
         "badge_tag": "What's new", "badge": "Release notes",
-        "h1": 'SSH, SFTP, RDP. <span class="accent-line">One native Mac app.</span>',
+        "h1": 'Gloamux: SSH, SFTP &amp; RDP. <span class="accent-line">One native Mac app.</span>',
         "lede": "Saved connections, split terminals, server files, and remote desktops in one window.",
         "download": "Download for Mac", "github": "View on GitHub",
         "meta": ["Free", "macOS 14 or later", "Apple silicon", "No account"],
@@ -183,6 +189,23 @@ PAGES = {
         "releases": "Release notes",
         "footer_links": [("GitHub", REPO), ("Release notes", REPO + "/releases"), ("User guide", REPO + "/blob/main/docs/en/USER-GUIDE.md"), ("Report an issue", REPO + "/issues"), ("OpenLaunchPad", "https://openlaunchpad.gloamkit.net/")],
         "app_description": "Gloamux is a native macOS workspace for SSH, file transfer, and remote desktops: saved connections in folders, split terminals, an SFTP file sidebar, and RDP or VNC desktops in a tab.",
+        "feature_list": [
+            "Saved SSH, SFTP, RDP, and VNC connections organized in folders",
+            "Split terminals with broadcast input and 73 color themes",
+            "SFTP, SCP, FTP, and FTPS file sidebar and resumable transfer queue",
+            "Windows RDP (NLA) and VNC remote desktops over SSH tunnels",
+            "Secure Enclave password sealing and optional master-password vault",
+            "Local MCP server (gloamux mcp) with command review for AI agents",
+            "Session import from Xshell, MobaXterm, PuTTY, OpenSSH, and CSV",
+            "Full gloamux command-line interface and Markdown runbooks",
+        ],
+        "guides_h2": "Guides & technical references",
+        "guides_lede": "Step-by-step setup guides for migrating sessions, connecting AI agents safely over MCP, tunneling RDP/VNC, scripting the CLI, and reviewing how Gloamux protects credentials.",
+        "read_guide": "Read guide",
+        "home_label": "Gloamux",
+        "guides_label": "Guides",
+        "related_h2": "Related guides",
+        "updated_label": "Updated",
         "category": "SSH client",
     },
     "zh": {
@@ -190,11 +213,11 @@ PAGES = {
         "title": "Gloamux：Mac 免費 SSH、SFTP 與 RDP 遠端桌面工具",
         "description": "Gloamux 是 Apple silicon Mac 的免費原生 SSH 用戶端，整合 SFTP 檔案傳輸、RDP／VNC 遠端桌面、分割終端機與連線管理，是 Mac 上的 Xshell、MobaXterm 替代方案。無帳號、無遙測。",
         "skip": "跳到主要內容",
-        "nav_label": "主要導覽", "nav": [("features", "功能"), ("tour", "介面"), ("cli", "命令列"), ("install", "安裝"), ("faq", "常見問題")],
+        "nav_label": "主要導覽", "nav": [("features", "功能"), ("tour", "介面"), ("cli", "命令列"), ("guides", "指南"), ("install", "安裝"), ("faq", "常見問題")],
         "lang_switch": ("/", "en", "en", "EN", "English"),
         "theme_label": "外觀", "theme": {"system": "跟隨系統", "light": "淺色", "dark": "深色"},
         "badge_tag": "新功能", "badge": "看版本說明",
-        "h1": 'SSH、SFTP、RDP<span class="accent-line">一個原生 Mac App</span>',
+        "h1": 'Gloamux：SSH、SFTP 與 RDP<span class="accent-line">一個原生 Mac App</span>',
         "lede": "連線、分割終端機、伺服器檔案和遠端桌面，都在同一個視窗。",
         "download": "下載 Mac 版", "github": "在 GitHub 查看",
         "meta": ["免費", "macOS 14 以上", "Apple silicon", "不需帳號"],
@@ -273,11 +296,249 @@ PAGES = {
         "releases": "版本說明",
         "footer_links": [("GitHub", REPO), ("版本說明", REPO + "/releases"), ("使用說明", REPO + "/blob/main/docs/zh-TW/USER-GUIDE.md"), ("回報問題", REPO + "/issues"), ("OpenLaunchPad", "https://openlaunchpad.gloamkit.net/")],
         "app_description": "Gloamux 是原生 macOS 遠端連線工作區：連線收在資料夾、分割終端機、SFTP 檔案側欄，以及開在分頁裡的 RDP 或 VNC 遠端桌面。",
+        "feature_list": [
+            "以資料夾管理已儲存的 SSH、SFTP、RDP 與 VNC 連線",
+            "支援分割窗格、同步輸入與 73 組配色主題的原生終端機",
+            "SFTP、SCP、FTP 與 FTPS 檔案側欄及可續傳傳輸佇列",
+            "透過 SSH 通道在分頁中開啟 Windows RDP（NLA）與 VNC 遠端桌面",
+            "Secure Enclave 密碼封存與選用主密碼保管庫",
+            "內建本機 MCP 伺服器（gloamux mcp），逐條審核 AI 代理指令",
+            "支援從 Xshell、MobaXterm、PuTTY、OpenSSH 與 CSV 匯入連線",
+            "完整 gloamux 命令列工具與 Markdown 執行手冊",
+        ],
+        "guides_h2": "深入指南與技術文件",
+        "guides_lede": "完整說明如何從 Xshell／MobaXterm 遷移連線、透過 MCP 讓 AI 代理安全連主機、RDP／VNC 走 SSH 通道、命令列速查與安全架構。",
+        "read_guide": "閱讀指南",
+        "home_label": "Gloamux",
+        "guides_label": "指南",
+        "related_h2": "相關指南",
+        "updated_label": "最後更新",
         "category": "SSH 用戶端",
     },
 }
 
 E = html.escape
+
+
+def safe_json_ld(data):
+    return json.dumps(data, ensure_ascii=False, indent=1).replace("</", "<\\/")
+
+
+def guide_path(key, slug):
+    prefix = "/zh-tw/" if key == "zh" else "/"
+    return f"{prefix}{slug}/"
+
+
+def guide_file(key, slug):
+    prefix = "zh-tw/" if key == "zh" else ""
+    return f"{prefix}{slug}/index.html"
+
+
+def render_guide_cards(key, items):
+    t = PAGES[key]
+    out = []
+    for g in items:
+        gd = g[key]
+        href = guide_path(key, g["slug"])
+        out.append(
+            f'<a class="guide-card" href="{href}">'
+            f'<h3>{icon(g["icon"])}{E(gd["nav_title"])}</h3>'
+            f'<p>{E(gd["card_summary"])}</p>'
+            f'<span class="read-more">{E(t["read_guide"])}{icon("arrow")}</span>'
+            f'</a>'
+        )
+    return "".join(out)
+
+
+def guide_json_ld(key, guide):
+    t = PAGES[key]
+    gd = guide[key]
+    other_key = "zh" if key == "en" else "en"
+    url = SITE + guide_path(key, guide["slug"])
+    other_url = SITE + guide_path(other_key, guide["slug"])
+    home_url = SITE + t["path"]
+    graph = [
+        {"@type": "WebSite", "@id": SITE + "/#website", "name": "Gloamux", "url": SITE + "/", "inLanguage": ["en", "zh-Hant"]},
+        {
+            "@type": "WebPage",
+            "@id": url + "#webpage",
+            "url": url,
+            "name": gd["title"],
+            "description": gd["description"],
+            "inLanguage": t["lang"],
+            "isPartOf": {"@id": SITE + "/#website"},
+            "about": {"@id": SITE + "/#app"},
+            "datePublished": MODIFIED,
+            "dateModified": MODIFIED,
+            "workTranslation" if key == "en" else "translationOfWork": {"@id": other_url + "#webpage"},
+        },
+        {
+            "@type": "TechArticle",
+            "@id": url + "#article",
+            "headline": gd["h1"],
+            "description": gd["description"],
+            "inLanguage": t["lang"],
+            "mainEntityOfPage": {"@id": url + "#webpage"},
+            "about": {"@id": SITE + "/#app"},
+            "author": {"@type": "Person", "name": "LuckyFishOno", "url": "https://github.com/LuckyFishOno"},
+            "datePublished": MODIFIED,
+            "dateModified": MODIFIED,
+            "image": SITE + "/assets/gloamux-workspace.png",
+        },
+        {
+            "@type": "BreadcrumbList",
+            "@id": url + "#breadcrumb",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": t["home_label"], "item": home_url},
+                {"@type": "ListItem", "position": 2, "name": t["guides_label"], "item": home_url + "#guides"},
+                {"@type": "ListItem", "position": 3, "name": gd["nav_title"], "item": url},
+            ],
+        },
+    ]
+    return safe_json_ld({"@context": "https://schema.org", "@graph": graph})
+
+
+def render_section(sec):
+    parts = [f"<h2>{E(sec['h2'])}</h2>"]
+    for para in sec.get("p", []):
+        parts.append(f"<p>{para}</p>")
+    if "ul" in sec:
+        items = "".join(f"<li>{item}</li>" for item in sec["ul"])
+        parts.append(f"<ul>{items}</ul>")
+    if "ol" in sec:
+        items = "".join(f"<li>{item}</li>" for item in sec["ol"])
+        parts.append(f"<ol>{items}</ol>")
+    if "table" in sec:
+        tbl = sec["table"]
+        ths = "".join(f"<th>{E(h)}</th>" for h in tbl["headers"])
+        trs = "".join(
+            "<tr>" + "".join(f"<td>{E(c)}</td>" for c in row) + "</tr>"
+            for row in tbl["rows"]
+        )
+        parts.append(f'<div class="table-scroll"><table><thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table></div>')
+    if "code" in sec:
+        parts.append(f"<pre><code>{E(sec['code'])}</code></pre>")
+    if "callout" in sec:
+        parts.append(f'<div class="callout"><p>{E(sec["callout"])}</p></div>')
+    return "<section>" + "".join(parts) + "</section>"
+
+
+def guide_page(key, guide):
+    t = PAGES[key]
+    gd = guide[key]
+    other_key = "zh" if key == "en" else "en"
+    other = PAGES[other_key]
+    url = SITE + guide_path(key, guide["slug"])
+    en_url = SITE + guide_path("en", guide["slug"])
+    zh_url = SITE + guide_path("zh", guide["slug"])
+    alt_href = guide_path(other_key, guide["slug"])
+    _, alt_code, alt_hreflang, alt_short, alt_long = t["lang_switch"]
+    alternates = (
+        f'<link rel="alternate" hreflang="en" href="{en_url}">'
+        f'<link rel="alternate" hreflang="zh-Hant" href="{zh_url}">'
+        f'<link rel="alternate" hreflang="x-default" href="{en_url}">'
+    )
+    nav = "".join(f'<a href="{t["path"]}#{i}">{E(l)}</a>' for i, l in t["nav"])
+    theme = "".join(
+        f'<button type="button" role="radio" aria-checked="false" data-theme-value="{v}" aria-label="{E(t["theme"][v])}" title="{E(t["theme"][v])}">{icon(ic)}</button>'
+        for v, ic in (("system", "system"), ("light", "sun"), ("dark", "moon"))
+    )
+    sections_html = "\n".join(render_section(sec) for sec in gd["sections"])
+    by_slug = {g["slug"]: g for g in GUIDES}
+    related_items = [by_slug[s] for s in guide["related"] if s in by_slug]
+    related_html = render_guide_cards(key, related_items)
+    footer_links = "".join(f'<a href="{u}">{E(l)}</a>' for l, u in t["footer_links"])
+
+    return f"""<!doctype html>
+<html lang="{t['lang']}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{E(gd['title'])}</title>
+<meta name="description" content="{E(gd['description'])}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="{url}">
+{alternates}
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="{t['og_locale']}">
+<meta property="og:locale:alternate" content="{other['og_locale']}">
+<meta property="og:title" content="{E(gd['title'])}">
+<meta property="og:description" content="{E(gd['description'])}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/assets/gloamux-workspace.png">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="{E(t['hero_alt'])}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{E(gd['title'])}">
+<meta name="twitter:description" content="{E(gd['description'])}">
+<meta name="twitter:image" content="{SITE}/assets/gloamux-workspace.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>{(PUBLIC.parent / 'scripts' / 'head.js').read_text(encoding='utf-8')}</script>
+<link rel="stylesheet" href="/style.css?v={asset_hash('style.css')}">
+<script src="/site.js?v={asset_hash('site.js')}" defer></script>
+<script type="application/ld+json">
+{guide_json_ld(key, guide)}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">{E(t['skip'])}</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="{t['path']}"><img src="/assets/icon-64.png" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="{E(t['nav_label'])}">{nav}</nav>
+<div class="controls">
+<a class="lang" href="{alt_href}" hreflang="{alt_hreflang}" lang="{alt_hreflang}" data-lang="{alt_code}">{icon('globe')}<span>{alt_short}</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="{E(t['theme_label'])}">{theme}</div>
+</div>
+</div>
+</header>
+<main id="main">
+<article class="article-wrap">
+<nav class="crumbs" aria-label="Breadcrumb">
+<a href="{t['path']}">{E(t['home_label'])}</a><span aria-hidden="true">/</span><a href="{t['path']}#guides">{E(t['guides_label'])}</a><span aria-hidden="true">/</span><span aria-current="page">{E(gd['nav_title'])}</span>
+</nav>
+<header class="article-hero">
+<h1>{E(gd['h1'])}</h1>
+<p class="lede">{E(gd['lede'])}</p>
+<div class="article-meta">
+<span>{E(t['updated_label'])}: {MODIFIED}</span>
+<span>macOS 14+ · Apple silicon</span>
+</div>
+</header>
+<div class="article-body">
+{sections_html}
+</div>
+<aside class="related-guides" aria-labelledby="related-title">
+<h2 id="related-title">{E(t['related_h2'])}</h2>
+<div class="related-list">{related_html}</div>
+</aside>
+</article>
+<div class="wrap" style="margin-top:56px">
+<div class="cta">
+<img src="/assets/icon-176.png" alt="" width="88" height="88" loading="lazy">
+<h2>{E(t['cta_h2'])}</h2>
+<p>{E(t['cta_p'])}</p>
+<div class="actions"><a class="button primary" href="{DMG}">{icon('download')}{E(t['download'])}</a><a class="button ghost" href="{t['path']}">{E(t['home_label'])}</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux">{footer_links}<a href="{alt_href}" hreflang="{alt_hreflang}" lang="{alt_hreflang}" data-lang="{alt_code}">{alt_long}</a></nav>
+</div>
+</footer>
+</body>
+</html>
+"""
 
 
 def json_ld(key, t):
@@ -300,7 +561,7 @@ def json_ld(key, t):
         "releaseNotes": REPO + "/releases/latest",
         "image": SITE + "/assets/app-icon.png",
         "screenshot": [SITE + "/assets/gloamux-workspace.png", SITE + "/assets/gloamux-new-connection.png"],
-        "featureList": [c[1] for c in t["cards"]],
+        "featureList": t["feature_list"],
         "inLanguage": ["en", "zh-Hant", "zh-Hans", "ja", "es"],
         "isAccessibleForFree": True,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "url": REPO + "/releases/latest"},
@@ -317,7 +578,7 @@ def json_ld(key, t):
         {"@type": "FAQPage", "@id": url + "#faq", "inLanguage": t["lang"], "isPartOf": {"@id": url + "#webpage"},
          "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in t["faq"]]},
     ]
-    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, indent=1)
+    return safe_json_ld({"@context": "https://schema.org", "@graph": graph})
 
 
 def page(key):
@@ -363,6 +624,7 @@ def page(key):
         for i, (q, a) in enumerate(t["faq"]))
     footer_links = "".join(f'<a href="{u}">{E(l)}</a>' for l, u in t["footer_links"])
     guide_label, guide_url = t["guide"]
+    guide_cards = render_guide_cards(key, GUIDES)
 
     return f"""<!doctype html>
 <html lang="{t['lang']}">
@@ -483,6 +745,13 @@ def page(key):
 </div>
 </section>
 
+<section id="guides" aria-labelledby="guides-title">
+<div class="wrap">
+<div class="section-head"><h2 id="guides-title">{E(t['guides_h2'])}</h2><p>{E(t['guides_lede'])}</p></div>
+<div class="guide-grid">{guide_cards}</div>
+</div>
+</section>
+
 <section id="install" aria-labelledby="install-title">
 <div class="wrap">
 <div class="section-head" data-reveal><h2 id="install-title">{E(t['install_h2'])}</h2></div>
@@ -519,17 +788,44 @@ def page(key):
 
 
 def sitemap():
-    links = "".join(f'<xhtml:link rel="alternate" hreflang="{p["hreflang"]}" href="{SITE + p["path"]}"/>' for p in PAGES.values())
-    links += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/"/>'
-    urls = "".join(f"<url><loc>{SITE + p['path']}</loc><lastmod>{MODIFIED}</lastmod>{links}</url>" for p in PAGES.values())
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-            f'xmlns:xhtml="http://www.w3.org/1999/xhtml">{urls}</urlset>\n')
+    entries = []
+    home_links = "".join(
+        f'\n    <xhtml:link rel="alternate" hreflang="{p["hreflang"]}" href="{SITE + p["path"]}"/>'
+        for p in PAGES.values()
+    ) + f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/"/>'
+    for p in PAGES.values():
+        entries.append(f"  <url>\n    <loc>{SITE + p['path']}</loc>\n    <lastmod>{MODIFIED}</lastmod>{home_links}\n  </url>")
+    for g in GUIDES:
+        en_url = SITE + guide_path("en", g["slug"])
+        zh_url = SITE + guide_path("zh", g["slug"])
+        g_links = (
+            f'\n    <xhtml:link rel="alternate" hreflang="en" href="{en_url}"/>'
+            f'\n    <xhtml:link rel="alternate" hreflang="zh-Hant" href="{zh_url}"/>'
+            f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{en_url}"/>'
+        )
+        for u in (en_url, zh_url):
+            entries.append(f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{MODIFIED}</lastmod>{g_links}\n  </url>")
+    body = "\n".join(entries)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        f"{body}\n</urlset>\n"
+    )
 
 
 def llms():
     t = PAGES["en"]
     facts = "\n".join(f"- {k}: {v}" for k, v in t["facts"])
     faq = "\n\n".join(f"### {q}\n\n{a}" for q, a in t["faq"])
+    en_guides = "\n".join(
+        f"- [{g['en']['nav_title']}]({SITE + guide_path('en', g['slug'])}): {g['en']['card_summary']}"
+        for g in GUIDES
+    )
+    zh_guides = "\n".join(
+        f"- [{g['zh']['nav_title']}]({SITE + guide_path('zh', g['slug'])})"
+        for g in GUIDES
+    )
     return f"""# Gloamux
 
 > {t['app_description']}
@@ -543,7 +839,16 @@ def llms():
 - [Download Gloamux.dmg]({DMG})
 - [Source code and README]({REPO})
 - [User guide]({REPO}/blob/main/docs/en/USER-GUIDE.md)
+- [Data protection]({REPO}/blob/main/docs/en/DATA-PROTECTION.md)
 - [Release notes]({REPO}/releases)
+
+## Guides (English)
+
+{en_guides}
+
+## Guides (Traditional Chinese)
+
+{zh_guides}
 
 ## FAQ
 
@@ -557,6 +862,11 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(version_assets(page(key)), encoding="utf-8")
         print("wrote", out.relative_to(PUBLIC.parent))
+        for g in GUIDES:
+            gout = PUBLIC / guide_file(key, g["slug"])
+            gout.parent.mkdir(parents=True, exist_ok=True)
+            gout.write_text(version_assets(guide_page(key, g)), encoding="utf-8")
+            print("wrote", gout.relative_to(PUBLIC.parent))
     (PUBLIC / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
     (PUBLIC / "llms.txt").write_text(llms(), encoding="utf-8")
     print("wrote public/sitemap.xml, public/llms.txt")

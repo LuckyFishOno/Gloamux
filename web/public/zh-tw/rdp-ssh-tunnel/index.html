@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mac 透過 SSH 通道連線 Windows RDP 與 VNC 遠端桌面 — Gloamux 指南</title>
+<meta name="description" content="用 Mac 原生開啟 Windows RDP（支援 NLA 與憑證檢查）及 VNC／macOS 螢幕共享，並可直接套用已存的 SSH 連線作為加密通道。">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f7f6fc">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/">
+<link rel="alternate" hreflang="en" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/"><link rel="alternate" hreflang="zh-Hant" href="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/"><link rel="alternate" hreflang="x-default" href="https://gloamux.gloamkit.net/rdp-ssh-tunnel/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gloamux">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Mac 透過 SSH 通道連線 Windows RDP 與 VNC 遠端桌面 — Gloamux 指南">
+<meta property="og:description" content="用 Mac 原生開啟 Windows RDP（支援 NLA 與憑證檢查）及 VNC／macOS 螢幕共享，並可直接套用已存的 SSH 連線作為加密通道。">
+<meta property="og:url" content="https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/">
+<meta property="og:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<meta property="og:image:width" content="1320">
+<meta property="og:image:height" content="840">
+<meta property="og:image:alt" content="Gloamux 工作區，左側是 Lab、Production、Staging 連線資料夾，中間兩個並排終端機，右側是配色主題">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mac 透過 SSH 通道連線 Windows RDP 與 VNC 遠端桌面 — Gloamux 指南">
+<meta name="twitter:description" content="用 Mac 原生開啟 Windows RDP（支援 NLA 與憑證檢查）及 VNC／macOS 螢幕共享，並可直接套用已存的 SSH 連線作為加密通道。">
+<meta name="twitter:image" content="https://gloamux.gloamkit.net/assets/gloamux-workspace.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>// Inline before CSS to restore the theme without a flash and honor a saved language.
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js');
+  try {
+    const theme = localStorage.getItem('gloamux-theme');
+    if (theme === 'light' || theme === 'dark') {
+      root.setAttribute('data-theme', theme);
+    }
+    if (
+      root.lang === 'en' &&
+      window.location.pathname === '/' &&
+      localStorage.getItem('gloamux-lang') === 'zh-tw' &&
+      !/[?&]lang=en/.test(window.location.search)
+    ) {
+      window.location.replace(`/zh-tw/${window.location.hash}`);
+    }
+  } catch {
+    // Storage can be denied; keep the page's default theme and language usable.
+  }
+})();
+</script>
+<link rel="stylesheet" href="/style.css?v=520547ab6b">
+<script src="/site.js?v=0fe526769f" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://gloamux.gloamkit.net/#website",
+   "name": "Gloamux",
+   "url": "https://gloamux.gloamkit.net/",
+   "inLanguage": [
+    "en",
+    "zh-Hant"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/#webpage",
+   "url": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/",
+   "name": "Mac 透過 SSH 通道連線 Windows RDP 與 VNC 遠端桌面 — Gloamux 指南",
+   "description": "用 Mac 原生開啟 Windows RDP（支援 NLA 與憑證檢查）及 VNC／macOS 螢幕共享，並可直接套用已存的 SSH 連線作為加密通道。",
+   "inLanguage": "zh-Hant",
+   "isPartOf": {
+    "@id": "https://gloamux.gloamkit.net/#website"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "translationOfWork": {
+    "@id": "https://gloamux.gloamkit.net/rdp-ssh-tunnel/#webpage"
+   }
+  },
+  {
+   "@type": "TechArticle",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/#article",
+   "headline": "在 Mac 上透過 SSH 通道開啟 RDP 與 VNC 遠端桌面",
+   "description": "用 Mac 原生開啟 Windows RDP（支援 NLA 與憑證檢查）及 VNC／macOS 螢幕共享，並可直接套用已存的 SSH 連線作為加密通道。",
+   "inLanguage": "zh-Hant",
+   "mainEntityOfPage": {
+    "@id": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/#webpage"
+   },
+   "about": {
+    "@id": "https://gloamux.gloamkit.net/#app"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "LuckyFishOno",
+    "url": "https://github.com/LuckyFishOno"
+   },
+   "datePublished": "2026-12-11",
+   "dateModified": "2026-12-11",
+   "image": "https://gloamux.gloamkit.net/assets/gloamux-workspace.png"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Gloamux",
+     "item": "https://gloamux.gloamkit.net/zh-tw/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "指南",
+     "item": "https://gloamux.gloamkit.net/zh-tw/#guides"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "RDP／VNC 走 SSH 通道",
+     "item": "https://gloamux.gloamkit.net/zh-tw/rdp-ssh-tunnel/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="site-header">
+<div class="wrap nav">
+<a class="brand" href="/zh-tw/"><img src="/assets/icon-64.png?v=d0b4b20cb7" alt="" width="32" height="32">Gloamux</a>
+<nav class="navlinks" aria-label="主要導覽"><a href="/zh-tw/#features">功能</a><a href="/zh-tw/#tour">介面</a><a href="/zh-tw/#cli">命令列</a><a href="/zh-tw/#guides">指南</a><a href="/zh-tw/#install">安裝</a><a href="/zh-tw/#faq">常見問題</a></nav>
+<div class="controls">
+<a class="lang" href="/rdp-ssh-tunnel/" hreflang="en" lang="en" data-lang="en"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>EN</span></a>
+<div class="theme-switch" role="radiogroup" aria-label="外觀"><button type="button" role="radio" aria-checked="false" data-theme-value="system" aria-label="跟隨系統" title="跟隨系統"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="淺色" title="淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button></div>
+</div>
+</div>
+</header>
+<main id="main">
+<article class="article-wrap">
+<nav class="crumbs" aria-label="Breadcrumb">
+<a href="/zh-tw/">Gloamux</a><span aria-hidden="true">/</span><a href="/zh-tw/#guides">指南</a><span aria-hidden="true">/</span><span aria-current="page">RDP／VNC 走 SSH 通道</span>
+</nav>
+<header class="article-hero">
+<h1>在 Mac 上透過 SSH 通道開啟 RDP 與 VNC 遠端桌面</h1>
+<p class="lede">Gloamux 能在分頁中直接開啟具 Network Level Authentication 的 Windows RDP，以及 VNC 與 macOS 螢幕共享，並可將整段遠端桌面流量透過已存的 SSH 連線加密轉送。</p>
+<div class="article-meta">
+<span>最後更新: 2026-12-11</span>
+<span>macOS 14+ · Apple silicon</span>
+</div>
+</header>
+<div class="article-body">
+<section><h2>為什麼建議讓 RDP／VNC 走 SSH 通道</h2><p>把 TCP 3389（RDP）或 TCP 5900（VNC）直接暴露在公網風險極高，而且傳統 VNC 密碼驗證本身不加密畫面傳輸。在 Gloamux 裡把桌面連線套上既有的 SSH 連線，就能沿用原本的金鑰、跳板機與主機金鑰檢查，不必另開防火牆規則或手動下 <code>ssh -L</code>。</p></section>
+<section><h2>設定與連線步驟</h2><ol><li>按 <strong>檔案 › 新連線</strong>（⇧⌘N），展開 <strong>RDP</strong>（Windows 遠端桌面）或 <strong>VNC</strong>。</li><li>填入目標主機、埠號與帳號；若勾選<strong>記住密碼</strong>，首次登入成功後會加密保存在這台 Mac。</li><li>在<strong>透過 SSH</strong> 欄位選擇一個已儲存的 SSH 連線（例如跳板機）。Gloamux 只會為這個桌面分頁建立專用通道，不會啟動該 SSH 連線原本的其他連接埠轉送。</li><li>按下<strong>連線</strong>。RDP 登入前會驗證伺服器憑證；走 SSH 通道時，主機金鑰確認與登入互動問題都會直接在桌面窗格內顯示。</li></ol></section>
+<section><h2>畫面解析度、連線品質與剪貼簿選項</h2><div class="table-scroll"><table><thead><tr><th>項目</th><th>說明</th></tr></thead><tbody><tr><td>RDP 解析度</td><td>可隨窗格大小自動調整，或指定固定解析度並等比縮放</td></tr><tr><td>為 Retina 顯示器最佳化</td><td>選擇符合視窗大小時可開啟高解析度顯示</td></tr><tr><td>連線品質</td><td>從「最佳畫質（區域網路）」到「最快（慢速網路）」可調</td></tr><tr><td>共用剪貼簿</td><td>RDP 與 VNC 皆支援雙向文字複製貼上</td></tr><tr><td>全螢幕與自動重連</td><td>窗格標題列提供全螢幕按鈕；開啟自動重連時斷線會自動恢復</td></tr></tbody></table></div></section>
+<section><h2>安全注意事項與目前限制</h2><ul><li><strong>VNC 傳輸加密：</strong>macOS 螢幕共享的 Mac 帳號登入會加密憑證，但傳統 VNC 密碼驗證不加密桌面串流，跨網連線時務必啟用<strong>透過 SSH</strong>。</li><li><strong>不轉送周邊裝置：</strong>目前不支援印表機、智慧卡、音效、麥克風、相機與本機共用資料夾轉送。</li><li><strong>整合工作區：</strong>遠端桌面引擎以 Rust 原生建置並內嵌於 Gloamux，與 SSH 終端、SFTP 傳檔共用同一套連線樹與分頁。</li></ul></section>
+</div>
+<aside class="related-guides" aria-labelledby="related-title">
+<h2 id="related-title">相關指南</h2>
+<div class="related-list"><a class="guide-card" href="/zh-tw/migrate/xshell-mobaxterm/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11m0 0-4-4m4 4 4-4"/></svg>Xshell 與 MobaXterm 遷移</h3><p>把 Xshell、MobaXterm、PuTTY、OpenSSH 與 CSV 連線匯入原生 Mac App。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/security/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>安全與資料保護</h3><p>透明說明 Secure Enclave 密碼封存、主密碼保管庫、正式環境防護與零遙測設計。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a><a class="guide-card" href="/zh-tw/cli/"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>命令列（CLI）速查</h3><p>用 gloamux 指令以腳本管理連線、SFTP 傳檔、分頁、連接埠轉送、執行手冊與設定。</p><span class="read-more">閱讀指南<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a></div>
+</aside>
+</article>
+<div class="wrap" style="margin-top:56px">
+<div class="cta">
+<img src="/assets/icon-176.png?v=406385fc49" alt="" width="88" height="88" loading="lazy">
+<h2>把所有伺服器收進同一個視窗</h2>
+<p>免費下載，支援 macOS 14 以上的 Apple silicon Mac。</p>
+<div class="actions"><a class="button primary" href="https://github.com/LuckyFishOno/Gloamux/releases/latest/download/Gloamux.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>下載 Mac 版</a><a class="button ghost" href="/zh-tw/">Gloamux</a></div>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+<div class="wrap footer-grid">
+<span>© 2026 luckyfishono. All rights reserved.</span>
+<nav class="footer-links" aria-label="Gloamux"><a href="https://github.com/LuckyFishOno/Gloamux">GitHub</a><a href="https://github.com/LuckyFishOno/Gloamux/releases">版本說明</a><a href="https://github.com/LuckyFishOno/Gloamux/blob/main/docs/zh-TW/USER-GUIDE.md">使用說明</a><a href="https://github.com/LuckyFishOno/Gloamux/issues">回報問題</a><a href="https://openlaunchpad.gloamkit.net/">OpenLaunchPad</a><a href="/rdp-ssh-tunnel/" hreflang="en" lang="en" data-lang="en">English</a></nav>
+</div>
+</footer>
+</body>
+</html>
